@@ -65,11 +65,8 @@ inline void amigaOverflowWitness(const GameplayWorld& w,std::uint64_t (&out)[5])
     effects.addU32(w.damageNumbers().size());
     const bool valid=w.damageNumbers().visitNewest([&](unsigned key,const auto& n){
         effects.addU32(key);effects.addU32(n.drawBirth);
-        effects.addU32(n.x.bits);effects.addU32(n.y.bits);effects.addI32(n.alarm0);
-        const downwell::MotionBinary64 values[]={n.amount,n.direction,n.xSpeed,n.ySpeed};
-        for(const auto value:values){
-            effects.addU32(value.high);effects.addU32(value.low);
-        }
+        effects.addI32(n.x.v);effects.addI32(n.y.v);effects.addI32(n.alarm0);
+        effects.addI32(n.amount);effects.addI32(n.direction);effects.addI32(n.xSpeed.v);effects.addI32(n.ySpeed.v);
         return true;
     });
     effects.addBool(valid);effects.addU32(w.timeFields().size());

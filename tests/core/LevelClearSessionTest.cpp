@@ -144,12 +144,12 @@ int main() {
             MotionBinary64::fromInteger(500),MotionBinary64::fromInteger(1),{});};
         const auto first=create();require(first && run.damageNumbers.size()==1,"shared damage-number birth");
         const auto phase=run.damageNumbers.beginPhase();
-        require(run.stepDamageNumbers(phase,[](auto,auto,auto& out){out={};return true;}),"shared number Step");
+        require(run.stepDamageNumbers(phase),"shared number Step");
         for(unsigned tick=0;tick<60;++tick)require(run.advanceDamageNumberAlarm(phase,0),"shared number alarm");
         require(run.damageNumbers.size()==0&&!run.damageNumbers.get(first),"shared number retirement");
         for(unsigned i=0;i<8;++i)require(create()!=0,"shared number capacity fixture");
         require(!create()&&!run.effectsSucceeded,"shared number capacity failure");
-        require(!run.stepDamageNumbers(run.damageNumbers.beginPhase(),[](auto,auto,auto&){return false;}),"failed session stops number Step");
+        require(!run.stepDamageNumbers(run.damageNumbers.beginPhase()),"failed session stops number Step");
         run.reset();require(run.effectsSucceeded&&run.damageNumbers.size()==0,"reset cleans failed number owner");
         require(create()==10,"reset preserves damage-number lifetime keys");
     }

@@ -71,7 +71,7 @@ bool compileTypicalPlayerDamage(downwell::RunSession& run,downwell::TypicalPlaye
 }
 struct NumberDraw {
     void align(int),color(int);
-    bool text(MotionBinary64,MotionBinary64,MotionBinary64);
+    bool text(downwell::Fixed16,downwell::Fixed16,std::int32_t);
 };
 bool nativeTypicalDamage(GameplayWorld& world,downwell::ContactDamageScripts& caller,
     DamageEvents& events,bool (*allocate)(std::uint32_t&)){
@@ -87,12 +87,10 @@ bool nativeAudibleDamage(GameplayWorld& world,downwell::ContactDamageScripts& ca
 }
 bool compileDamageNumber(downwell::PlayerDamageNumber& effect,DamageEvents& events,NumberDraw& draw){
     effect.advanceAlarm(0);
-    return effect.step([&](auto speed,auto angle,auto& out){return events.lengthdirX(speed,angle,out);},
-        [](bool,const auto&){return true;})&&effect.draw(draw);
+    (void)events;return effect.step([](bool,const auto&){return true;})&&effect.draw(draw);
 }
 bool compileDamageNumberOwner(downwell::RunSession& run,DamageEvents& events){
     auto h=run.createDamageNumber({}, {},MotionBinary64::fromInteger(1),{});
     auto phase=run.damageNumbers.beginPhase();
-    return h&&run.advanceDamageNumberAlarm(phase,0)&&run.stepDamageNumbers(phase,
-        [&](auto speed,auto angle,auto& out){return events.lengthdirX(speed,angle,out);});
+    (void)events;return h&&run.advanceDamageNumberAlarm(phase,0)&&run.stepDamageNumbers(phase);
 }

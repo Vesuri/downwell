@@ -483,7 +483,8 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
         },[&](const downwell::PlayerDamageNumber& effect){
             downwell::DamageNumberText label;std::int32_t x,y;
             auto fail=[&](){failedSprite=gameplayDamageTextMarker;return false;};
-            if(!label.format(effect.amount)||!effect.x.roundPixel(x)||!effect.y.roundPixel(y))return fail();
+            label.formatInteger(effect.amount);
+            if(!effect.x.roundPixel(x)||!effect.y.roundPixel(y))return fail();
             const std::int64_t sx=std::int64_t(downwellPlayfieldX)+x-worldViewX,sy=std::int64_t(y)-worldViewY;
             const int half=int(label.length)*4;
             if(sx+half+1<=downwellPlayfieldX||sx-half-1>=downwellPlayfieldX+downwellPlayfieldWidth||sy+11<=0||sy-1>=downwellDisplayHeight)return true;

@@ -10,19 +10,7 @@
 #include "core/PortableAtan.h"
 #include "core/RunnerImageValue.h"
 #include "core/RunnerPointDirection.h"
-#ifdef DOWNWELL_PROBE_TABLE_ATAN
-#include "core/TableAtan.h"
-#include "core/PlayerDamageNumber.h"
-#include "core/SmokeDirection.h"
-#include "core/SmokeTrig.h"
-static unsigned tableAccepted=0,tableFallback=0;
-static bool candidateAtan(downwell::MotionBinary64 y,downwell::MotionBinary64 x,downwell::MotionBinary64& out){
-    if(downwell::tableAtanCandidate(y,x,out)){++tableAccepted;return true;}
-    ++tableFallback;return downwell::portableAtan(y,x,out);
-}
-#else
 static constexpr auto candidateAtan=downwell::portableAtan;
-#endif
 static double recovered(double y,double x){
     const double ax=std::abs(x),ay=std::abs(y);
     const bool negativeX=std::signbit(x),negativeY=std::signbit(y);
@@ -42,65 +30,20 @@ static double recovered(double y,double x){
     return result;
 }
 static unsigned bits(float f){unsigned n;std::memcpy(&n,&f,4);return n;}
-static double value(downwell::MotionBinary64 v){
-    std::uint64_t n=(std::uint64_t(v.high)<<32)|v.low;
-    double d;std::memcpy(&d,&n,8);return d;
-}
-static double maxDirectionError=0,maxRadiansError=0;
 static bool directionMatches(downwell::MotionBinary64 candidate,downwell::MotionBinary64 original){
-#ifdef DOWNWELL_PROBE_TABLE_ATAN
-    double error=std::abs(value(candidate)-value(original));
-    if(error>180)error=360-error;
-    maxDirectionError=std::fmax(maxDirectionError,error);
-    return error<1.0/256;
-#else
     return candidate.high==original.high&&candidate.low==original.low;
-#endif
 }
-#ifdef DOWNWELL_PROBE_TABLE_ATAN
-static double maxPixelError=0;
-static bool movementMatches(downwell::MotionBinary64 x,downwell::MotionBinary64 y,
-    downwell::MotionBinary64 candidate,downwell::MotionBinary64 original){
-    downwell::PlayerDamageNumber a,b;
-    const auto amount=downwell::MotionBinary64::fromInteger(1);
-    if(!a.create(x,y)||!b.create(x,y)||!a.assignDamage(amount,candidate)||!b.assignDamage(amount,original))return false;
-    auto lengthdir=[](auto speed,auto direction,auto& result){
-        downwell::RunnerImageValue length,angle,radian;downwell::MotionBinary64 cosine;
-        return length.assign(speed)&&angle.assign(direction)&&downwell::SmokeDirection::radians(angle,radian)&&
-            downwell::smokeCosine(radian.promoted(),cosine)&&downwell::SmokeDirection::component(length,cosine,false,result);
-    };
-    for(unsigned tick=0;tick<60;++tick){
-        a.advanceAlarm(0);b.advanceAlarm(0);
-        if(!a.step(lengthdir,[](bool,const auto&){return true;})||
-           !b.step(lengthdir,[](bool,const auto&){return true;}))return false;
-        const double error=std::abs(value(a.x.promoted())-value(b.x.promoted()));
-        maxPixelError=std::fmax(maxPixelError,error);
-        if(error>=1.0/64||a.y.bits!=b.y.bits||a.alarm0!=b.alarm0||a.destroyRequested!=b.destroyRequested)return false;
-    }
-    return true;
-}
-#endif
 int main(){
     unsigned state=0x12345678,checked=0,mismatch=0,portableChecked=0;
     auto sample=[&](){state^=state<<13;state^=state>>17;state^=state<<5;return float(int(state&0xffffff)-0x800000)/1024.f;};
     for(unsigned i=0;i<1000000;++i){
         const float x=sample(),y=sample();if(x==0 || y==0)continue;
         const float actual=float(recovered(y,x)),reference=float(std::atan2(double(y),double(x)));
-        if(i<10000
-#ifdef DOWNWELL_PROBE_TABLE_ATAN
-            || true
-#endif
-        ){
+        if(i<10000){
             auto number=[](double d){std::uint64_t n;std::memcpy(&n,&d,8);return downwell::MotionBinary64{unsigned(n>>32),unsigned(n)};};
             downwell::MotionBinary64 candidate;downwell::RunnerImageValue narrowed;
             if(!candidateAtan(number(y),number(x),candidate) || !narrowed.assign(candidate))return 2;
-#ifdef DOWNWELL_PROBE_TABLE_ATAN
-            const double error=std::abs(value(narrowed.promoted())-actual);
-            maxRadiansError=std::fmax(maxRadiansError,error);
-            if(error>=3.141592653589793/(180*256)){
-#else
             if(narrowed.bits!=bits(actual)){
-#endif
                 std::puts("Portable candidate differs from x87");return 2;
             }
             ++portableChecked;
@@ -146,22 +89,12 @@ int main(){
         const auto bx=number(240.0+px/256.0),by=number(176.0+py/256.0);
         return downwell::RunnerPointDirection::evaluate(ax,ay,bx,by,candidate,candidateAtan)&&
             downwell::RunnerPointDirection::evaluate(ax,ay,bx,by,original,x87)&&
-            directionMatches(candidate,original)
-#ifdef DOWNWELL_PROBE_TABLE_ATAN
-            &&movementMatches(bx,by,candidate,original)
-#endif
-            ;
+            directionMatches(candidate,original);
     };
     for(const auto& c:observed){
         if(!contact(c[0],c[1],c[2],c[3])){
             std::puts("Observed contact direction differs from x87");return 4;
         }
-#ifdef DOWNWELL_PROBE_TABLE_ATAN
-        downwell::MotionBinary64 result;
-        std::printf("Observed table admission q8=%d,%d: %s\n",c[0],c[1],
-            downwell::tableAtanCandidate(number(c[1]/256.0-c[3]),number(c[0]/256.0-c[2]),result)?
-                "table":"reference");
-#endif
     }
     for(unsigned i=0;i<4096;++i){
         state=state*1664525u+1013904223u;const int dx=int(state&16383u)-8192;
@@ -172,11 +105,5 @@ int main(){
         }
     }
     std::puts("Contact domain: 7 observed and 4096 independent Q8-offset comparisons passed");
-#ifdef DOWNWELL_PROBE_TABLE_ATAN
-    std::printf("Table admissions: %u accepted, %u reference fallbacks\n",tableAccepted,tableFallback);
-    std::printf("Maximum error: radians=%g, complete direction=%g degrees (limit 1/256 degree)\n",
-        maxRadiansError,maxDirectionError);
-    std::printf("Damage-number 60-tick movement: maximum horizontal error=%g pixels; vertical motion and lifetime exact\n",maxPixelError);
-#endif
     return mismatch?1:0;
 }

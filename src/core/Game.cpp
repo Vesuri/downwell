@@ -486,14 +486,13 @@ void Game::renderMain(Renderer& renderer) const {
             renderer.drawSpriteTransformed(effect.spriteId,effect.drawFrame(),x-viewX,y-viewY,1,1,0);
             return true;
         },[&](const PlayerDamageNumber& effect){
-            DamageNumberText label;if(!label.format(effect.amount))return false;
+            DamageNumberText label;label.formatInteger(effect.amount);
             struct Draw {
                 Renderer& renderer;const char* label;float viewX,viewY;unsigned pen=0;
                 void align(int){}
                 void color(unsigned value){pen=value;}
-                bool text(MotionBinary64 x,MotionBinary64 y,MotionBinary64){
-                    RunnerImageValue px,py;if(!px.assign(x)||!py.assign(y))return false;
-                    float fx,fy;std::memcpy(&fx,&px.bits,4);std::memcpy(&fy,&py.bits,4);
+                bool text(Fixed16 x,Fixed16 y,std::int32_t){
+                    const float fx=float(x.v)/65536.0F,fy=float(y.v)/65536.0F;
                     renderer.drawText(2,label,fx-viewX,fy-viewY,Color{std::uint8_t(pen),0,0,255},TextAlign::center);
                     return true;
                 }

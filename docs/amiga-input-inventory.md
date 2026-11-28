@@ -6,7 +6,7 @@ assembly under the shipping flags, and the data files `make -C amiga` copies
 beside the executable (`Downwell.tables` as each input it packs). `--check`
 fails when the build and this table differ.
 
-28 inputs are linked into `Downwell.exe` and 46 are data files; 7 are our own computation, 22 only describe converted files and 45 are derived from the player's files; 1 derived input is still linked.
+28 inputs are linked into `Downwell.exe` and 45 are data files; 8 are our own computation, 21 only describe converted files and 44 are derived from the player's files; 1 derived input is still linked.
 
 - **own**: no byte of the player's files reaches it; it stays linked.
 - **layout**: sizes, budgets or offsets of converted files and no game bytes. It may stay
@@ -35,7 +35,6 @@ fails when the build and this table differ.
 | `installed/amiga-hud-text.h` | layout | - | tools/install-table-headers.py | pointers and counts for amiga-hud-text.h |
 | `installed/amiga-room-terrain-plan.inc` | layout | - | tools/install-table-headers.py | pointers and counts for amiga-room-terrain-plan.inc |
 | `installed/bind-tables.h` | layout | - | tools/install-table-headers.py | binds every installed table |
-| `installed/contact-motion.inc` | layout | - | tools/install-table-headers.py | pointers and counts for contact-motion.inc |
 | `installed/downwell-area-titles.h` | layout | - | tools/install-table-headers.py | pointers and counts for downwell-area-titles.h |
 | `installed/downwell-goal-mask.h` | layout | - | tools/install-table-headers.py | pointers and counts for downwell-goal-mask.h |
 | `installed/downwell-menu-text.h` | layout | - | tools/install-table-headers.py | pointers and counts for downwell-menu-text.h |
@@ -46,10 +45,11 @@ fails when the build and this table differ.
 | `installed/sound-durations.inc` | layout | - | tools/install-table-headers.py | pointers and counts for sound-durations.inc |
 | `installed/sound-gains.inc` | layout | - | tools/install-table-headers.py | pointers and counts for sound-gains.inc |
 | `amiga-field-images.bin` | own | - | tools/generate-field-images.cpp | field images from our raster |
-| `atan-q16.inc` | own | - | tools/generate-atan-table.py | atan samples from a Decimal series |
 | `clear-motion.inc` | own | - | tools/generate-clear-motion.cpp (LevelClearMotion.h) | Result-room easing states computed by our model |
 | `downwell-field-columns.h` | own | - | tools/generate-field-columns.cpp | field column commands |
 | `downwell-field-spans.h` | own | - | tools/generate-field-spans.cpp | goal/time field outline spans |
+| `narrow-atan-q64.inc` | own | - | tools/generate-narrow-atan-table.py | atan samples from a Decimal series |
+| `narrow-trig-q64.inc` | own | - | tools/generate-narrow-trig-table.py | sine/cosine samples from a Decimal series |
 
 ## Data files beside the executable
 
@@ -83,7 +83,6 @@ fails when the build and this table differ.
 | `amiga-sfx-run.bin` | `Downwell.sndrun` | derived | data.win SOND, AUDO (WAV, Ogg); sfxfalling.ogg | tools/install-data/audio.c (Tremor, our resampler) -> tools/pack-amiga-sfx.py | run sound bank (data file) |
 | `amiga-shop.dwap` | `Downwell.shop` | derived | data.win SPRT, TPAG, TXTR (texture page PNGs), FONT; language.ini | UTMT export -> tools/generate-amiga-hud.py | shop bank (data file) |
 | `amiga-terrain-phase6.bin` | `Downwell.tables (TPH6)` | derived | data.win SPRT, TPAG, TXTR (texture page PNGs) | tools/generate-terrain-phase.py (from amiga-game.dwap) | shifted terrain tiles |
-| `contact-motion.inc` | `Downwell.tables (CMOT)` | derived | Downwell.exe (through smoke-trig.inc) | tools/generate-contact-motion.cpp | contact motion decoder states |
 | `downwell-area-titles.h` | `Downwell.tables (ATTL)` | derived | language.ini | tools/generate-area-titles.py | area title strings |
 | `downwell-builder-patterns.dwbp` | `Downwell.patterns` | derived | data.win CODE | UTMT export CodeEntries -> tools/generate-builder-pattern-pack.py | level-builder patterns (data file) |
 | `downwell-encounter-masks.dwsm` | `Downwell.encountermasks` | derived | data.win SPRT masks, OBJT | tools/export-collision-masks.csx -> tools/generate-collision-masks.py -> tools/generate-encounter-masks.py | encounter masks (data file) |

@@ -11,7 +11,6 @@
 using namespace downwell;
 static auto n(int v){return MotionBinary64::fromInteger(v);}
 static std::vector<unsigned char> load(const char* name){std::ifstream f(name,std::ios::binary);return {std::istreambuf_iterator<char>(f),{}};}
-static bool equal(MotionBinary64 a,MotionBinary64 b){return a.high==b.high&&a.low==b.low;}
 static PlayerDamageNumber snapshot(const PlayerDamageNumbers<8>& owner){
     PlayerDamageNumber result;unsigned count=0;
     assert(owner.visitNewest([&](auto,const auto& e){result=e;++count;return true;}));assert(count==1);return result;
@@ -73,10 +72,8 @@ int main(){
         RunSession session;
         assert(session.contactDamageNumber(128,-128,0,0,240,176));
         auto effect=snapshot(session.damageNumbers);
-        assert(effect.x.bits==0x43708000u && effect.y.bits==0x432b8000u); // 240.5, 171.5
-        // The default presentation-only Q16 atan is deliberately not exact
-        // floating-point atan. Pin the unchanged wrapper result, not 45.0.
-        assert(equal(effect.direction,MotionBinary64{0x40468004u,0x20000000u}) && equal(effect.amount,n(1)));
+        assert(effect.x==Fixed16::raw(0xf08000) && effect.y==Fixed16::raw(0xab8000)); // 240.5, 171.5
+        assert(effect.direction==45*65536 && effect.amount==1);
     }
     {
         GameplayWorld encounter(0,true,0,false);
@@ -84,8 +81,8 @@ int main(){
         encounter.step(0);
         assert(encounter.health()==3 && encounter.effectsSucceeded());
         auto effect=snapshot(encounter.damageNumbers());
-        assert(effect.alarm0==60 && equal(effect.xSpeed,n(999)));
-        assert(effect.x.bits==0x43700000u && effect.y.bits==0x432c0000u); // 240,172
+        assert(effect.alarm0==60 && effect.xSpeed==PlayerDamageNumber::unstarted);
+        assert(effect.x==Fixed16::fromInteger(240) && effect.y==Fixed16::fromInteger(172));
         encounter.step(0);
         assert(encounter.health()==3 && encounter.damageNumbers().size()==1);
         assert(encounter.damageNumbers().atNewest(0)->alarm0==59);
@@ -131,7 +128,7 @@ int main(){
     },&born);
     target.step(0);assert(born&&target.effectsSucceeded());
     auto birth=snapshot(target.damageNumbers());
-    assert(equal(birth.xSpeed,n(999))&&birth.alarm0==60&&birth.y.bits==0x449bc000u); // 1246
+    assert(birth.xSpeed==PlayerDamageNumber::unstarted&&birth.alarm0==60&&birth.y==Fixed16::fromInteger(1246));
     auto rooms=load("generated/downwell-rooms.dwrm"),objects=load("generated/downwell-objects.dwob"),patterns=load("generated/downwell-builder-patterns.dwbp");
     RoomPack roomPack(rooms.data(),rooms.size());ObjectPack objectPack(objects.data(),objects.size());
     BuilderPatternPack builderPack(patterns.data(),patterns.size());
@@ -205,8 +202,8 @@ int main(){
             assert(encounter.effectsSucceeded());
             if(encounter.mainPlayerHealth()<health){
                 auto effect=snapshot(encounter.damageNumbers());
-                assert(equal(effect.amount,n(health-encounter.mainPlayerHealth())));
-                assert(effect.alarm0==60 && equal(effect.xSpeed,n(999)));
+                assert(effect.amount==health-encounter.mainPlayerHealth());
+                assert(effect.alarm0==60 && effect.xSpeed==PlayerDamageNumber::unstarted);
                 hit=true;
             }
         }
@@ -214,7 +211,7 @@ int main(){
     }
     const auto draws=host.randomDrawCount();
     assert(host.emitDamageNumber(n(240),n(1250),n(1),n(45))&&host.randomDrawCount()==draws);
-    auto source=snapshot(host.damageNumbers());assert(source.x.bits==birth.x.bits&&source.y.bits==birth.y.bits);
+    auto source=snapshot(host.damageNumbers());assert(source.x==birth.x&&source.y==birth.y);
     for(unsigned tick=0;tick<60;++tick){
         if(tick==10){assert(host.emitCorpseExpiry({},{}));assert(target.emitCorpseExpiry({},{}));}
         host.step(false);target.step(0);
@@ -231,8 +228,8 @@ int main(){
         if(tick==59){assert(host.damageNumbers().size()==0);break;}
         auto a=snapshot(host.damageNumbers()),b=snapshot(target.damageNumbers());
         assert(a.alarm0==59-int(tick)&&a.alarm0==b.alarm0);
-        assert(a.x.bits==b.x.bits&&a.y.bits==b.y.bits&&equal(a.xSpeed,b.xSpeed)&&equal(a.ySpeed,b.ySpeed));
-        assert(!equal(a.xSpeed,n(999)));
+        assert(a.x==b.x&&a.y==b.y&&a.xSpeed==b.xSpeed&&a.ySpeed==b.ySpeed);
+        assert(a.xSpeed!=PlayerDamageNumber::unstarted);
     }
     for(unsigned i=0;i<8;++i)assert(host.emitDamageNumber(n(240),n(1250),n(1),{}));
     assert(!host.emitDamageNumber({}, {},n(1),{})&&!host.effectsSucceeded());

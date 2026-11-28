@@ -81,8 +81,6 @@ REFERENCE_HUD_WORDS ?= 0
 REFERENCE_HUD_COMPOSITION ?= 0
 REFERENCE_HUD_BORDER ?= 0
 REFERENCE_HUD_BORDER_EXTENT ?= 0
-REFERENCE_CONTACT_MOTION ?= 0
-REFERENCE_CONTACT_COORDINATES ?= 0
 REFERENCE_ENEMY_ALARM_ROSTER ?= 0
 # 1 selects the generic enemy alarm walk, room animation walk, per-setter
 # publication and fifths-of-Q8 motion: the oracle for native enemy updates.
@@ -112,7 +110,6 @@ EFFECT_CLEAR_VERIFY ?= 0
 # Section 5 C: compare the blitter effect surface with the CPU reference
 # surface after every composition (BOB_VERIFY's oracle, on a route).
 EFFECT_PIXEL_VERIFY ?= 0
-TABLE_CONTACT_ATAN ?= 1
 RETAIN_HEALTH_HUD ?= 1
 AMMO_DAMAGE_RANGE ?= 1
 PREPARED_AMMO_DIVIDERS ?= 1
@@ -477,12 +474,6 @@ endif
 ifeq ($(REFERENCE_HUD_BORDER_EXTENT),1)
 CFLAGS += -DDOWNWELL_REFERENCE_HUD_BORDER_EXTENT
 endif
-ifeq ($(REFERENCE_CONTACT_MOTION),1)
-CFLAGS += -DDOWNWELL_REFERENCE_CONTACT_MOTION
-endif
-ifeq ($(REFERENCE_CONTACT_COORDINATES),1)
-CFLAGS += -DDOWNWELL_REFERENCE_CONTACT_COORDINATES
-endif
 ifeq ($(REFERENCE_ENEMY_ALARM_ROSTER),1)
 CFLAGS += -DDOWNWELL_REFERENCE_ENEMY_ALARM_ROSTER
 endif
@@ -515,9 +506,6 @@ CFLAGS += -DDOWNWELL_EFFECT_CLEAR_VERIFY
 endif
 ifeq ($(EFFECT_PIXEL_VERIFY),1)
 CFLAGS += -DDOWNWELL_EFFECT_PIXEL_VERIFY
-endif
-ifeq ($(TABLE_CONTACT_ATAN),0)
-CFLAGS += -DDOWNWELL_PORTABLE_CONTACT_ATAN
 endif
 ifeq ($(RETAIN_HEALTH_HUD),1)
 CFLAGS += -DDOWNWELL_RETAIN_HEALTH_HUD
@@ -888,7 +876,7 @@ $(OUT).front: $(AMIGA_FRONT_BANK)
 .PHONY: FORCE_STARTUP_OPTIONS
 obj/startup-options: FORCE_STARTUP_OPTIONS
 	@mkdir -p obj
-	@printf '%s\n' '$(SKIP_INTRO)' '$(SKIP_TO_GAME)' '$(SKIP_LEVEL)' '$(TABLE_CONTACT_ATAN)' '$(RETAIN_HEALTH_HUD)' '$(AMMO_DAMAGE_RANGE)' '$(PREPARED_AMMO_DIVIDERS)' '$(PREPARED_FIELDS)' '$(PREPARED_FIELDS_VERIFY)' '$(PROFILE_FIELD_REFERENCE)' '$(PREPARED_FIELDS_BACKING)' '$(SCENERY_LAYERS)' '$(NATIVE_BOXES)' '$(NATIVE_FIELDS)' '$(TERRAIN_BATCH)' '$(TERRAIN_DIRECT)' '$(TERRAIN_BATCH_VERIFY)' '$(AMIGA_OPTIMIZATION)' '$(AMIGA_HOT_OPTIMIZATION) $(AMIGA_HOT_OBJECTS)' '$(LASER_VERIFY)' '$(PROFILE_LASER)' > $@.tmp
+	@printf '%s\n' '$(SKIP_INTRO)' '$(SKIP_TO_GAME)' '$(SKIP_LEVEL)' '$(RETAIN_HEALTH_HUD)' '$(AMMO_DAMAGE_RANGE)' '$(PREPARED_AMMO_DIVIDERS)' '$(PREPARED_FIELDS)' '$(PREPARED_FIELDS_VERIFY)' '$(PROFILE_FIELD_REFERENCE)' '$(PREPARED_FIELDS_BACKING)' '$(SCENERY_LAYERS)' '$(NATIVE_BOXES)' '$(NATIVE_FIELDS)' '$(TERRAIN_BATCH)' '$(TERRAIN_DIRECT)' '$(TERRAIN_BATCH_VERIFY)' '$(AMIGA_OPTIMIZATION)' '$(AMIGA_HOT_OPTIMIZATION) $(AMIGA_HOT_OBJECTS)' '$(LASER_VERIFY)' '$(PROFILE_LASER)' > $@.tmp
 	@printf '%s\n' '$(DRAW_CACHE_AUDIT)' >> $@.tmp
 	@printf '%s\n' '$(REFERENCE_DRAW_LIST)' >> $@.tmp
 	@printf '%s\n' '$(COLLISION_OWNER)' >> $@.tmp
@@ -927,8 +915,6 @@ obj/startup-options: FORCE_STARTUP_OPTIONS
 	@printf '%s\n' '$(REFERENCE_CURRENCY_BOBS)' >> $@.tmp
 	@printf '%s\n' '$(REFERENCE_HUD_BORDER)' >> $@.tmp
 	@printf '%s\n' '$(REFERENCE_HUD_BORDER_EXTENT)' >> $@.tmp
-	@printf '%s\n' '$(REFERENCE_CONTACT_MOTION)' >> $@.tmp
-	@printf '%s\n' '$(REFERENCE_CONTACT_COORDINATES)' >> $@.tmp
 	@printf '%s\n' '$(REFERENCE_ENEMY_ALARM_ROSTER)' >> $@.tmp
 	@printf '%s\n' '$(REFERENCE_ENEMY_UPDATES)' >> $@.tmp
 	@printf '%s\n' '$(REFERENCE_ENEMY_ALARM_ORDER)' >> $@.tmp
@@ -983,23 +969,17 @@ $(OBJECTS): $(REPO)/generated/downwell-goal-mask.h
 $(OBJECTS): $(REPO)/generated/downwell-time-field-mask.h
 $(REPO)/generated/downwell-time-field-mask.h: $(REPO)/tools/export-time-stop-masks.csx $(REPO)/tools/verify-time-stop-masks.py $(REPO)/data/data.win
 	$(MAKE) -C $(REPO) generated/downwell-time-field-mask.h
-$(OBJECTS): $(REPO)/generated/contact-motion.inc
 $(OBJECTS): $(REPO)/generated/clear-motion.inc
 $(REPO)/generated/clear-motion.inc: $(REPO)/tools/generate-clear-motion.cpp $(REPO)/tools/generate-clear-motion.py $(REPO)/src/core/LevelClearMotion.h $(REPO)/src/core/HudReal.h $(REPO)/data/data.win $(REPO)/data/Downwell.exe $(REPO)/extracted/utmt-0.9.2.0/manifest.json
 	$(MAKE) -C $(REPO) generated/clear-motion.inc
 $(OBJECTS): $(REPO)/generated/amiga-room-terrain-plan.inc
 $(REPO)/generated/amiga-room-terrain-plan.inc: $(REPO)/tools/generate-room-terrain-plan.py $(REPO)/extracted/utmt-0.9.2.0/manifest.json
 	$(MAKE) -C $(REPO) generated/amiga-room-terrain-plan.inc
-$(REPO)/generated/contact-motion.inc: $(REPO)/tools/generate-contact-motion.cpp $(REPO)/tools/generate-contact-motion.py $(REPO)/src/core/ContactMotionCodec.h $(REPO)/generated/smoke-trig.inc $(REPO)/generated/atan-q16.inc
-	$(MAKE) -C $(REPO) generated/contact-motion.inc
 
 $(OBJECTS): $(REPO)/generated/smoke-trig.inc
 $(OBJECTS): $(REPO)/generated/sound-durations.inc $(REPO)/generated/sound-gains.inc
 $(REPO)/generated/sound-durations.inc $(REPO)/generated/sound-gains.inc: $(REPO)/tools/sound-durations.py
 	$(MAKE) -C $(REPO) generated/sound-durations.inc
-$(OBJECTS): $(REPO)/generated/atan-q16.inc
-$(REPO)/generated/atan-q16.inc: $(REPO)/tools/generate-atan-table.py
-	$(MAKE) -C $(REPO) generated/atan-q16.inc
 $(OBJECTS): $(REPO)/generated/narrow-trig-q64.inc
 $(REPO)/generated/narrow-trig-q64.inc: $(REPO)/tools/generate-narrow-trig-table.py
 	$(MAKE) -C $(REPO) generated/narrow-trig-q64.inc
@@ -1435,7 +1415,7 @@ INSTALLED_TABLE_HEADERS := amiga-ammo-factored.h amiga-ammo-dividers.h amiga-hud
 	downwell-goal-mask.h downwell-time-field-mask.h downwell-area-titles.h downwell-menu-text.h \
 	downwell-shop-speech.h downwell-palettes.h downwell-rising-texts.h \
 	amiga-room-terrain-plan.inc sound-durations.inc sound-gains.inc amiga-health-art.h amiga-damage-text.h \
-	contact-motion.inc smoke-trig.inc
+	smoke-trig.inc
 INSTALLED_TABLES := $(addprefix $(REPO)/generated/installed/,$(INSTALLED_TABLE_HEADERS))
 $(REPO)/generated/installed/bind-tables.h: $(addprefix $(REPO)/generated/,$(INSTALLED_TABLE_HEADERS)) $(REPO)/tools/install-table-headers.py
 	cd $(REPO) && python3 tools/install-table-headers.py

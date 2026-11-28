@@ -29,26 +29,25 @@ public:
         }
         return nullptr;
     }
-    template<class Hooks> Handle create(MotionBinary64 x,MotionBinary64 y,Hooks& hooks){
+    template<class Hooks> Handle create(Fixed16 x,Fixed16 y,Hooks& hooks){
         if(!good_)return 0;
         if(!next_||count_==Capacity){good_=false;return 0;}
-        RunnerImageValue px,py;
-        if(!px.assign(x)||!py.assign(y)){good_=false;return 0;}
         unsigned index=0;while(index<Capacity&&slots_[index].handle)++index;
         if(index==Capacity){good_=false;return 0;}
-        auto& slot=slots_[index];slot.effect={};slot.effect.x=px;slot.effect.y=py;slot.handle=next_++;
+        auto& slot=slots_[index];slot.effect.create(x,y);slot.handle=next_++;
         for(unsigned i=count_;i>0;--i)order_[i]=order_[i-1];
         order_[0]=index;++count_;
         // Birth hook receives only constructor coordinates, not Create's user
         // variables. No parent PreCreate action exists for this object.
-        if(!hooks.birth(slot.handle,px,py)||!slot.effect.create(x,y)){good_=false;return 0;}
+        if(!hooks.birth(slot.handle,x,y)){good_=false;return 0;}
         return slot.handle;
     }
-    template<class Hooks> Handle createFromPlayer(MotionBinary64 x,MotionBinary64 y,
-        MotionBinary64 amount,MotionBinary64 direction,Hooks& hooks){
+    // scrDmgCalcFxPlayer subtracts four BEFORE instance_create.
+    template<class Hooks> Handle createFromPlayer(Fixed16 x,Fixed16 y,
+        std::int32_t amount,std::int32_t direction,Hooks& hooks){
         if(!good_)return 0;
-        if(!y.add(MotionBinary64::fromInteger(-4))){good_=false;return 0;}
-        const auto h=create(x,y,hooks);
+        if(y.v<-0x7fffffff-1+4*65536){good_=false;return 0;}
+        const auto h=create(x,Fixed16::raw(y.v-4*65536),hooks);
         auto* effect=get(h);
         if(!effect||!effect->assignDamage(amount,direction)){good_=false;return 0;}
         return h;
@@ -65,11 +64,11 @@ public:
         }
         compact();return true;
     }
-    template<class LengthdirX,class Hooks> bool step(Phase phase,LengthdirX lengthdirX,Hooks& hooks,bool useContactBank=false){
+    template<class Hooks> bool step(Phase phase,Hooks& hooks){
         if(!good_)return false;
         for(unsigned i=0;i<count_;++i){auto& slot=slots_[order_[i]];
             if(slot.handle>phase.newest)continue;
-            if(!slot.effect.step(lengthdirX,[&](bool x,const auto& effect){return hooks.position(slot.handle,x,effect);},useContactBank)){good_=false;return false;}
+            if(!slot.effect.step([&](bool x,const auto& effect){return hooks.position(slot.handle,x,effect);})){good_=false;return false;}
         }
         return true;
     }

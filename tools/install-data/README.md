@@ -39,8 +39,8 @@ Vendored, unmodified, pinned in `manifest/install-data.sha256`
 
 The converter is built with `-m68020-60 -msoft-float`: it needs a 68020 or
 better (the user accepted that on 2026-11-23), and a 68060 runs it without
-68060.library. The CMOT search (`exe.cpp`) runs src/core's binary64 multiply
-and add through `binary64_amiga.s` (`DOWNWELL_MULTIPLY_BINARY64_HOOK`,
+68060.library. src/core's binary64 multiply and add run through
+`binary64_amiga.s` (`DOWNWELL_MULTIPLY_BINARY64_HOOK`,
 `DOWNWELL_ADD_BINARY64_HOOK`). The portable versions are the oracles:
 `make amiga-multiply-test` with `time_amiga.py --multiply-test` finds no
 difference in 258,564 cases each on the 68020 and the 68060. The multiply
@@ -61,13 +61,17 @@ already enables:
 
 | Stage | `a1200-4m`, minutes | `a1200-030`, minutes |
 | --- | ---: | ---: |
-| exe (CMOT) | 21.1 | 3.3 |
+| exe (CMOT, removed 28.11.2026) | 21.1 | 3.3 |
 | inputs (SHA-256 of the 12 files, 42.7 MB) | 15.7 | 1.1 |
 | art | 14.5 | 1.6 |
 | audio | 9.0 | 0.8 |
 | derived | 6.1 | 0.8 |
 | rooms, code, text, soundtables, masks, data.win | 1.6 | 0.3 |
 | total | 68.0 | 7.9 |
+
+W3.20 removed the CMOT section on 28.11.2026 (the damage numbers it served
+became fixed point), so the exe stage now only reads the trig table; the
+figures above predate that and should be remeasured.
 
 `a1200-060` is not cycle-exact; its 22.9 emulated minutes are not a
 measurement of a real 68060.

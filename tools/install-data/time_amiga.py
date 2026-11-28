@@ -7,8 +7,7 @@ used and the result, and compares the outputs with the host converter's.
     make -C tools/install-data amiga-timing all
     exec 9>>tmp/amiga.lock; python3 tools/hold-lock.py 9; python3 tools/install-data/time_amiga.py [setup]
 
---probe [BUILD] times the amiga-cmot-probe build (BUILD: its build directory,
-default build/install-data/cmot-probe) instead: the exe stage alone, with no
+--probe BUILD runs another build directory's converter instead, with no
 output comparison. --multiply-test [BUILD] runs the amiga-multiply-test
 build: binary64_amiga.s against its portable oracle.
 """
@@ -31,7 +30,7 @@ STAGES = ['inputs', 'data.win', 'text', 'rooms', 'masks', 'code', 'exe', 'art', 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('setup', nargs='?', default='a1200-4m')
-    parser.add_argument('--probe', nargs='?', const=str(BUILD / 'cmot-probe'), type=str)
+    parser.add_argument('--probe', type=str)
     # A Workbench boot runs SetPatch, which turns on the 68030's data cache
     # (Kickstart 3.1 leaves it off; 0x2001 against 0x2111). The 68020 has none.
     parser.add_argument('--no-setpatch', dest='setpatch', action='store_false',

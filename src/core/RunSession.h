@@ -34,10 +34,7 @@
 #include "PlayerDamage.h"
 #include "MusicDuck.h"
 #include "PlayerDamageNumbers.h"
-#include "RunnerPointDirection.h"
 #include "ContactCoordinates.h"
-#include "PortableAtan.h"
-#include "TableAtan.h"
 #include "ForcedPlayerJump.h"
 #include "Profile.h"
 #include "SoundPlayScript.h"
@@ -327,12 +324,11 @@ struct RunSession {
     // Object 221 has no mask/sprite or collision events. These hooks remain
     // explicit so registry membership can be added without changing ownership.
     struct DamageNumberHooks {
-        bool birth(unsigned,RunnerImageValue,RunnerImageValue){return true;}
+        bool birth(unsigned,Fixed16,Fixed16){return true;}
         bool position(unsigned,bool,const PlayerDamageNumber&){return true;}
         bool retire(unsigned,const PlayerDamageNumber&){return true;}
     };
-    std::uint32_t createDamageNumber(MotionBinary64 x,MotionBinary64 y,
-        MotionBinary64 amount,MotionBinary64 direction){
+    std::uint32_t createDamageNumber(Fixed16 x,Fixed16 y,std::int32_t amount,std::int32_t direction){
         DW_PROFILE_SCOPE(profileDamageNumberCreate);
         if(!effectsSucceeded)return 0;
         if(!nextForegroundBirth){effectsSucceeded=false;return 0;}
@@ -342,91 +338,56 @@ struct RunSession {
         if(child){damageNumbers.get(child)->drawBirth=nextForegroundBirth++;DW_PROFILE_DAMAGE_BIRTH();}
         return child;
     }
+    // Host-only boundary for binary64 callers (the registered damage script
+    // and fixtures): a whole amount, positions and degrees within Q16. The
+    // shipping world never calls it, so it is not linked there.
+    std::uint32_t createDamageNumber(MotionBinary64 x,MotionBinary64 y,
+        MotionBinary64 amount,MotionBinary64 direction){
+        if(!effectsSucceeded)return 0;
+        Fixed16 px,py,angle;std::int32_t whole;
+        if(amount.high==0xc1e00000u&&!amount.low)whole=-2147483647-1;
+        else if(!amount.roundPixel(whole)||(!amount.zero()&&
+            (amount.high!=MotionBinary64::fromInteger(whole).high||amount.low!=MotionBinary64::fromInteger(whole).low))){
+            effectsSucceeded=false;return 0;
+        }
+        if(!Fixed16::fromBinary64(x,px)||!Fixed16::fromBinary64(y,py)||!Fixed16::fromBinary64(direction,angle)){
+            effectsSucceeded=false;return 0;
+        }
+        return createDamageNumber(px,py,whole,angle.v);
+    }
     bool advanceDamageNumberAlarm(PlayerDamageNumbers<8>::Phase phase,unsigned index){
         DamageNumberHooks hooks;
         if(effectsSucceeded)effectsSucceeded=damageNumbers.advanceAlarm(phase,index,hooks);
         return effectsSucceeded;
     }
-    // Live Q8 player globals and caller coordinates share the world's origin.
-    // Convert without rounding subpixels or doing coordinate sums in int32.
+    // scrDmgCalcFxPlayer(1, point_direction(caller, player)) for a contact.
+    // Q8 player globals and whole caller pixels share the world's origin,
+    // which cancels in the direction.
     bool contactDamageNumber(std::int32_t playerX, std::int32_t playerY,
         int callerX, int callerY, int originX, int originY) {
         if (!effectsSucceeded) return false;
-        auto coordinate = [](std::int32_t q8, int origin) {
-            auto result = MotionBinary64::fromInteger(q8);
-            if (!result.zero()) result.high -= 8u << 20; // Exact division by 256.
-            result.add(MotionBinary64::fromInteger(origin));
-            return result;
+        // Each position must fit Q16; shifts keep the sums in 64 bits.
+        const auto global=[](std::int32_t q8,int origin,Fixed16& out){
+            const std::int64_t v=(std::int64_t(q8)<<8)+(std::int64_t(origin)<<16);
+            out=Fixed16::raw(std::int32_t(v));return v>=-0x7fffffffLL-1&&v<=0x7fffffffLL;
         };
-        MotionBinary64 px,py,direction;
-        bool directed,tableDirection=false;
+        Fixed16 px,py,cx,cy;
+        if(!global(playerX,originX,px)||!global(playerY,originY,py)||
+           !global(callerX*256,originX,cx)||!global(callerY*256,originY,cy)||
+           callerX<-32768||callerX>32767||callerY<-32768||callerY>32767)return effectsSucceeded=false;
+        std::int32_t direction;
         {
             DW_PROFILE_SCOPE(profileContactDirection);
-            const auto atan=
-#ifdef DOWNWELL_TRACE_CONTACT_DIRECTION
-                    [&](MotionBinary64 dy,MotionBinary64 dx,MotionBinary64& result){
-                        // Test-only observation of the actual narrowed inputs;
-                        // no platform dependency or observer in shipping code.
-                        extern void traceContactDirection(std::int32_t,std::int32_t,int,int,int,int,
-                            MotionBinary64,MotionBinary64);
-                        traceContactDirection(playerX,playerY,callerX,callerY,originX,originY,dx,dy);
-                        return portableAtan(dy,dx,result);
-                    }
-#elif defined(DOWNWELL_PORTABLE_CONTACT_ATAN)
-                    portableAtan
-#else
-                    [&](MotionBinary64 dy,MotionBinary64 dx,MotionBinary64& result){
-#ifdef DOWNWELL_COMPARE_CONTACT_ATAN
-                        if(referenceContactAtan)return portableAtan(dy,dx,result);
-#endif
-                        tableDirection=tableAtanCandidate(dy,dx,result);
-                        return tableDirection||portableAtan(dy,dx,result);
-                    }
-#endif
-                ;
-#ifndef DOWNWELL_REFERENCE_CONTACT_COORDINATES
-            ContactCoordinates contact;
-            if(contact.prepare(playerX,playerY,callerX,callerY,originX,originY)){
-                px=contact.playerX;py=contact.playerY;
-                directed=RunnerPointDirection::fromDifferences(contact.dx,contact.dy,direction,atan);
-            }else
-#endif
-            {
-                px=coordinate(playerX,originX);py=coordinate(playerY,originY);
-                auto cx=MotionBinary64::fromInteger(callerX),cy=MotionBinary64::fromInteger(callerY);
-                directed=cx.add(MotionBinary64::fromInteger(originX))&&
-                    cy.add(MotionBinary64::fromInteger(originY))&&
-                    RunnerPointDirection::evaluate(cx,cy,px,py,direction,atan);
-            }
+            // The Q8 differences are exact (each position is a Q8 value).
+            direction=FixedTrig::pointDirection(std::int32_t((std::int64_t(px.v)-cx.v)>>8),
+                std::int32_t((std::int64_t(py.v)-cy.v)>>8));
         }
-        if (!directed) {
-            effectsSucceeded = false;
-            return false;
-        }
-        const auto child=createDamageNumber(px,py,MotionBinary64::fromInteger(1),direction);
-        if(child&&tableDirection)damageNumbers.get(child)->certifyTableContact();
-        return child!=0;
-    }
-    template<class LengthdirX> bool stepDamageNumbers(PlayerDamageNumbers<8>::Phase phase,LengthdirX lengthdirX){
-        DamageNumberHooks hooks;
-        if(effectsSucceeded)effectsSucceeded=damageNumbers.step(phase,lengthdirX,hooks);
-        return effectsSucceeded;
+        return createDamageNumber(px,py,1,direction)!=0;
     }
     bool stepDamageNumbers(PlayerDamageNumbers<8>::Phase phase){
         DW_PROFILE_SCOPE(profileDamageNumberStep);
         DamageNumberHooks hooks;
-        if(effectsSucceeded)effectsSucceeded=damageNumbers.step(phase,[](MotionBinary64 speed,MotionBinary64 direction,MotionBinary64& x){
-            RunnerImageValue length,angle,radian;
-            MotionBinary64 cosine;
-            return length.assign(speed)&&angle.assign(direction)&&SmokeDirection::radians(angle,radian)&&
-                smokeCosine(radian.promoted(),cosine)&&SmokeDirection::component(length,cosine,false,x);
-        },hooks,
-#ifdef DOWNWELL_REFERENCE_CONTACT_MOTION
-            false
-#else
-            true
-#endif
-        );
+        if(effectsSucceeded)effectsSucceeded=damageNumbers.step(phase,hooks);
         return effectsSucceeded;
     }
     void clearDamageNumbers(){DamageNumberHooks hooks;damageNumbers.clear(hooks);}

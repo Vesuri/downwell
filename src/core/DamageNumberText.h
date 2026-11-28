@@ -1,20 +1,12 @@
 #ifndef DOWNWELL_CORE_DAMAGE_NUMBER_TEXT_H
 #define DOWNWELL_CORE_DAMAGE_NUMBER_TEXT_H
-#include "MotionBinary64.h"
+#include <cstdint>
 namespace downwell {
-// Integer damage used by the integrated encounter domain. Reject unsupported
-// VM real formatting rather than silently rounding it to another damage value.
+// Whole damage, as the integrated encounter domain stores it ("-" plus
+// GameMaker string(amount)).
 struct DamageNumberText {
     char text[13]{};unsigned length=0;
     std::int32_t integerValue=0;
-    bool format(MotionBinary64 value){
-        if(value.high==0xc1e00000u&&!value.low){formatInteger(-2147483647-1);return true;}
-        std::int32_t integer;
-        if(!value.roundPixel(integer))return false;
-        const auto exact=MotionBinary64::fromInteger(integer);
-        if(!value.zero()&&(value.high!=exact.high||value.low!=exact.low))return false;
-        formatInteger(integer);return true;
-    }
     void formatInteger(std::int32_t value){
         integerValue=value;
         length=0;text[length++]='-';

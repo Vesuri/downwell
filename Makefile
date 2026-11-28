@@ -57,14 +57,8 @@ endif
 ifeq ($(REFERENCE_GEM_POSITION),1)
 CXXFLAGS += -DDOWNWELL_REFERENCE_GEM_POSITION
 endif
-ifeq ($(REFERENCE_CONTACT_MOTION),1)
-CXXFLAGS += -DDOWNWELL_REFERENCE_CONTACT_MOTION
-endif
 ifeq ($(REFERENCE_CLEAR_MOTION),1)
 CXXFLAGS += -DDOWNWELL_REFERENCE_CLEAR_MOTION
-endif
-ifeq ($(REFERENCE_CONTACT_COORDINATES),1)
-CXXFLAGS += -DDOWNWELL_REFERENCE_CONTACT_COORDINATES
 endif
 ifeq ($(REFERENCE_ENEMY_ALARM_ROSTER),1)
 CXXFLAGS += -DDOWNWELL_REFERENCE_ENEMY_ALARM_ROSTER
@@ -1070,7 +1064,7 @@ build/narrow-atan-test: tests/core/NarrowAtanTest.cpp src/core/NarrowAtan.h src/
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/NarrowAtanTest.cpp -pthread
 
-$(OBJECTS) $(TEST_TARGETS) $(PORT_REPLAY_REFERENCE_TARGET): generated/smoke-trig.inc generated/atan-q16.inc generated/narrow-trig-q64.inc generated/narrow-atan-q64.inc generated/contact-motion.inc generated/clear-motion.inc generated/sound-durations.inc generated/sound-gains.inc
+$(OBJECTS) $(TEST_TARGETS) $(PORT_REPLAY_REFERENCE_TARGET): generated/smoke-trig.inc generated/narrow-trig-q64.inc generated/narrow-atan-q64.inc generated/clear-motion.inc generated/sound-durations.inc generated/sound-gains.inc
 
 build/generate-clear-motion: tools/generate-clear-motion.cpp src/core/LevelClearMotion.h src/core/HudReal.h
 	@mkdir -p build
@@ -1079,21 +1073,6 @@ build/generate-clear-motion: tools/generate-clear-motion.cpp src/core/LevelClear
 generated/clear-motion.inc: build/generate-clear-motion tools/generate-clear-motion.py data/data.win data/Downwell.exe extracted/utmt-0.9.2.0/manifest.json
 	python3 tools/generate-clear-motion.py
 
-build/generate-contact-motion: tools/generate-contact-motion.cpp src/core/ContactMotionCodec.h src/core/RunnerPointDirection.h src/core/SmokeDirection.h src/core/SmokeTrig.h src/core/MotionBinary64.h src/core/MultiplyBinary64.h src/core/RunnerImageValue.h generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc generated/atan-q16.inc
-	@mkdir -p build
-	$(CXX_LINK) $(CXXFLAGS) -o $@ $<
-
-generated/contact-motion.inc: build/generate-contact-motion tools/generate-contact-motion.py
-	python3 tools/generate-contact-motion.py
-
-# Header-only core tests also need the generated include on a clean parallel
-# build. The generator does not include ContactMotion.h, so this is acyclic.
-src/core/ContactMotion.h: | generated/contact-motion.inc
-
-build/contact-motion-test: tests/core/ContactMotionTest.cpp $(wildcard src/core/*.h) generated/contact-motion.inc
-	@mkdir -p build
-	$(CXX_LINK) $(CXXFLAGS) -Isrc -o $@ $<
-.PHONY: verify-contact-motion
 build/contact-coordinates-test: tests/core/ContactCoordinatesTest.cpp $(wildcard src/core/*.h)
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -Isrc -o $@ $<
@@ -1101,21 +1080,9 @@ build/contact-coordinates-test: tests/core/ContactCoordinatesTest.cpp $(wildcard
 verify-contact-coordinates: build/contact-coordinates-test
 	./build/contact-coordinates-test
 test: verify-contact-coordinates
-verify-contact-motion: build/contact-motion-test
-	./build/contact-motion-test
-test: verify-contact-motion
-build/player-damage-number-test build/player-damage-numbers-test build/damage-number-worlds-test: generated/contact-motion.inc
 
 generated/smoke-trig.inc: tools/export-smoke-trig.py data/Downwell.exe
 	python3 tools/export-smoke-trig.py
-
-build/probe-contact-motion-domain: tools/probe-contact-motion-domain.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc generated/atan-q16.inc
-	@mkdir -p build
-	$(CXX_LINK) $(CXXFLAGS) -o $@ $<
-
-.PHONY: probe-contact-motion-domain
-probe-contact-motion-domain: build/probe-contact-motion-domain
-	./build/probe-contact-motion-domain
 
 build/smoke-trig-test: tests/core/SmokeTrigTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
@@ -1306,17 +1273,6 @@ build/random-replay-test: $(AMIGA_SCENE_TEST_SOURCES) $(wildcard src/core/*.h)
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -UNDEBUG -DDOWNWELL_AUDIT_RANDOM -o $@ $(AMIGA_SCENE_TEST_SOURCES)
 
-# Domain evidence only: traces actual post-wrapper atan inputs, not a new
-# approximation. This macro and observer are absent from shipping builds.
-build/contact-direction-domain-test: $(AMIGA_SCENE_TEST_SOURCES) tests/core/ContactDirectionTrace.cpp $(wildcard src/core/*.h)
-	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_TRACE_CONTACT_DIRECTION -o $@ $(AMIGA_SCENE_TEST_SOURCES) tests/core/ContactDirectionTrace.cpp
-
-.PHONY: trace-contact-direction-domain
-trace-contact-direction-domain: build/contact-direction-domain-test
-	DOWNWELL_VERIFY_CONTACT_PROFILE=1 ./$< generated/downwell-rooms.dwrm generated/downwell-objects.dwob generated/downwell-builder-patterns.dwbp
-	DOWNWELL_VERIFY_LASER_SIGHT=1 DOWNWELL_VERIFY_COMBAT=1 ./$< generated/downwell-rooms.dwrm generated/downwell-objects.dwob generated/downwell-builder-patterns.dwbp
-
 verify-runner-spatial-split: build/runner-spatial-split-test build/runner-spatial-dirty-test build/runner-object-membership-test build/runner-sprite-bounds-test build/runner-place-query-test build/runner-spatial-instances-test
 	./build/runner-spatial-split-test
 	./build/runner-spatial-dirty-test
@@ -1475,8 +1431,6 @@ verify-damage-profile: generated/smoke-trig.inc generated/narrow-atan-q64.inc ge
 	./build/damage-profile-probes-test
 	$(CXX) -std=c++17 -O2 -Wall -Wextra -Isrc -DDOWNWELL_FPSCOUNT -o build/damage-profile-fps-test tests/core/DamageProfileTest.cpp
 	./build/damage-profile-fps-test
-	$(CXX) -std=c++17 -O2 -Wall -Wextra -Isrc -DDOWNWELL_PORTABLE_CONTACT_ATAN -o build/damage-profile-portable-test tests/core/DamageProfileTest.cpp
-	./build/damage-profile-portable-test
 .PHONY: verify-forced-player-jump
 verify-forced-player-jump: build/forced-player-jump-test
 	./build/forced-player-jump-test
@@ -1555,24 +1509,11 @@ build/portable-atan-test: tests/core/PortableAtanTest.cpp $(wildcard src/core/*.
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/PortableAtanTest.cpp src/core/GameMakerRandom.cpp
 
 .PHONY: probe-runner-atan-x86-macos
-generated/atan-q16.inc: tools/generate-atan-table.py
-	python3 $<
-
 generated/narrow-trig-q64.inc: tools/generate-narrow-trig-table.py
 	python3 $<
 
 generated/narrow-atan-q64.inc: tools/generate-narrow-atan-table.py
 	python3 $<
-
-.PHONY: probe-table-atan-x86-macos
-probe-table-atan-x86-macos: generated/atan-q16.inc
-	@mkdir -p build
-	clang++ -arch x86_64 -std=c++17 -O2 -ffp-contract=off -Isrc -DDOWNWELL_PROBE_TABLE_ATAN tests/core/RunnerAtanProbe.cpp -o build/table-atan-probe
-	arch -x86_64 build/table-atan-probe
-
-build/contact-direction-table-test: $(AMIGA_SCENE_TEST_SOURCES) $(wildcard src/core/*.h) generated/atan-q16.inc
-	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_COMPARE_CONTACT_ATAN -o $@ $(AMIGA_SCENE_TEST_SOURCES)
 
 # Optional numeric evidence only; not a portable/default test or Windows run.
 probe-runner-atan-x86-macos:

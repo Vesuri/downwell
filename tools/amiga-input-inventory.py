@@ -42,7 +42,8 @@ GRAPHICS = 'SPRT, TPAG, TXTR (texture page PNGs)'
 # name: (class, sources, how it is made, what it holds)
 TABLE = {
     # --- own computation
-    'atan-q16.inc': ('own', '-', 'tools/generate-atan-table.py', 'atan samples from a Decimal series'),
+    'narrow-trig-q64.inc': ('own', '-', 'tools/generate-narrow-trig-table.py', 'sine/cosine samples from a Decimal series'),
+    'narrow-atan-q64.inc': ('own', '-', 'tools/generate-narrow-atan-table.py', 'atan samples from a Decimal series'),
     'clear-motion.inc': ('own', '-', 'tools/generate-clear-motion.cpp (LevelClearMotion.h)',
                          'Result-room easing states computed by our model'),
     'downwell-field-spans.h': ('own', '-', 'tools/generate-field-spans.cpp', 'goal/time field outline spans'),
@@ -65,8 +66,6 @@ TABLE = {
     # --- Downwell.exe
     'smoke-trig.inc': ('derived', 'Downwell.exe (runner sin/cos path and its 64-entry table)',
                        'tools/export-smoke-trig.py (capstone)', 'runner trig program'),
-    'contact-motion.inc': ('derived', 'Downwell.exe (through smoke-trig.inc)',
-                           'tools/generate-contact-motion.cpp', 'contact motion decoder states'),
     # --- data.win: rooms, objects, code
     'downwell-runtime-rooms.dwrm': ('derived', 'data.win ROOM, OBJT', f'{UTMT} -> tools/generate-room-pack.py',
                                     'room instances'),

@@ -20,9 +20,8 @@ struct DamageNumberVerification {
     for(int sample=0;sample<8;++sample){
         run.reset();
         result.check(run.createCorpseExpiry({}, {})!=0);
-        auto h=run.createDamageNumber(MotionBinary64::fromInteger(240+sample),
-            MotionBinary64::fromInteger(1250),MotionBinary64::fromInteger(1+sample%4),
-            MotionBinary64::fromInteger(sample*45));
+        auto h=run.createDamageNumber(Fixed16::fromInteger(240+sample),
+            Fixed16::fromInteger(1250),1+sample%4,sample*45*65536);
         result.check(h!=0);
         for(unsigned tick=0;tick<60;++tick){
             run.advanceCorpseExpiryAnimation();
@@ -39,9 +38,9 @@ struct DamageNumberVerification {
             const auto* effect=run.damageNumbers.get(h);
             result.check((effect!=nullptr)==(tick<59));
             if(!effect)continue;
-            result.word(effect->drawBirth);result.word(effect->x.bits);result.word(effect->y.bits);
-            result.real(effect->xSpeed);result.real(effect->ySpeed);
-            result.real(effect->amount);result.real(effect->direction);result.word(effect->alarm0);
+            result.word(effect->drawBirth);result.word(effect->x.v);result.word(effect->y.v);
+            result.word(effect->xSpeed.v);result.word(effect->ySpeed.v);
+            result.word(effect->amount);result.word(effect->direction);result.word(effect->alarm0);
         }
         result.check(run.effectsSucceeded);
     }
@@ -54,11 +53,11 @@ struct DamageNumberVerification {
         const auto* effect=run.damageNumbers.atNewest(0);
         result.check(effect!=nullptr);
         if(effect){
-            result.word(effect->x.bits);result.word(effect->y.bits);
-            result.real(effect->direction);result.real(effect->amount);
+            result.word(effect->x.v);result.word(effect->y.v);
+            result.word(effect->direction);result.word(effect->amount);
             result.check(effect->alarm0==60);
             result.check(run.stepDamageNumbers(run.damageNumbers.beginPhase()));
-            result.real(effect->xSpeed);result.real(effect->ySpeed);
+            result.word(effect->xSpeed.v);result.word(effect->ySpeed.v);
         }
     }
     for(int sample=0;sample<6;++sample){

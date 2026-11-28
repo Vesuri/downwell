@@ -1274,8 +1274,8 @@ int main() {
             }
             unsigned textCommands=0;
             for(int sprite:textCapture.spriteOrder){if(sprite==-1001)++textCommands;if(sprite==102)require(textCommands==5,"new text precedes older equal-depth sprite");}
-            require(runtime.emitDamageNumber({}, {},{0x3fe00000u,0},{}),"unsupported display amount fixture");
-            RecordingRenderer unsupported;flashGame.render(unsupported);require(!flashGame.renderingSucceeded(),"unsupported formatting fails explicitly");
+            require(!runtime.emitDamageNumber({}, {},{0x3fe00000u,0},{})&&!runtime.effectsSucceeded(),
+                "a fractional damage amount fails explicitly at creation");
             std::puts("Production host flash ownership, camera projection and retirement passed");
             return 0;
         }

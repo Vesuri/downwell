@@ -802,8 +802,7 @@ int main() {
             if(a.sprite==102){assert(text==1);++expiry;}
         }
         assert(text==1&&expiry==1);
-        assert(scene.emitDamageNumber(n(240),n(124),{0x3fe00000u,0},{}));
-        assert(!list.collect(scene,pack,pack+8,160,34)&&list.failedSprite==gameplayDamageTextMarker);
+        assert(!scene.emitDamageNumber(n(240),n(124),{0x3fe00000u,0},{})&&!scene.effectsSucceeded());
     }
     GameplayWorld world(300,true,0,true);
     assert(world.grantUpgrade(12));

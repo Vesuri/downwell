@@ -105,13 +105,6 @@ test: all
 amiga-timing:
 	$(MAKE) BUILD=$(BUILD)/timing EXTRA_AMIGA_FLAGS="-DINSTALL_STACK_TEST -DINSTALL_TIMING" $(BUILD)/timing/DownwellInstallData.exe
 
-# A probe of the CMOT search alone (exe stage, CMOT_PROBE+1 inputs of each
-# sign, inputs unchecked), timed by time_amiga.py --probe.
-CMOT_PROBE ?= 4095
-.PHONY: amiga-cmot-probe
-amiga-cmot-probe:
-	$(MAKE) BUILD=$(BUILD)/cmot-probe EXTRA_AMIGA_FLAGS="-DINSTALL_STACK_TEST -DINSTALL_TIMING -DINSTALL_CMOT_PROBE=$(CMOT_PROBE)u" $(BUILD)/cmot-probe/DownwellInstallData.exe
-
 # The binary64 multiply twin against its portable oracle on the target
 # (binary64_amiga.cpp), read by time_amiga.py --multiply-test.
 MULTIPLY_TEST ?= 200000

@@ -36,9 +36,9 @@ comparisons with the older A500 evidence; `VERIFY_CHIP_KB=1024` and `512` are
 their older spellings. The launcher prints the selected machine.
 
 Every measured optimization is part of the normal build. The Amiga Makefile
-options that select an older path (for example `TABLE_CONTACT_ATAN=0`,
-`TERRAIN_DIRECT=0`, `PREPARED_FIELDS=0`, `AMMO_FACTORED=0`) exist only as
-references for paired measurements and pixel/replay oracles; never ship one.
+options that select an older path (for example `TERRAIN_DIRECT=0`,
+`PREPARED_FIELDS=0`, `AMMO_FACTORED=0`) exist only as references for paired
+measurements and pixel/replay oracles; never ship one.
 
 For the deterministic no-input fall, use `bash amiga/profile.sh quiet-fall`
 for the complete 164-update landing/cadence witness,
@@ -71,13 +71,6 @@ not silently turn into a shorter, easier sample. Keep reports with the measured
 commit and delete disposable raw traces afterward. Neither command establishes
 combat performance, original-runner fidelity or completion of the restoration
 goal; compare the same windows, workload and memory configuration.
-
-Cross-CPU replay digests must use the same contact-direction precision policy
-on both sides. Both builds use the table by default; a reference built with
-`DOWNWELL_PORTABLE_CONTACT_ATAN` (host) or `TABLE_CONTACT_ATAN=0` (Amiga) must
-be paired with the same choice on the other CPU. Comparing the two policies
-intentionally changes the damage-number presentation digest; keep the separate
-angular-error and gameplay-state checks against portable atan.
 
 To see what a gameplay frame contains, `DUMP_TICKS=600,640 bash amiga/profile.sh
 frames` (with the usual tape variables) saves the published buffer and sprites

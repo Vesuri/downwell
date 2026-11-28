@@ -42,7 +42,7 @@ SECTIONS = {
     'PALS': 'installed/downwell-palettes.h.bin', 'RISE': 'installed/downwell-rising-texts.h.bin',
     'RTPL': 'installed/amiga-room-terrain-plan.inc.bin', 'SNDD': 'installed/sound-durations.inc.bin',
     'SNDG': 'installed/sound-gains.inc.bin', 'HART': 'installed/amiga-health-art.h.bin',
-    'DMGT': 'installed/amiga-damage-text.h.bin', 'CMOT': 'installed/contact-motion.inc.bin',
+    'DMGT': 'installed/amiga-damage-text.h.bin',
     'STRG': 'installed/smoke-trig.inc.bin',
 }
 

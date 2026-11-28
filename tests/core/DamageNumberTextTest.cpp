@@ -6,7 +6,7 @@
 using namespace downwell;
 int main(){
     for(int value:{0,1,12,2147483647,(-2147483647-1),-12}){
-        DamageNumberText text;assert(text.format(MotionBinary64::fromInteger(value)));
+        DamageNumberText text;text.formatInteger(value);
         char expected[32];std::snprintf(expected,sizeof expected,"-%d",value);
         assert(std::strcmp(text.text,expected)==0&&text.length==std::strlen(expected));
         unsigned calls=0;
@@ -18,8 +18,5 @@ int main(){
             assert(pen==(pass==4?2u:0u));
         });assert(calls==text.length*5);
     }
-    DamageNumberText text;
-    assert(!text.format({0x3fe00000u,0})&&!text.format({0x7ff00000u,0}));
-    assert(!text.format({0x41e00000u,0}));
     std::puts("Damage text: exact signed integer formatting and five whole-string glyph passes passed");
 }

@@ -50,7 +50,6 @@ HEADERS = [
     ('SNDG', 'sound-gains.inc'),
     ('HART', 'amiga-health-art.h'),
     ('DMGT', 'amiga-damage-text.h'),
-    ('CMOT', 'contact-motion.inc'),
     ('STRG', 'smoke-trig.inc'),
 ]
 # Fragments included inside a namespace or an initializer:
@@ -70,7 +69,6 @@ OPTIONS = {
                                 include='../../src/platform/amiga/AmigaDamageText.h'),
     'smoke-trig.inc': dict(space='downwell::smoke_trig_detail', program=True,
                            include='../../src/core/SmokeTrig.h'),
-    'contact-motion.inc': dict(space='downwell::contact_motion_detail', include='../../src/core/ContactMotion.h'),
     'sound-durations.inc': dict(space='downwell', wrap='static const std::uint16_t sourceSoundTicks[] = {'),
     'sound-gains.inc': dict(space='downwell', wrap='static const std::uint32_t sourceSoundGains[][2] = {'),
 }
