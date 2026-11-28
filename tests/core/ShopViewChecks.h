@@ -1,6 +1,8 @@
 #ifndef DOWNWELL_TEST_SHOP_VIEW_CHECKS_H
 #define DOWNWELL_TEST_SHOP_VIEW_CHECKS_H
 #include "core/ShopViewEvents.h"
+#include <algorithm>
+#include <string>
 struct ShopViewProbe {
     int left=0,top=0,width=1000,height=3000,player=2000;
     unsigned calls=0,reject=0,greetings=0,angrySounds=0,reads=0;
@@ -60,6 +62,17 @@ inline bool checkShopViewEvents(){
     } moving;
     moving.width=5;visible=false;angry=false;
     if(!ShopViewEvents::step(visible,angry,moving)||!visible)return false;
+    // W3.20: the whole-pixel Step equals the binary64 one, latches and
+    // sounds included, across every edge of a small view.
+    for(int px=-2;px<=8;++px)for(int py=-2;py<=8;++py)for(int player=14;player<=22;player+=2)
+    for(unsigned latches=0;latches<4;++latches){
+        Ops a;a.px=px;a.py=py;a.kx=18;a.left=0;a.top=0;a.width=6;a.height=6;a.player=player;
+        bool va=latches&1,aa=latches&2,vb=va,ab=aa;std::string sounds;
+        if(!ShopViewEvents::step(va,aa,a))return false;
+        if(!ShopViewEvents::stepPixels(vb,ab,px,py,18,0,0,6,6,player,[&](int id){sounds+=id==103?'g':'a';return true;}))return false;
+        if(va!=vb||aa!=ab||a.greetings!=unsigned(std::count(sounds.begin(),sounds.end(),'g'))||
+           a.angrySounds!=unsigned(std::count(sounds.begin(),sounds.end(),'a')))return false;
+    }
     return true;
 }
 #endif

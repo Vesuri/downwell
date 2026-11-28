@@ -116,18 +116,10 @@ struct RunSession {
                 soundPlayOL(f.sounds[i].resource,f.sounds[i].priority,false,true,
                     f.sounds[i].channel==ShopFeedback::Channel::merchant?"merchant":"UI");
             if(!shop.present)continue;
-            struct Ops {
-                RunSession& run;const ShopWorld::Instance& shop;int left,top,player;
-                MotionBinary64 x(){return MotionBinary64::fromInteger(shop.x);}
-                MotionBinary64 y(){return MotionBinary64::fromInteger(shop.y);}
-                MotionBinary64 keeperX(){return MotionBinary64::fromInteger(shop.x+18);}
-                bool view(unsigned field,MotionBinary64& out){
-                    const int values[]={left,top,160,284};out=MotionBinary64::fromInteger(values[field]);return true;
-                }
-                bool playerX(MotionBinary64& out){out=MotionBinary64::fromInteger(player);return true;}
-                bool sound(int id){run.soundPlayOL(id,90,false,true,"merchant");return run.effectsSucceeded;}
-            } ops{*this,shop,viewLeft,viewTop,playerX};
-            if(!ShopViewEvents::step(shop.shopInView,shop.keeperAngry,ops))effectsSucceeded=false;
+            if(!ShopViewEvents::stepPixels(shop.shopInView,shop.keeperAngry,shop.x,shop.y,shop.x+18,
+                   viewLeft,viewTop,160,284,playerX,[&](int id){
+                       soundPlayOL(id,90,false,true,"merchant");return effectsSucceeded;
+                   }))effectsSucceeded=false;
         }
     }
     void playDeathSounds(){

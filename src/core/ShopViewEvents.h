@@ -39,6 +39,21 @@ struct ShopViewEvents {
         }
         return true;
     }
+    // The same Step for whole pixels (the shipping shop): compareRunnerReal's
+    // 1e-5 band never separates integers, so each test is an integer order.
+    template<class Sound> static bool stepPixels(bool& visible,bool& angry,int x,int y,int keeperX,
+        int left,int top,int width,int height,int player,Sound sound){
+        const bool inside=x>left&&x<left+width&&y>top&&y<top+height;
+        if(inside){
+            if(!visible){visible=true;if(!sound(103))return false;}
+        }else if(visible)visible=false;
+        if(visible){
+            if(player>keeperX){
+                if(!angry){angry=true;if(!sound(94))return false;}
+            }else if(angry)angry=false;
+        }
+        return true;
+    }
 };
 }
 #endif

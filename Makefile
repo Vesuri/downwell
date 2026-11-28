@@ -958,6 +958,13 @@ build/eyefish-motion-test: tests/core/EyefishMotionTest.cpp $(wildcard src/core/
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/EyefishMotionTest.cpp src/core/GameMakerRandom.cpp
 
+.PHONY: verify-interaction-prompt
+test: verify-interaction-prompt
+verify-interaction-prompt: build/interaction-prompt-test
+	./build/interaction-prompt-test
+build/interaction-prompt-test: tests/core/InteractionPromptTest.cpp $(wildcard src/core/*.h)
+	@mkdir -p build
+	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/InteractionPromptTest.cpp
 .PHONY: verify-player-box-coordinate
 test: verify-player-box-coordinate
 verify-player-box-coordinate: build/player-box-coordinate-test

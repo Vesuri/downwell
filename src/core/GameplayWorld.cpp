@@ -1899,9 +1899,14 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
             playerInstance_.scaleX=value;return true;
         },[this](downwell::RunSession& run,int x,int y,int facing,bool& hit){
             if(!playerLifecycle_.hasPlaceMeeting())return run.playerGoalContactPixels(x,y,facing,hit);
+#ifdef DOWNWELL_WORLD_ONE_ONLY
+            // Only the host's registered owner binds this query.
+            (void)hit;return false;
+#else
             return playerInstance_.lifetimeId&&playerLifecycle_.placeMeeting(playerHandle(),playerInstance_,255,
                 downwell::MotionBinary64::fromInteger(playerInstance_.x),
                 downwell::MotionBinary64::fromInteger(playerInstance_.y),hit);
+#endif
         },[this](const PlayerMotion& motion,int x,int y){
             if(!playerTimeTransition_)return !compactTimeStop()||beginCompactTimeStop(x,y);
             return run_.effectsSucceeded&&
