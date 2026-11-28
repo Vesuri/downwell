@@ -1511,10 +1511,14 @@ audit: $(OUT).elf
 		'__(ashl|ashr|lshr|mul|u?div|u?mod)di3'; then \
 		echo "*** unexpected 64-bit software arithmetic in native executable"; exit 1; \
 	else echo "68000 64-bit helper audit: clean"; fi
-	@if $(OBJDUMP) -d --no-show-raw-insn $(OUT).elf | grep -qiE \
-		'^[[:space:][:xdigit:]]+:[[:space:][:xdigit:]]+[[:space:]]+(bf[a-z]+|bkpt|callm|cas2?|chk2|cmp2|div[su]l|extb|move16|movec|moves|pack|rt[dm]|trap[a-z]{2}|unpk)([.[:space:]]|$$)'; then \
-		echo "*** instruction newer than 68000 in native executable"; exit 1; \
-	else echo "68000 instruction audit: clean"; fi
+	@# Decode as 68020: objdump's default 68000 decoding prints newer opcodes
+	@# as .short. A 68020 build checks only the startup code, which must run
+	@# on a 68000 to refuse it with a message.
+	@target=$(if $(filter 68000,$(AMIGA_CPU)),$(OUT).elf,obj/AmigaStart.o); \
+	if $(OBJDUMP) -m m68k:68020 -d --no-show-raw-insn $$target | grep -qiE \
+		'^[[:space:]]*[[:xdigit:]]+:[[:space:]]+(bf[a-z]+|bkpt|callm|cas2?|chk2|cmp2|div[su]l|extb|move16|movec|moves|pack|rt[dm]|trap[a-z]{2}|unpk)([.[:space:]]|$$)'; then \
+		echo "*** instruction newer than 68000 in $$target"; exit 1; \
+	else echo "68000 instruction audit ($$target): clean"; fi
 
 .PHONY: verify-box-effects-compile
 verify-box-effects-compile:

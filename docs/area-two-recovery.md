@@ -397,11 +397,10 @@ host tests additionally compare 660,000 two-word shifts against a 64-bit oracle.
 `make verify-motion-binary64` checks 200,000 mixed-sign/magnitude additions
 against host double bits, plus 24,000 bone-trajectory updates (velocity bits,
 position bits and rounded pixels), signed zeros, cancellation, halfway cases,
-and rejection without mutation. Normal and ASan/UBSan runs pass. The fixture
-`tests/platform/amiga/MotionBinary64Compile.cpp` cross-compiles at `-O3
--m68000 -msoft-float` to a self-contained 2,398-byte function with no undefined
-symbols: no floating-point or 64-bit arithmetic helpers. Disassembly is saved
-at `/tmp/downwell-motion-binary64-68000.s`.
+and rejection without mutation. Normal and ASan/UBSan runs pass. A
+cross-compile fixture (since removed) built the step at `-O3 -m68000
+-msoft-float` to a self-contained 2,398-byte function with no undefined
+symbols: no floating-point or 64-bit arithmetic helpers.
 
 This is not yet linked into live projectiles. It still needs native execution
 comparison and frame-cost measurement before selecting it for the bone owner;
