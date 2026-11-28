@@ -422,7 +422,6 @@ test: verify-state-digest
 .PHONY: verify-skeleton-throw
 .PHONY: verify-skeleton-timing
 .PHONY: verify-runner-image-value
-.PHONY: verify-legacy-image-animation
 .PHONY: verify-sequence-timeline
 .PHONY: verify-unit-sequence-frames
 .PHONY: verify-skeleton-animation
@@ -1654,46 +1653,6 @@ verify-terrain-read-census: build/terrain-read-census-off build/terrain-read-cen
 	./build/terrain-read-census-off
 	./build/terrain-read-census-on
 	python3 -B tests/test_terrain_read_census.py
-build/terrain-appearance-publication-test: tests/core/TerrainAppearancePublicationTest.cpp src/core/ObjectPack.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h)
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
-
-.PHONY: verify-terrain-appearance-publication
-verify-terrain-appearance-publication: build/terrain-appearance-publication-test generate-object-pack generate-sprite-pack
-	./build/terrain-appearance-publication-test
-
-test: verify-terrain-appearance-publication
-
-build/terrain-spatial-publication-test: tests/core/TerrainSpatialPublicationTest.cpp src/core/ObjectPack.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h)
-	@mkdir -p $(@D)
-	$(CXX_LINK) $(CPPFLAGS) $(CXXFLAGS) -o $@ tests/core/TerrainSpatialPublicationTest.cpp src/core/ObjectPack.cpp src/core/GameMakerRandom.cpp
-
-.PHONY: verify-terrain-spatial-publication
-verify-terrain-spatial-publication: build/terrain-spatial-publication-test generate-object-pack generate-sprite-pack
-	./build/terrain-spatial-publication-test
-
-test: verify-terrain-spatial-publication
-
-build/terrain-birth-transaction-test: tests/core/TerrainBirthTransactionTest.cpp src/core/ObjectPack.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h)
-	@mkdir -p $(@D)
-	$(CXX_LINK) $(CPPFLAGS) $(CXXFLAGS) -o $@ tests/core/TerrainBirthTransactionTest.cpp src/core/ObjectPack.cpp src/core/GameMakerRandom.cpp
-
-.PHONY: verify-terrain-birth-transaction
-verify-terrain-birth-transaction: build/terrain-birth-transaction-test generate-object-pack generate-sprite-pack
-	./build/terrain-birth-transaction-test
-
-test: verify-terrain-birth-transaction
-
-build/runner-observed-dirty-test: tests/core/RunnerObservedDirtyQueueTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h)
-	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/RunnerObservedDirtyQueueTest.cpp src/core/GameMakerRandom.cpp
-
-.PHONY: verify-observed-dirty-queues
-verify-observed-dirty-queues: build/runner-observed-dirty-test
-	./build/runner-observed-dirty-test
-
-test: verify-observed-dirty-queues
-
 test: verify-terrain-ownership-runs
 
 build/runner-logical-layer-order-test: tests/core/RunnerLogicalLayerOrderTest.cpp $(wildcard src/core/*.h)
@@ -2072,13 +2031,6 @@ verify-animation-metadata:
 	bash tools/export-animation-metadata.sh
 	python3 tools/verify-animation-metadata.py
 
-verify-legacy-image-animation: build/legacy-image-animation-test
-	./build/legacy-image-animation-test
-
-build/legacy-image-animation-test: tests/core/LegacyImageAnimationTest.cpp src/core/LegacyImageAnimation.h src/core/RunnerImageValue.h src/core/MotionBinary64.h
-	@mkdir -p build
-	$(CXX_LINK) $(CXXFLAGS) -Isrc -o $@ tests/core/LegacyImageAnimationTest.cpp
-
 verify-runner-image-value: build/runner-image-value-test
 	./build/runner-image-value-test
 
@@ -2089,7 +2041,7 @@ build/runner-image-value-test: tests/core/RunnerImageValueTest.cpp src/core/Runn
 verify-skeleton-timing: build/skeleton-timing-test
 	./build/skeleton-timing-test
 
-build/skeleton-timing-test: tests/core/SkeletonTimingTest.cpp src/core/SkeletonTiming.h src/core/MotionBinary64.h src/core/AlarmBank.h src/core/RunnerImageValue.h src/core/LegacyImageAnimation.h
+build/skeleton-timing-test: tests/core/SkeletonTimingTest.cpp src/core/SkeletonTiming.h src/core/MotionBinary64.h src/core/AlarmBank.h src/core/RunnerImageValue.h
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -Isrc -o $@ tests/core/SkeletonTimingTest.cpp
 

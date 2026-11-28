@@ -75,21 +75,21 @@ directly to return, including negative indices. On upper overflow it subtracts
 count once, stores at `0x50efac`, then dispatches event type/subtype 7/7
 (Animation End) via `0x444910`. There is no repeat-until-in-range loop.
 
-`LegacyImageAnimation` transcribes that ordinary path with integer arithmetic,
-including single-rounding after addition and subtraction. The caller receives
-the event flag only after the new index is stored. Forty thousand scalar
-comparisons cover positive/negative/zero speeds, five frame counts and speeds
-exceeding a whole animation; normal and sanitizer runs pass. Skeleton timing
-now exposes this advancement and checks 100 updates with interleaved time-stop.
+A transcription of that ordinary path (`LegacyImageAnimation`, added in
+`086d2faa`, removed in the 2026-11 cleanup because nothing used it) did
+integer arithmetic with single rounding after addition and subtraction, and
+reported the event only after the new index was stored. Forty thousand scalar
+comparisons covered positive/negative/zero speeds, five frame counts and
+speeds exceeding a whole animation.
 
-Scope: the helper admits positive integer frame counts up to 65,535 and normal
-finite/zero fields. It does not implement skeletal sprites, dynamic frame-count
+Scope: the helper admitted positive integer frame counts up to 65,535 and normal
+finite/zero fields. It did not implement skeletal sprites, dynamic frame-count
 rescaling, GMS2 playback-rate branches, drawing negative frame indices or the
 phase in which the owner calls advancement. The source byte selecting this
 path is assigned at `0x4979ec` from a loaded-field comparison against 2;
 tracing that field all the way to the serialized version is still needed
 before calling path selection independently proven for every resource.
-Thus these are source-path tests, not original-runner execution or live actor
+Thus those were source-path tests, not original-runner execution or live actor
 parity. The region hashes now also guard the branch and legacy update body.
 
 ## Build selection and phase follow-up
@@ -167,8 +167,7 @@ evaluation at `0x4f8e60` is separate from that timeline update.
 
 The skeleton's temporary `advanceImage` binding to the legacy helper has
 therefore been removed. Its verified alarm and builtin-speed conversion
-behavior remains intact. `LegacyImageAnimation` and its path tests are kept
-as explicitly legacy evidence, not used to implement these sequences.
+behavior remains intact.
 Next work is the integer timeline/remainder implementation, track evaluation,
 and synchronization when GML writes `image_index` or changes sprites. No
 runtime resource is enabled based on an assumed identity mapping.

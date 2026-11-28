@@ -75,12 +75,12 @@ public:
 #ifdef DOWNWELL_SCALAR_TERRAIN_OWNERSHIP
     using Registration=typename RunnerRegistrationStorage<View::capacity,View::terrainBase,View::timeFieldBase,false>::Type;
     using Owner=RunnerSpatialInstances<View::capacity,View::capacity*2,true,View::terrainBase,View::timeFieldBase,false,
-        RunnerSpatialLifetimes<View::capacity>,Registration,false,void,ScalarStates,
+        RunnerSpatialLifetimes<View::capacity>,Registration,false,ScalarStates,
         RunnerSpatialJournal<View::capacity*2,View::capacity,4096,false,DerivedTree,JournalStorage>,true>;
 #else
     using Registration=typename RunnerRegistrationStorage<View::capacity,View::terrainBase,View::timeFieldBase,true>::Type;
     using Owner=RunnerSpatialInstances<View::capacity,View::capacity*2,true,View::terrainBase,View::timeFieldBase,
-        true,RunnerSpatialLifetimes<View::capacity>,Registration,true,void,ScalarStates,
+        true,RunnerSpatialLifetimes<View::capacity>,Registration,true,ScalarStates,
         RunnerSpatialJournal<View::capacity*2,View::capacity,4096,true,DerivedTree,JournalStorage>,true>;
 #endif
     // Generic published collision builtins, not native artwork coordinates.

@@ -30,7 +30,7 @@
 #include "PreparedTerrainCreate.h"
 #include "Profile.h"
 #include "RunnerSpatialStates.h"
-#include "RunnerObservedDirtyQueue.h"
+#include "RunnerSpatialDirtyQueue.h"
 namespace downwell {
 template<class Bank,bool Borrowed> class RunnerSpatialControlStorage {
     Bank bank_;
@@ -67,13 +67,13 @@ template<unsigned Capacity,unsigned Nodes,bool PreparedGeometry> struct RunnerSp
 // No platform types or asset residency decisions belong here.
 template<unsigned Capacity,unsigned Nodes,bool ScheduledIndex=false,unsigned RetainedFirst=0,unsigned RetainedLast=0,bool RunRegistration=ScheduledIndex,class Lifetimes=RunnerSpatialLifetimes<Capacity>,
     class Registration=typename RunnerRegistrationStorage<Capacity,RetainedFirst,RetainedLast,
-        RunRegistration&&(RetainedFirst<RetainedLast)>::Type,bool PreparedGeometry=false,class TerrainStates=void,
-    class StateStorage=RunnerSpatialStates<RunnerSpatialState,Capacity,RetainedFirst,RetainedLast,TerrainStates>,
+        RunRegistration&&(RetainedFirst<RetainedLast)>::Type,bool PreparedGeometry=false,
+    class StateStorage=RunnerSpatialStates<RunnerSpatialState,Capacity,RetainedFirst,RetainedLast>,
     class Index=typename RunnerSpatialIndexStorage<Capacity,Nodes,ScheduledIndex,PreparedGeometry>::Type,
     bool BorrowControl=false> class RunnerSpatialInstances {
     static_assert(Capacity>0,"Spatial instances need stable slots");
-    using Queue=typename RunnerDirtyQueueStorage<Capacity,RetainedFirst,RetainedLast,TerrainStates,0>::Type;
-    using CollisionQueue=typename RunnerDirtyQueueStorage<Capacity,RetainedFirst,RetainedLast,TerrainStates,1>::Type;
+    using Queue=RunnerSpatialDirtyQueue<Capacity>;
+    using CollisionQueue=RunnerSpatialDirtyQueue<Capacity>;
     using Math=RunnerSpatialSplit;
     using Membership=Registration;
 public:
@@ -289,17 +289,10 @@ public:
         if(creationDepth)*creationDepth=definition->creationDepth;
         return true;
     }
-    template<class Terrain> bool bindTerrainLifetimes(Terrain& terrain){
-        if(!requireControl())return false;
-        if(!control_.get()->lifetimes.bind(terrain)||!control_.get()->membership.bindTerrain(terrain)||!states_.bind(terrain))return false;
-        if constexpr(States::runOwned)return control_.get()->spatial.bindTerrain(terrain)&&control_.get()->collision.bindTerrain(terrain);
-        return true;
-    }
     bool bindTerrainGeometry(const PreparedTerrainBirthBounds& geometry){
         if constexpr(ScheduledIndex&&PreparedGeometry){states_.geometry(geometry);return index_.bindGeometry(geometry);}
         else return false;
     }
-    template<unsigned N> void prepareTerrainStates(const PreparedObjectDefaults<N>& defaults){states_.prepare(defaults);}
     // One owner-controlled birth transaction. Between observes only the
     // creation depth and may publish room ownership; it must not inspect or
     // mutate this spatial owner. On failure publish the same partial state as
@@ -360,186 +353,6 @@ public:
         return publishBirth(h,graph,[&](InstanceHandle live,bool publish){
             return refreshPreparedTerrain(live,*graph.flags(unsigned(object)),bounds,pixels,precise,publish);
         });
-    }
-    // The builder supplies a homogeneous run, and its owner admits immutable
-    // defaults once. No user callbacks, queries, setters, or other births may
-    // intervene between cells. Do not prepublish cells: room, graph, journal
-    // pressure, and failure prefixes still occur synchronously for each cell.
-    template<class Graph,class Between>
-    bool attachTerrainRunCell(InstanceHandle h,int object,const State& state,Properties& p,
-        const PreparedObjectDefault& d,Graph& graph,const std::uint32_t* objectFlags,
-        const Box& bounds,Math::PixelBox pixels,bool precise,Between between,
-        PreparedTerrainBirthBounds::Key geometry,bool& prepared,bool inherited=false){
-        return attachTerrainRunCellPublication(h,object,state,d,graph,objectFlags,bounds,pixels,precise,
-            [&]{
-                p.sprite.spriteId=d.spriteId;p.sprite.maskId=d.maskId;
-                p.sprite.scaleX.bits=p.sprite.scaleY.bits=0x3f800000u;
-                p.sprite.angle.bits=p.sprite.imageIndex.bits=0;
-                p.depth=d.creationDepth;p.timeline.bits=0;p.cachedFrame.bits=0xbf800000u;
-            },between,geometry,prepared,inherited);
-    }
-    template<class Graph,class PropertiesBirth,class Between>
-    bool attachTerrainRunCellPublication(InstanceHandle h,int object,const State& state,
-        const PreparedObjectDefault& d,Graph& graph,const std::uint32_t* objectFlags,
-        const Box& bounds,Math::PixelBox pixels,bool precise,PropertiesBirth properties,Between between,
-        PreparedTerrainBirthBounds::Key geometry,bool& prepared,bool inherited=false){
-        static_assert(PreparedGeometry&&RunRegistration&&ScheduledIndex,"Owned terrain run only");
-        if(!scalarValid())return false;
-        DW_PROFILE_SCOPE(profileInstanceBirth);
-        if constexpr(States::runOwned){
-            return attachGeneratedTerrainCell(h,object,(state.flags&2u)!=0,d,graph,objectFlags,
-                pixels,properties,between,geometry,prepared,inherited);
-        }
-        auto edit=states_.edit(h.slot);auto& s=edit.get();
-        s.x=state.x;s.y=state.y;s.previous={state.x,state.y};
-        s.kind=1;s.special=false;s.flags=state.flags;
-        control_.get()->lifetimes.publish(h,object);
-        if(!control_.get()->membership.bindAllocatedTerrain(h.slot,object,inherited)){
-            s.bounds={};changedBinding(h.slot);return false;
-        }
-        changedFreshBinding(h.slot);control_.get()->membership.repeatFreshTailBinding();
-        properties();
-        s.flags=d.initialFlags|(state.flags&2u);
-        markSpatialChange(h.slot,*objectFlags);
-        if(!between(d.creationDepth)){s.bounds={};return false;}
-        if(!prepared){
-            if(!checked(graph.prepareBirth(unsigned(object)))){s.bounds={};return false;}
-            prepared=true;
-        }
-        if(!finishFreshPreparedTerrain(h.slot,*objectFlags,bounds,pixels,precise,true,geometry))return false;
-        if(*objectFlags&8u)control_.get()->collision.mark(h.slot);
-        return true;
-    }
-    // Admitted generated identity owns its coordinates and immutable geometry.
-    // Publish only observable stages; do not construct unused runner records.
-    struct GeneratedTerrainContinuation {
-        bool queue=false,publish=false,collision=false;
-    };
-    struct InheritedTerrainBatch {
-        unsigned first=0,count=0,spatialCount=0,collisionCount=0;
-        unsigned lastSpatial=0,lastCollision=0;
-    };
-    bool attachInheritedTerrainCell(InstanceHandle h,bool inactive,
-        const GeneratedTerrainContinuation& plan,Math::PixelBox pixels,
-        PreparedTerrainBirthBounds::Key geometry,InheritedTerrainBatch& batch){
-        static_assert(States::runOwned,"Run-owned continuation only");
-        if(!scalarValid())return false;
-        if(!batch.count)batch.first=h.slot;
-        ++batch.count;
-        states_.inheritedConstructor(h.slot,inactive,plan.queue,plan.queue&&plan.collision);
-        if(plan.queue){++batch.spatialCount;batch.lastSpatial=h.slot;
-            if(plan.collision){++batch.collisionCount;batch.lastCollision=h.slot;}}
-        if(plan.publish){
-            if(pixels.right<pixels.left){const auto v=pixels.left;pixels.left=pixels.right;pixels.right=v;}
-            if(pixels.bottom<pixels.top){const auto v=pixels.top;pixels.top=pixels.bottom;pixels.bottom=v;}
-            DW_PROFILE_COUNT(counterSpatialFirstPublication);
-            if(!checked(index_.insertGeometry(geometry,h.slot,pixels)))return false;
-            states_.stageGenerated(h.slot,4);
-        }
-        if(plan.collision&&!plan.queue){
-            // A failed journal insert precedes this collision publication.
-            control_.get()->collision.publishInheritedMembership(h.slot);
-            ++batch.collisionCount;batch.lastCollision=h.slot;
-        }
-        return true;
-    }
-    void completeInheritedTerrain(int object,const InheritedTerrainBatch& batch){
-        if(!requireControl())return;
-        if(!batch.count)return;
-        control_.get()->membership.completeInheritedTerrain(object,batch.count);
-        control_.get()->spatial.completeInheritedTerrain(batch.lastSpatial,batch.spatialCount);
-        control_.get()->collision.completeInheritedTerrain(batch.lastCollision,batch.collisionCount);
-        const unsigned delta=batch.count*2u;
-        bindingRevision_=bindingRevision_>0xffffffffu-delta?0xffffffffu:bindingRevision_+delta;
-        captureRevision_=captureRevision_>0xffffffffu-delta?0xffffffffu:captureRevision_+delta;
-        const unsigned end=batch.first+batch.count;
-        if(captureDirty_&&((batch.first<captureLast_&&end>captureFirst_)||
-            (batch.first<captureEnd_&&end>captureSecond_))) *captureDirty_=true;
-    }
-    static GeneratedTerrainContinuation generatedTerrainContinuation(
-        const PreparedObjectDefault& d,std::uint32_t preparedFlags,bool inactive){
-        // Bounds refresh changes 0x208, neither of which affects queue
-        // eligibility or first publication. Capture after graph preparation.
-        const auto flags=(d.initialFlags&~0x208u)|(inactive?2u:0u);
-        return {Queue::shouldQueue(true,preparedFlags,flags),
-            Queue::shouldPublishBounds(preparedFlags,flags,false),(preparedFlags&8u)!=0};
-    }
-    template<class Graph,class PropertiesBirth,class Between>
-    bool attachGeneratedTerrainCell(InstanceHandle h,int object,bool inactive,
-        const PreparedObjectDefault& d,Graph& graph,const std::uint32_t* objectFlags,
-        Math::PixelBox pixels,PropertiesBirth properties,Between between,
-        PreparedTerrainBirthBounds::Key geometry,bool& prepared,bool inherited=false,
-        const GeneratedTerrainContinuation* continuation=nullptr){
-            static_assert(States::runOwned&&PreparedGeometry&&RunRegistration&&ScheduledIndex,
-                "Admitted run-owned terrain only");
-            if(!scalarValid())return false;
-            const bool queue=continuation?continuation->queue:
-                Queue::shouldQueue(true,*objectFlags,d.initialFlags|(inactive?2u:0u));
-            const auto order=control_.get()->membership.nextGeneratedOrder();
-            if(!inherited&&order.present()){
-                RunnerRegistrationOrder spatial,collision;
-                if(queue){spatial=control_.get()->spatial.generatedOrder(h.slot);
-                    if(*objectFlags&8u)collision=control_.get()->collision.generatedOrder(h.slot);}
-                // The admitted callbacks publish properties/room only. They
-                // cannot inspect this owner or issue births/queries. Commit
-                // precisely the completed prefix at its first observation:
-                // return to the caller, including every terminal-failure exit.
-                unsigned stage=2;
-                const auto finish=[&](bool success){
-                    const bool published=control_.get()->membership.publishGeneratedConstructor(h.slot,object,inactive,
-                        order,spatial,collision,stage);
-                    changedFreshBinding(h.slot);return published&&success;
-                };
-                properties();
-                if(!between(d.creationDepth))return finish(false);
-                if(!prepared){if(!checked(graph.prepareBirth(unsigned(object))))return finish(false);prepared=true;}
-                stage=3;
-                const auto boundedFlags=(d.initialFlags&~0x208u)|(inactive?2u:0u);
-                if(continuation?continuation->publish:Queue::shouldPublishBounds(*objectFlags,boundedFlags,false)){
-                    if(pixels.right<pixels.left){const auto v=pixels.left;pixels.left=pixels.right;pixels.right=v;}
-                    if(pixels.bottom<pixels.top){const auto v=pixels.top;pixels.top=pixels.bottom;pixels.bottom=v;}
-                    DW_PROFILE_COUNT(counterSpatialFirstPublication);
-                    if(!checked(index_.insertGeometry(geometry,h.slot,pixels)))return finish(false);
-                    stage=4;
-                }
-                if((continuation?continuation->collision:bool(*objectFlags&8u))&&!collision.present())
-                    collision=control_.get()->collision.generatedOrder(h.slot);
-                return finish(true);
-            }else{
-                // Preserve the legacy failed-registration prefix at clock
-                // exhaustion, and the independent inherited reference path.
-                states_.freshGenerated(h.slot,inactive);control_.get()->lifetimes.publish(h,object);
-                if(!control_.get()->membership.bindAllocatedTerrain(h.slot,object,inherited)){
-                    changedBinding(h.slot);return false;
-                }
-                changedFreshBinding(h.slot);control_.get()->membership.repeatFreshTailBinding();
-                properties();states_.stageGenerated(h.slot,2);
-                if(queue){control_.get()->spatial.markAllocatedTerrain(h.slot,inherited);
-                    if(*objectFlags&8u)control_.get()->collision.markAllocatedTerrain(h.slot,inherited);}
-            }
-            if(!between(d.creationDepth))return false;
-            if(!prepared){if(!checked(graph.prepareBirth(unsigned(object))))return false;prepared=true;}
-            states_.stageGenerated(h.slot,3);
-            if(continuation?continuation->publish:Queue::shouldPublishBounds(*objectFlags,states_.flags(h.slot),false)){
-                if(pixels.right<pixels.left){const auto v=pixels.left;pixels.left=pixels.right;pixels.right=v;}
-                if(pixels.bottom<pixels.top){const auto v=pixels.top;pixels.top=pixels.bottom;pixels.bottom=v;}
-                DW_PROFILE_COUNT(counterSpatialFirstPublication);
-                if(!checked(index_.insertGeometry(geometry,h.slot,pixels)))return false;
-                states_.stageGenerated(h.slot,4);
-            }
-            if(continuation?continuation->collision:bool(*objectFlags&8u)){
-                // A continuation has already put this cell at the collision
-                // head when queue-eligible. No observer occurs in between.
-                if(!continuation||!continuation->queue)control_.get()->collision.markAllocatedTerrain(h.slot,inherited);
-            }
-            return true;
-    }
-    void finishInheritedTerrainCreate(InstanceHandle h,const PreparedTerrainCreate::Plan& plan){
-        if(!requireControl())return;
-        // The admitted run has prepared family flags. Create changes only
-        // bounds-dirty (not queue eligibility), so its repeated queue marks
-        // would target the heads already published by this same birth.
-        if(plan.changedSprite)states_.dirtyGenerated(h.slot);
     }
     bool valid()const{return good_ && states_.valid() && index_.valid();}
     // No logical instance work happens here. Reads force completion themselves.
@@ -768,9 +581,6 @@ public:
     void finishAdmittedTerrainCreate(InstanceHandle h,
         const PreparedTerrainCreate::Plan& plan,std::uint32_t objectFlags){
         if(plan.changedSprite){
-            if constexpr(States::runOwned)if(states_.dirtyGenerated(h.slot)){
-                markSpatialChange(h.slot,objectFlags);return;
-            }
             {auto edit=states_.edit(h.slot);edit.get().flags|=8u;}
             markSpatialChange(h.slot,objectFlags);
         }

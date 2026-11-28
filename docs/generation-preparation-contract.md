@@ -233,7 +233,7 @@ There are nevertheless three separate observations:
 
 | Observation | Authority and mutation boundary |
 | --- | --- |
-| Presentation sprite/index | `GameplayTerrainInstancesRuns::CreateValues`, after each successful lifecycle callback |
+| Presentation sprite/index | The sprite and index wall Create chooses, after each successful lifecycle callback |
 | Collision sprite/index | The ordinary runner sprite/index setters, including index resets inside the sprite setter |
 | Cached and indexed bounds | The last bounds publication; initially constructor geometry, before Create chooses the area sprite |
 

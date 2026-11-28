@@ -63,7 +63,7 @@ template<bool Scheduled,unsigned Nodes> static void preparedTerrainPublication()
 int main(){
     {
         using Lease=RunnerSpatialInstances<8,32,true,0,0,true,RunnerSpatialLifetimes<8>,
-            RunnerObjectMembership<8,0,0>,false,void,RunnerSpatialStates<RunnerSpatialState,8,0,0,void>,
+            RunnerObjectMembership<8,0,0>,false,RunnerSpatialStates<RunnerSpatialState,8,0,0>,
             RunnerSpatialJournal<32,8,4096>,true>;
         static_assert(sizeof(Lease)+sizeof(Lease::ControlStorage) <
             sizeof(RunnerSpatialInstances<8,32,true>)+64,"control lease does not duplicate its bank");

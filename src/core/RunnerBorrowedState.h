@@ -35,7 +35,6 @@ template<class State,unsigned Capacity>
 class RunnerBorrowedSpatialStates:public RunnerBorrowedRecords<State,Capacity> {
     using Base=RunnerBorrowedRecords<State,Capacity>;
 public:
-    static constexpr bool runOwned=false;
     std::uint32_t flags(unsigned slot)const{const auto* s=Base::read(slot);return s?s->flags:0;}
     bool special(unsigned slot)const{const auto* s=Base::read(slot);return s&&s->special;}
     unsigned kind(unsigned slot)const{const auto* s=Base::read(slot);return s?s->kind:0;}
