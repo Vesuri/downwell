@@ -65,8 +65,7 @@ struct TimeShardParticle {
         if(px< -(1<<14)||px>=(1<<14)||py< -(1<<14)||py>=(1<<14))return false;
         x.v=px;y.v=py;x16=px*65536;y16=py*65536;
         xsp=(std::int32_t(random.irandomSmall(4))-2)*65536;
-        static constexpr std::int32_t vertical[]={0,-1,-1,-1,-2,-2,-3};
-        ysp=vertical[random.chooseIndexSmall(7)]*65536;
+        ysp=timeShardVertical[random.chooseIndexSmall(7)]*65536;
         shardLimit=lowSpec?3:20;
         // -0.5, -0.3, 0, 0.3, 0.5 narrowed to binary32.
         static constexpr std::uint32_t rates[]={0xbf000000u,0xbe99999au,0,0x3e99999au,0x3f000000u};

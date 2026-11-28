@@ -647,6 +647,10 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
             // Registered Shop Draw events need their own source handlers.
             // Never reinterpret a Shop-local handle as a script-effect slot,
             // or silently omit it while drawing compact Shop copies.
+#ifdef DOWNWELL_WORLD_ONE_ONLY
+            // Only the host's registered owner binds shops and red balls.
+            if(kind==GameplayWorld::DrawActor::shop||kind==GameplayWorld::DrawActor::redBall)return false;
+#else
             if(kind==GameplayWorld::DrawActor::shop){
                 const auto* owner=port.shopInstances();const auto* record=owner?owner->find(key):nullptr;
                 if(!record)return false;
@@ -709,6 +713,7 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
                 } ops{*record,append,worldViewX,worldViewY,port.shops().noControl};
                 return port.drawRegisteredRedBall(key,ops);
             }
+#endif
             if(kind==GameplayWorld::DrawActor::whiteJelly){
                 const auto* record=port.whiteJellies()?port.whiteJellies()->find(key):nullptr;
                 std::int32_t x,y;unsigned frame;
@@ -890,8 +895,7 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
             if(!effect.valid||(!wallImpact&&!boneImpact&&!blastImpact&&effect.spriteId!=602&&effect.spriteId!=603)||
                effect.drawFrame()>=(wallImpact?8u:boneImpact?6u:blastImpact?3u:1u)||
                !effect.x.roundPixel(x)||!effect.y.roundPixel(y)||
-               !ix.assign(downwell::MotionBinary64::fromInteger(x))||
-               !iy.assign(downwell::MotionBinary64::fromInteger(y))||
+               !ix.assignInteger(x)||!iy.assignInteger(y)||
                ((ix.bits!=effect.x.bits)&&((ix.bits|effect.x.bits)&0x7fffffffu))||
                ((iy.bits!=effect.y.bits)&&((iy.bits|effect.y.bits)&0x7fffffffu)))return false;
             unsigned frame=effect.drawFrame();
@@ -901,8 +905,7 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
             }else if(effect.angle.bits&0x7fffffffu){
                 if(wallImpact||boneImpact)return false;
                 downwell::RunnerImageValue lo,hi;
-                lo.assign(downwell::MotionBinary64::fromInteger(267));
-                hi.assign(downwell::MotionBinary64::fromInteger(273));
+                lo.assignInteger(267);hi.assignInteger(273);
                 if(effect.angle.bits<lo.bits||effect.angle.bits>hi.bits)return false;
                 frame=768;
             }

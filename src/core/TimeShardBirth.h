@@ -3,6 +3,8 @@
 #include "RandomBinary64.h"
 #include "RunnerImageValue.h"
 namespace downwell {
+// choose(0, -1, -1, -1, -2, -2, -3): the shard's initial vspeed.
+inline constexpr int timeShardVertical[7]={0,-1,-1,-1,-2,-2,-3};
 // Object 238 Create. Script velocity overrides happen AFTER this entire event,
 // so the two initial velocity choices still consume the shared RNG stream.
 struct TimeShardBirth {
@@ -16,8 +18,7 @@ struct TimeShardBirth {
         TimeShardBirth next;
         if(!next.x.assign(px) || !next.y.assign(py))return false;
         next.xsp=MotionBinary64::fromInteger(int(random.irandomSmall(4))-2);
-        static constexpr int vertical[]={0,-1,-1,-1,-2,-2,-3};
-        next.ysp=MotionBinary64::fromInteger(vertical[random.chooseIndexSmall(7)]);
+        next.ysp=MotionBinary64::fromInteger(timeShardVertical[random.chooseIndexSmall(7)]);
         next.xx=next.x.promoted();next.yy=next.y.promoted();next.shardLimit=lowSpec?3:20;
         static constexpr MotionBinary64 rates[]={
             {0xbfe00000u,0},{0xbfd33333u,0x33333333u},{0,0},

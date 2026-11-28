@@ -400,11 +400,8 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     converts its stored state (positions and speeds as Q16) with its
     producers and readers together (converting only at a boundary does not
     pay), and re-searches any sound route whose autopilot no longer survives
-    (`DOWNWELL_SLICE_VARIANT`). About 0.8 ms of binary64 is left per spray
-    update, no caller over 0.1 ms: casings' `fromInteger`, smoke
-    wall-contact scaling, the spawner countdown, mask bounds' binary32
-    narrowing, steering and corpse pixel publication, flash-ball animation.
-    The rest goes too (decided 27.11.2026): W3.20.
+    (`DOWNWELL_SLICE_VARIANT`). W3.20 finished it on 28.11.2026: the
+    shipping executable links no binary64 arithmetic and no binary64 hooks.
 13. **W3.13 Scene handoffs,** judged by total latency through the first
     interactive frame and by visible stalls: gameplay entry (1,406 ms),
     level transitions (1,091–1,116 ms) and shop re-entry, the clear and
@@ -456,45 +453,6 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     cycle-exactly, and compare constant fire and the normal run (mean,
     fields, worst update, blitter waits). Keep it only if it is faster and
     the ECS path still passes the display checks on an ECS machine preset.
-20. **W3.20 No binary64 in core (decided 27.11.2026).** Convert every
-    remaining software binary64 owner to `FixedPoint.h`, whatever its
-    cost. Left (28.11.2026, 8 kept `MotionBinary64` symbols): the damage
-    numbers (`PlayerDamageNumber`: the contact birth's direction, the
-    step's lengthdir and 0.8 damping, the Amiga draw list's text
-    position) with the player damage that feeds them through
-    `stepGameplayPlayer`, then the primitives only they use
-    (`SmokeDirection::component`, `RunnerPointDirection::fromDifferences`,
-    `TimeShardBirth`'s vertical, `compareRunnerReal`, `divideBinary64`). Where
-    the owned reference or StartupRuntime shares a type, the shipping world
-    gets its own and binary64 stays only at a boundary the world-one build
-    does not link (decided 27.11.2026). The motion may change slightly; keep each VM form as its
-    `...Reference` oracle in `make test-fixed-point` and re-search the
-    routes whose autopilot no longer survives. Done when the shipping
-    executable links no binary64 arithmetic (no `MotionBinary64` or
-    `MultiplyBinary64` callers, no hooks) and the 68020 hooks are removed.
-    Inventory (27.11.2026, shipping ELF): 92 functions take or return
-    `MotionBinary64`, about 2,850 source lines in 331 files (the SDL
-    reference owners included). Audio is Q16 (`AudioLevel`). The SDL
-    host's reference (`StartupRuntime`, the `Stored*` owners) is deleted,
-    not converted (decided 27.11.2026); the stages convert the shipping
-    owners and the tests that share them. In order:
-    1. effect drawing and placement: `EffectSurfacePlacement`,
-       `EffectSpriteDraw`, the smoke, debris, corpse and level-number
-       draws, entry dithers and dither-above, `CompactRoomEffects`,
-       flash balls, torch fire, `TimeStopEffects`, the sequence timelines
-       and `RunnerImageValue` assignment, the draw list;
-    2. enemies: `SteeringOps` and `RunnerPointDirection` /
-       `RunnerDirectionValue`, the red ball and its `CheckCollisionWithScript`,
-       the white jelly step, compact blood and immune sparks, the
-       machine-gun shot's source motion, projectile publication;
-    3. the player: `stepGameplayPlayer`, `PlayerSolidCollisionBinary64`,
-       `PlayerHorizontalBinary64`, `RunnerMoveSnap`, the mask bounds
-       (`RunnerSpriteBounds`, `CurrencyCollisionBounds`), box and goal
-       contact (`PlayerBoxContact`, `RunSession::playerGoalContact`,
-       `TimeStopGoalContact`), the shop world;
-    4. remove `MotionBinary64` from the shipping link, the binary64 hooks
-       and `Binary64Hooks*`. binary32 (`RunnerImageValue`) is a separate
-       follow-up once nothing promotes it to binary64.
 21. **W3.21 Structural options (approved 27.11.2026, not a priority).**
     Resting corpses kept outside the rebuilt effect surface (2.0 ms of
     composition at 5228), and a third gem-high streak design that visits
@@ -503,6 +461,14 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     items are done: every hot spot, the working rules' 1 ms and 3 ms limits
     lifted. First the BOB word compositor (`drawAssetNormal`, about 3,100
     cycles a BOB, 6.3 ms at the pooled over-budget updates).
+23. **W3.23 binary32 in core (follow-up of W3.20, not decided).** The
+    shipping world links no binary64 since 28.11.2026, but positions, image
+    speeds and animation phases still narrow through `RunnerImageValue`
+    (binary32) to match the VM; converting them to Q16 is the follow-up
+    W3.20 left open. Also left: the game still binds and loads the
+    installed `STRG` section (`smoke-trig.inc`, the runner's binary64 trig
+    table), which nothing reads since W3.20; dropping it changes
+    `Downwell.tables` and the installer's exe stage.
 18. **W3.18 Re-audit and lock in.** Repeat the census on the target, with
     every active-gameplay update within 20 ms. Commit the results to the
     audit, and turn the cadences into regression ceilings: the quiet fall
