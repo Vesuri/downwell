@@ -5,6 +5,7 @@
 #include "CorpseSprites.h"
 #include <cstddef>
 #include <cstdint>
+#include "DwapPack.h"
 
 namespace downwell {
 // Borrowed immutable views of existing offline DWAP color planes and masks. No allocation,
@@ -75,11 +76,10 @@ public:
     bool bind(const std::uint8_t* pack,std::size_t size){
         // Failed rebind must not leave a formerly valid, now stale view live.
         ready_=false;
-        if(!pack || size<20 || u32(pack)!=0x44574150u || u16(pack+4)!=2 || u16(pack+6)!=20)return false;
+        std::uint32_t count;
+        if(!DwapPack::header(pack,size,count))return false;
         static constexpr std::uint8_t source[8]={0xc0,0x7d,0xaf,0x5f,0xbe,0x94,0x0a,0xe0};
         for(unsigned i=0;i<8;++i)if(pack[12+i]!=source[i])return false;
-        const std::uint32_t count=u32(pack+8);
-        if(count>(size-20)/24)return false;
         // The producer guarantees strict sorted keys. Validate once at bind,
         // not once per effect/frame. Payloads may alias immutable whole/subblocks.
         for(std::uint32_t i=1;i<count;++i)
@@ -95,29 +95,21 @@ public:
 private:
     static bool resolve(const std::uint8_t* pack,std::size_t size,std::uint32_t count,
                         unsigned id,unsigned frame,Asset& out){
-            const std::size_t payload=20+std::size_t(count)*24;
-            const std::uint32_t key=(id<<16)|frame;
-            std::uint32_t first=0,last=count;
-            while(first<last){
-                const auto middle=first+(last-first)/2;
-                const auto* record=pack+20+std::size_t(middle)*24;
-                const auto found=u32(record);
-                if(found<key){first=middle+1;continue;}
-                if(found>key){last=middle;continue;}
-                const unsigned width=u16(record+8),height=u16(record+10),dma=u16(record+12);
-                if(!width || !height || dma<width || dma%16 || u16(record+14)!=3)return false;
-                const std::size_t plane=std::size_t(dma/8)*height;
-                const std::size_t offset=u32(record+16),bytes=u32(record+20);
-                if(offset<payload || offset%2 || offset>size || bytes>size-offset ||
-                   plane>bytes/3 || plane*3!=bytes)return false;
-                out={{pack+offset+2*plane,unsigned(plane),width,height,dma/8},
-                     signedWord(record+4),signedWord(record+6),pack+offset,pack+offset+plane};
-                return true;
-            }
-            return false;
+        const std::size_t payload=20+std::size_t(count)*24;
+        const std::uint8_t* record=DwapPack::find(pack,count,id,frame);
+        if(!record)return false;
+        const unsigned width=u16(record+8),height=u16(record+10),dma=u16(record+12);
+        if(!width || !height || dma<width || dma%16 || u16(record+14)!=3)return false;
+        const std::size_t plane=std::size_t(dma/8)*height;
+        const std::size_t offset=u32(record+16),bytes=u32(record+20);
+        if(offset<payload || offset%2 || offset>size || bytes>size-offset ||
+           plane>bytes/3 || plane*3!=bytes)return false;
+        out={{pack+offset+2*plane,unsigned(plane),width,height,dma/8},
+             signedWord(record+4),signedWord(record+6),pack+offset,pack+offset+plane};
+        return true;
     }
-    static unsigned u16(const std::uint8_t* p){return (unsigned(p[0])<<8)|p[1];}
-    static std::uint32_t u32(const std::uint8_t* p){return (std::uint32_t(u16(p))<<16)|u16(p+2);}
+    static unsigned u16(const std::uint8_t* p){return readBE16(p);}
+    static std::uint32_t u32(const std::uint8_t* p){return readBE32(p);}
     static int signedWord(const std::uint8_t* p){const unsigned n=u16(p);return n<32768?int(n):int(n)-65536;}
     Asset smoke_[9]{},shade_{},currency_[2][4]{};
     const std::uint8_t* pack_=nullptr;

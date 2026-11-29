@@ -1,6 +1,7 @@
 #ifndef DOWNWELL_CORE_SPRITE_COLLISION_PACK_H
 #define DOWNWELL_CORE_SPRITE_COLLISION_PACK_H
 #include <cstddef>
+#include "ByteOrder.h"
 #include <cstdint>
 namespace downwell {
 struct PackedSpriteCollision {
@@ -53,9 +54,7 @@ private:
         const auto* p=bytes_+headerSize+std::size_t(id)*recordSize;
         out={i32(p),i32(p+4),i32(p+8),i32(p+12),i32(p+16),i32(p+20),u32(p+24),u32(p+28),u32(p+32)};
     }
-    static std::uint32_t u32(const std::uint8_t* p){
-        return std::uint32_t(p[0])|(std::uint32_t(p[1])<<8)|(std::uint32_t(p[2])<<16)|(std::uint32_t(p[3])<<24);
-    }
+    static std::uint32_t u32(const std::uint8_t* p){return readLE32(p);}
     static std::int32_t i32(const std::uint8_t* p){
         const auto n=u32(p);return n<=0x7fffffffu?std::int32_t(n):-std::int32_t(0xffffffffu-n)-1;
     }

@@ -1,6 +1,7 @@
 #ifndef DOWNWELL_AMIGA_PATTERN_ROW_H
 #define DOWNWELL_AMIGA_PATTERN_ROW_H
 #include <cstdint>
+#include "core/ByteOrder.h"
 
 // A row of existing offline artwork, not another pixel allocation. The three
 // four-cell tile strips overlap at words 4 and 8 after their six-pixel shift.
@@ -13,13 +14,7 @@ struct AmigaPatternRow {
         return {walls+y*44,{tiles[0]?tiles[0]+y*20:nullptr,
             tiles[1]?tiles[1]+y*20:nullptr,tiles[2]?tiles[2]+y*20:nullptr}};
     }
-    static std::uint16_t word(const std::uint8_t* p){
-#ifdef DOWNWELL_PLATFORM_AMIGA
-        return *reinterpret_cast<const std::uint16_t*>(p);
-#else
-        return std::uint16_t(unsigned(p[0])*256+p[1]);
-#endif
-    }
+    static std::uint16_t word(const std::uint8_t* p){return downwell::loadBE16(p);}
     void write(std::uint16_t* low,std::uint16_t* high)const{
         for(unsigned plane=0;plane<2;++plane){
             auto* output=plane?high:low;

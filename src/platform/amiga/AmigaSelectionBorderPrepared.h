@@ -3,32 +3,23 @@
 #include "AmigaSelectionLayer.h"
 #include "framework/Bitmap.h"
 #include "core/LevelUpgradeArt.h"
+#include "core/DwapPack.h"
 
 // Host-composed repetitions, not a runtime tile cache. Keep the original last
 // tile's lower tail: the next repetition must not paint over a finite loop.
 struct AmigaSelectionBorderPrepared {
-    static unsigned word(const UBYTE* p){return unsigned(p[0])*256+p[1];}
-    static unsigned longword(const UBYTE* p){return word(p)*65536u+word(p+2);}
+    static unsigned word(const UBYTE* p){return downwell::readBE16(p);}
+    static unsigned longword(const UBYTE* p){return downwell::readBE32(p);}
     static const UBYTE* find(const UBYTE* pack,const UBYTE* end,unsigned id,unsigned frame){
-        if(!pack||!end||end<pack||end-pack<20||longword(pack)!=0x44574150u||
-            word(pack+4)!=2||word(pack+6)!=20)return nullptr;
-        unsigned first=0,last=longword(pack+8);
-        if(last>unsigned(end-pack-20)/24)return nullptr;
-        const unsigned payload=20+last*24,key=id*65536u+frame;
-        while(first<last){
-            const unsigned mid=first+(last-first)/2;const auto* r=pack+20+mid*24;
-            if(longword(r)<key)first=mid+1;
-            else if(longword(r)>key)last=mid;
-            else {
-                const unsigned w=word(r+8),h=word(r+10),dma=word(r+12),
-                    offset=longword(r+16),bytes=longword(r+20);
-                if(!w||!h||dma<w||(dma&15)||word(r+14)!=3||offset<payload||
-                    offset>unsigned(end-pack)||bytes>unsigned(end-pack)-offset||
-                    bytes!=(dma/8)*h*3||bytes/3>65535)return nullptr;
-                return r;
-            }
-        }
-        return nullptr;
+        const UBYTE* r=downwell::DwapPack::find(pack,end,id,frame);
+        if(!r)return nullptr;
+        const unsigned payload=20+longword(pack+8)*24;
+        const unsigned w=word(r+8),h=word(r+10),dma=word(r+12),
+            offset=longword(r+16),bytes=longword(r+20);
+        if(!w||!h||dma<w||(dma&15)||word(r+14)!=3||offset<payload||
+            offset>unsigned(end-pack)||bytes>unsigned(end-pack)-offset||
+            bytes!=(dma/8)*h*3||bytes/3>65535)return nullptr;
+        return r;
     }
     static void copy(Bitmap& target,const UBYTE* pack,const UBYTE* r,
                      int x,int y,unsigned sourceY,unsigned height){

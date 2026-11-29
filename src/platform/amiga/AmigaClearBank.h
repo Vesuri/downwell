@@ -1,16 +1,15 @@
 #ifndef DOWNWELL_AMIGA_CLEAR_BANK_H
 #define DOWNWELL_AMIGA_CLEAR_BANK_H
 #include <cstdint>
+#include "core/DwapPack.h"
 #include <cstring>
 #include "core/LevelUpgradeArt.h"
 // Copy selected already-planar records from the Fast/host pack to a bounded
 // Chip bank. Caller owns DMA/blitter retirement; source and target must not
 // overlap. All validation completes before the first destination write.
 struct AmigaClearBank {
-    static unsigned word(const std::uint8_t* p) { return (unsigned(p[0]) << 8) | p[1]; }
-    static std::uint32_t longword(const std::uint8_t* p) {
-        return (std::uint32_t(word(p)) << 16) | word(p + 2);
-    }
+    static unsigned word(const std::uint8_t* p) { return downwell::readBE16(p); }
+    static std::uint32_t longword(const std::uint8_t* p) { return downwell::readBE32(p); }
     static void putLong(std::uint8_t* p, std::uint32_t value) {
         p[0] = value >> 24; p[1] = value >> 16; p[2] = value >> 8; p[3] = value;
     }
@@ -19,13 +18,12 @@ struct AmigaClearBank {
             std::uint8_t* target, unsigned capacity, unsigned area = 1, unsigned level = 1,
             const unsigned char* owned = nullptr, bool outlined = false,
             bool preparedHeadings = false, bool preparedBorders = false) { // optional 23-entry source inventory
-        if (!source || !target || (offerCount && !offers) || offerCount > 4 || size < 20 ||
-            longword(source) != 0x44574150u || word(source + 4) != 2 || word(source + 6) != 20)
+        std::uint32_t sourceCount;
+        if (!target || (offerCount && !offers) || offerCount > 4 ||
+            !downwell::DwapPack::header(source, size, sourceCount))
             return 0;
         const unsigned stageLabel = downwell::levelClearStageLabel(area, level);
         if (!stageLabel) return 0;
-        const unsigned sourceCount = longword(source + 8);
-        if (sourceCount > (size - 20) / 24) return 0;
         // Exported DWAP directories are strictly ordered. Validate once,
         // then merge the selected keys instead of rescanning the full pack
         // for every title, icon and text variant on a 68000.

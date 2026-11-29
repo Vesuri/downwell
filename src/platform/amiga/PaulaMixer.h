@@ -22,6 +22,7 @@
 // channel's DMA off in one VBlank and program it in the next (DMA control
 // only in blanking). Loops leave their reload registers on the sample.
 #include "core/SoundRequests.h"
+#include "core/ByteOrder.h"
 #include <cstddef>
 #include <cstdint>
 
@@ -89,17 +90,11 @@ public:
     }
     bool find(int id,Sound& s)const{const int e=entry(id);return e>=0&&sound(unsigned(e),s);}
 private:
-    static std::uint16_t u16(const std::uint8_t* p){return std::uint16_t((p[0]<<8)|p[1]);}
-    static std::uint32_t u32(const std::uint8_t* p){return (std::uint32_t(u16(p))<<16)|u16(p+2);}
+    static std::uint16_t u16(const std::uint8_t* p){return downwell::readBE16(p);}
+    static std::uint32_t u32(const std::uint8_t* p){return downwell::readBE32(p);}
     // Entries are word-aligned: the big-endian 68000 loads them directly.
-    static std::uint16_t be16(const std::uint8_t* p){
-#if defined(__BYTE_ORDER__) && __BYTE_ORDER__==__ORDER_BIG_ENDIAN__
-        return *static_cast<const std::uint16_t*>(__builtin_assume_aligned(p,2));
-#else
-        return u16(p);
-#endif
-    }
-    static std::uint32_t be32(const std::uint8_t* p){return (std::uint32_t(be16(p))<<16)|be16(p+2);}
+    static std::uint16_t be16(const std::uint8_t* p){return downwell::loadBE16(p);}
+    static std::uint32_t be32(const std::uint8_t* p){return downwell::loadBE32(p);}
     const std::uint8_t* p_=nullptr;
     const std::uint8_t* index_=nullptr;
     const std::uint8_t* data_=nullptr;

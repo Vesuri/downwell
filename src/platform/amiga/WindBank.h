@@ -1,6 +1,7 @@
 #ifndef DOWNWELL_AMIGA_WIND_BANK_H
 #define DOWNWELL_AMIGA_WIND_BANK_H
 #include <cstddef>
+#include "core/ByteOrder.h"
 #include <cstdint>
 
 namespace downwell {
@@ -40,8 +41,8 @@ public:
     }
     static unsigned period(){return 161;}
 private:
-    static std::uint16_t u16(const std::uint8_t* p){return (std::uint16_t(p[0])<<8)|p[1];}
-    static std::uint32_t u32(const std::uint8_t* p){return (std::uint32_t(u16(p))<<16)|u16(p+2);}
+    static std::uint16_t u16(const std::uint8_t* p){return downwell::readBE16(p);}
+    static std::uint32_t u32(const std::uint8_t* p){return downwell::readBE32(p);}
     const std::uint8_t* data_=nullptr;
     std::size_t size_=0;
 };

@@ -1,6 +1,7 @@
 #ifndef DOWNWELL_AMIGA_PATTERN_TERRAIN_H
 #define DOWNWELL_AMIGA_PATTERN_TERRAIN_H
 #include <cstdint>
+#include "core/ByteOrder.h"
 #include <cstring>
 
 // Offline wall artwork selected by live occupancy, never by predicted births.
@@ -14,13 +15,7 @@ class AmigaPatternTerrain {
     unsigned count_=0;
     const std::uint8_t* groups_=nullptr;
     const std::uint8_t* groupPixels_=nullptr;
-    static unsigned word(const std::uint8_t* p){
-#ifdef DOWNWELL_PLATFORM_AMIGA
-        return *reinterpret_cast<const std::uint16_t*>(p);
-#else
-        return unsigned(p[0])*256+p[1];
-#endif
-    }
+    static unsigned word(const std::uint8_t* p){return downwell::loadBE16(p);}
 public:
     static constexpr unsigned headerBytes=14,entryBytes=8,rowBytes=44;
     bool ready()const{return entries_!=nullptr;}

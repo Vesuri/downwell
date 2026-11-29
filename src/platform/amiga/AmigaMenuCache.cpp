@@ -1,4 +1,5 @@
 #include "AmigaMenuCache.h"
+#include "core/DwapPack.h"
 #include "AmigaMenu.h"
 #include "AmigaMenuScroll.h"
 #include "framework/AmigaHardware.h"
@@ -7,40 +8,23 @@
 #include "AmigaRenderer.h"
 
 namespace {
+using downwell::DwapPack;
+using downwell::readBE16;
+using downwell::readBE32;
 const UWORD alignedMenuTitleSprite = 65400;
-
-UWORD word(const UBYTE* p) { return (UWORD)(((UWORD)p[0] << 8) | p[1]); }
-ULONG longword(const UBYTE* p) { return ((ULONG)word(p) << 16) | word(p + 2); }
-
-const UBYTE* find(const UBYTE* pack, const UBYTE* end, UWORD sprite, UWORD frame) {
-    if (end - pack < 20 || longword(pack) != 0x44574150UL) return 0;
-    const UBYTE* records = pack + word(pack + 6);
-    ULONG first = 0, last = longword(pack + 8);
-    const ULONG wanted = ((ULONG)sprite << 16) | frame;
-    if (records < pack || records + last * 24 > end) return 0;
-    while (first < last) {
-        const ULONG middle = first + (last - first) / 2;
-        const UBYTE* record = records + middle * 24;
-        const ULONG key = longword(record);
-        if (key < wanted) first = middle + 1;
-        else if (key > wanted) last = middle;
-        else return record;
-    }
-    return 0;
-}
 
 bool drawMonochrome(Bitmap& destination, const UBYTE* pack, const UBYTE* end,
                     UWORD sprite, UWORD frame, int anchorX, int anchorY) {
-    const UBYTE* record = find(pack, end, sprite, frame);
+    const UBYTE* record = DwapPack::find(pack, end, sprite, frame);
     if (!record) return false;
-    const int originX = (WORD)word(record + 4);
-    const int originY = (WORD)word(record + 6);
-    const int width = word(record + 8);
-    const int height = word(record + 10);
-    const int dataWidth = word(record + 12);
+    const int originX = (WORD)readBE16(record + 4);
+    const int originY = (WORD)readBE16(record + 6);
+    const int width = readBE16(record + 8);
+    const int height = readBE16(record + 10);
+    const int dataWidth = readBE16(record + 12);
     const ULONG planeBytes = (ULONG)(dataWidth >> 3) * height;
-    const UBYTE* data = pack + longword(record + 16);
-    if (data < pack || data + longword(record + 20) > end) return false;
+    const UBYTE* data = pack + readBE32(record + 16);
+    if (data < pack || data + readBE32(record + 20) > end) return false;
     int left = anchorX - originX, top = anchorY - originY;
     int sourceX = 0, sourceY = 0, drawWidth = width, drawHeight = height;
     if (left < 0) { sourceX = -left; drawWidth += left; left = 0; }
@@ -112,21 +96,21 @@ UWORD* amigaMenuHardwareSprite(const UBYTE* pack, const UBYTE* end,
     const UWORD variant = (UWORD)(frame * 2 + (flip ? 1 : 0));
     const ULONG key = ((ULONG)sprite << 16) | variant;
     if (lastPack[buffer] != pack || lastKey[buffer] != key) {
-        lastRecord[buffer] = find(pack, end, (UWORD)(64000 + sprite), variant);
+        lastRecord[buffer] = DwapPack::find(pack, end, (UWORD)(64000 + sprite), variant);
         lastPack[buffer] = pack;
         lastKey[buffer] = key;
     }
     const UBYTE* record = lastRecord[buffer];
-    if (!record || buffer > 1 || word(record + 14) != 4) return 0;
-    const unsigned height = word(record + 10);
+    if (!record || buffer > 1 || readBE16(record + 14) != 4) return 0;
+    const unsigned height = readBE16(record + 10);
     const unsigned bytes = 136;
-    const UBYTE* payload = pack + longword(record + 16);
-    if (longword(record + 20) != bytes * 2 || payload + bytes * 2 > end)
+    const UBYTE* payload = pack + readBE32(record + 16);
+    if (readBE32(record + 20) != bytes * 2 || payload + bytes * 2 > end)
         return 0;
     UWORD* data = (UWORD*)(payload + buffer * bytes);
     Sprite prepared(data, (UWORD)height);
-    prepared.setX((UWORD)(downwellMenuSpriteHStart + x - (WORD)word(record + 4)));
-    prepared.setY((UWORD)(downwellDisplayVStart + y - (WORD)word(record + 6)));
+    prepared.setX((UWORD)(downwellMenuSpriteHStart + x - (WORD)readBE16(record + 4)));
+    prepared.setY((UWORD)(downwellDisplayVStart + y - (WORD)readBE16(record + 6)));
     return data;
 }
 

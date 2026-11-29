@@ -1,24 +1,12 @@
 #include "AmigaSelectionLayer.h"
+#include "core/DwapPack.h"
 #include "framework/Bitmap.h"
 #include "core/NarrowArithmetic.h"
 
 namespace {
-unsigned word(const UBYTE* p) { return (unsigned(p[0]) << 8) | p[1]; }
-unsigned long longword(const UBYTE* p) { return (static_cast<unsigned long>(word(p)) << 16) | word(p+2); }
-const UBYTE* find(const UBYTE* pack, const UBYTE* end, unsigned id, unsigned frame) {
-    if (!pack || !end || end - pack < 20 || longword(pack) != 0x44574150UL || word(pack+4) != 2) return nullptr;
-    unsigned first = 0, last = longword(pack+8), directory = word(pack+6);
-    if (directory > unsigned(end-pack) || last > (unsigned(end-pack)-directory)/24) return nullptr;
-    const unsigned long key = (static_cast<unsigned long>(id) << 16) | frame;
-    while (first < last) {
-        const unsigned middle = first + (last-first)/2;
-        const auto* record = pack + directory + middle*24;
-        if (longword(record) < key) first = middle+1;
-        else if (longword(record) > key) last = middle;
-        else return record;
-    }
-    return nullptr;
-}
+using downwell::DwapPack;
+using downwell::readBE16;
+using downwell::readBE32;
 }
 
 bool AmigaSelectionLayer::render(UBYTE* target, const UBYTE* pack, const UBYTE* end,
@@ -42,14 +30,14 @@ bool AmigaSelectionLayer::render(UBYTE* target, const UBYTE* pack, const UBYTE* 
 #ifdef DOWNWELL_REFERENCE_SELECTION_BINDINGS
         bound = false;
 #endif
-        const auto* r = records[i] = bound ? records_[i] : find(pack, end, c.id, c.frame);
-        if (!r || word(r+14) != 3) return false;
-        const unsigned w = word(r+8), h = word(r+10), dma = word(r+12);
-        const unsigned offset = longword(r+16), length = longword(r+20);
+        const auto* r = records[i] = bound ? records_[i] : DwapPack::find(pack, end, c.id, c.frame);
+        if (!r || readBE16(r+14) != 3) return false;
+        const unsigned w = readBE16(r+8), h = readBE16(r+10), dma = readBE16(r+12);
+        const unsigned offset = readBE32(r+16), length = readBE32(r+20);
         if (!w || !h || dma < w || (dma & 15) || offset > unsigned(end-pack) ||
             length > unsigned(end-pack)-offset || length != (dma/8)*h*3u || length/3 > 65535) return false;
         auto& b = next_[i];
-        b = {c.x - static_cast<short>(word(r+4)), c.y - static_cast<short>(word(r+6)), int(w), int(h)};
+        b = {c.x - static_cast<short>(readBE16(r+4)), c.y - static_cast<short>(readBE16(r+6)), int(w), int(h)};
         const int right = b.x+b.width < int(width) ? b.x+b.width : int(width);
         const int bottom = b.y+b.height < int(height) ? b.y+b.height : int(height);
         if (b.x < 0) b.x = 0;
@@ -103,9 +91,9 @@ bool AmigaSelectionLayer::render(UBYTE* target, const UBYTE* pack, const UBYTE* 
             const int x = d.x > b.x ? d.x : b.x, y = d.y > b.y ? d.y : b.y;
             const int right = d.x+d.width < b.x+b.width ? d.x+d.width : b.x+b.width;
             const int bottom = d.y+d.height < b.y+b.height ? d.y+d.height : b.y+b.height;
-            const int sx = x - (c.x - static_cast<short>(word(r+4)));
-            const int sy = y - (c.y - static_cast<short>(word(r+6)));
-            Bitmap source(const_cast<UBYTE*>(pack+longword(r+16)), word(r+8), word(r+10), 2, false, false, word(r+12));
+            const int sx = x - (c.x - static_cast<short>(readBE16(r+4)));
+            const int sy = y - (c.y - static_cast<short>(readBE16(r+6)));
+            Bitmap source(const_cast<UBYTE*>(pack+readBE32(r+16)), readBE16(r+8), readBE16(r+10), 2, false, false, readBE16(r+12));
             Bitmap mask(static_cast<UBYTE*>(source.data)+source.bitplaneSizeInBytes*2,
                         source.width, source.height, 1, false, false, source.dataWidth);
             if (c.pen < 0) destination.copyWithMask(source, mask, x,y,sx,sy,sx,sy,right-x,bottom-y);

@@ -1,5 +1,6 @@
 #pragma once
 #include "core/EffectMaskAssets.h"
+#include "core/ByteOrder.h"
 #include "core/PaletteEffectSurface.h"
 #include "core/NarrowArithmetic.h"
 
@@ -17,8 +18,8 @@ private:
     Entry entries_[17]{};
     unsigned char slots_[64]{};
     bool ready_=false;
-    static unsigned word(const unsigned char* p){return unsigned(p[0])*256+p[1];}
-    static unsigned long dword(const unsigned char* p){return (static_cast<unsigned long>(word(p))<<16)|word(p+2);}
+    static unsigned word(const unsigned char* p){return downwell::readBE16(p);}
+    static unsigned long dword(const unsigned char* p){return downwell::readBE32(p);}
     static unsigned hash(const void* p){return (reinterpret_cast<unsigned long>(p)>>4)&63;}
 public:
     bool bind(const unsigned char* bank,unsigned bytes,const downwell::EffectMaskAssets& assets){

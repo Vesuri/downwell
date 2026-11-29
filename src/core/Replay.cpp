@@ -1,4 +1,5 @@
 #include "Replay.h"
+#include "ByteOrder.h"
 
 namespace downwell {
 namespace {
@@ -10,17 +11,7 @@ constexpr std::uint8_t fireFlag = 1U << 2;
 constexpr std::uint8_t pauseFlag = 1U << 3;
 constexpr std::uint8_t cancelFlag = 1U << 4;
 
-std::uint16_t readU16(const std::uint8_t* bytes) {
-    return static_cast<std::uint16_t>(bytes[0]) |
-           static_cast<std::uint16_t>(bytes[1] << 8);
-}
 
-std::uint32_t readU32(const std::uint8_t* bytes) {
-    return static_cast<std::uint32_t>(bytes[0]) |
-           (static_cast<std::uint32_t>(bytes[1]) << 8) |
-           (static_cast<std::uint32_t>(bytes[2]) << 16) |
-           (static_cast<std::uint32_t>(bytes[3]) << 24);
-}
 
 #ifndef DOWNWELL_FREESTANDING
 void appendU16(std::vector<std::uint8_t>& bytes, std::uint16_t value) {
@@ -48,17 +39,17 @@ ReplayReader::ReplayReader(const std::uint8_t* bytes, std::size_t size)
             return;
         }
     }
-    if (readU16(bytes + 4) != formatVersion) {
+    if (readLE16(bytes + 4) != formatVersion) {
         error_ = ReplayError::unsupportedVersion;
         return;
     }
-    if (readU16(bytes + 6) != tickRate) {
+    if (readLE16(bytes + 6) != tickRate) {
         error_ = ReplayError::wrongTickRate;
         return;
     }
 
-    frameCount_ = readU32(bytes + 8);
-    randomSeed_ = readU32(bytes + 12);
+    frameCount_ = readLE32(bytes + 8);
+    randomSeed_ = readLE32(bytes + 12);
     if (static_cast<std::size_t>(frameCount_) != size - headerSize) {
         error_ = ReplayError::wrongPayloadSize;
         return;

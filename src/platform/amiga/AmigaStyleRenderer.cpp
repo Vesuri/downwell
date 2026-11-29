@@ -1,4 +1,5 @@
 #include "AmigaStyleRenderer.h"
+#include "core/DwapPack.h"
 #include "AmigaSceneRuntime.h"
 #include "AmigaProfile.h"
 #include "framework/AmigaHardware.h"
@@ -8,36 +9,18 @@ inline void* operator new(__SIZE_TYPE__, void* address) noexcept { return addres
 #endif
 
 namespace {
-
-UWORD word(const UBYTE* p) { return (UWORD)(((UWORD)p[0] << 8) | p[1]); }
-ULONG longword(const UBYTE* p) { return ((ULONG)word(p) << 16) | word(p + 2); }
-
-const UBYTE* find(const UBYTE* pack, const UBYTE* end,
-                  UWORD sprite, UWORD frame) {
-    if (end - pack < 20 || longword(pack) != 0x44574150UL) return 0;
-    const UBYTE* records = pack + word(pack + 6);
-    ULONG first = 0, last = longword(pack + 8);
-    const ULONG wanted = ((ULONG)sprite << 16) | frame;
-    if (records < pack || records + last * 24 > end) return 0;
-    while (first < last) {
-        const ULONG middle = first + (last - first) / 2;
-        const UBYTE* record = records + middle * 24;
-        const ULONG key = longword(record);
-        if (key < wanted) first = middle + 1;
-        else if (key > wanted) last = middle;
-        else return record;
-    }
-    return 0;
-}
+using downwell::DwapPack;
+using downwell::readBE16;
+using downwell::readBE32;
 
 #ifdef DOWNWELL_SCENE_VERIFY
 struct PreparedStyleArt {
     int originX, originY;
     Bitmap source, mask;
     PreparedStyleArt(const UBYTE* pack, const UBYTE* record)
-        : originX((WORD)word(record + 4)), originY((WORD)word(record + 6)),
-          source((void*)(pack + longword(record + 16)), word(record + 8),
-                 word(record + 10), 2, false, false, word(record + 12)),
+        : originX((WORD)readBE16(record + 4)), originY((WORD)readBE16(record + 6)),
+          source((void*)(pack + readBE32(record + 16)), readBE16(record + 8),
+                 readBE16(record + 10), 2, false, false, readBE16(record + 12)),
           mask((UBYTE*)source.data + source.bitplaneSizeInBytes * 2,
                source.width, source.height, 1, false, false, source.dataWidth) {}
 };
@@ -71,16 +54,16 @@ bool draw(Bitmap& destination, const UBYTE* pack, const UBYTE* end,
     if (sprite >= 65501 && sprite <= 65503)
         return drawPrepared(destination, 8 + sprite - 65501, anchorX, anchorY);
 #endif
-    const UBYTE* record = find(pack, end, sprite, frame);
+    const UBYTE* record = DwapPack::find(pack, end, sprite, frame);
     if (!record) return false;
-    const int originX = (WORD)word(record + 4);
-    const int originY = (WORD)word(record + 6);
-    const int width = word(record + 8);
-    const int height = word(record + 10);
-    const int dataWidth = word(record + 12);
+    const int originX = (WORD)readBE16(record + 4);
+    const int originY = (WORD)readBE16(record + 6);
+    const int width = readBE16(record + 8);
+    const int height = readBE16(record + 10);
+    const int dataWidth = readBE16(record + 12);
     const ULONG planeBytes = (ULONG)(dataWidth >> 3) * height;
-    const UBYTE* data = pack + longword(record + 16);
-    if (data < pack || data + longword(record + 20) > end) return false;
+    const UBYTE* data = pack + readBE32(record + 16);
+    if (data < pack || data + readBE32(record + 20) > end) return false;
     int left = anchorX - originX, top = anchorY - originY;
     int sourceX = 0, sourceY = 0, drawWidth = width, drawHeight = height;
     if (left < 0) { sourceX = -left; drawWidth += left; left = 0; }
@@ -126,16 +109,16 @@ bool amigaBuildStyleBorderPart(const UBYTE* pack, const UBYTE* packEnd,
     // The independent full-frame oracle owns these wrappers. Production
     // selection rendering uses AmigaSelectionLayer and never reads them.
     for (unsigned i = 0; i < 11; ++i) {
-        const UBYTE* record = find(pack, packEnd, i < 8 ? 65500 : 65501 + i - 8, i < 8 ? i : 0);
-        if (!record || longword(record + 16) > (ULONG)(packEnd - pack) ||
-            longword(record + 20) > (ULONG)(packEnd - pack) - longword(record + 16)) return false;
+        const UBYTE* record = DwapPack::find(pack, packEnd, i < 8 ? 65500 : 65501 + i - 8, i < 8 ? i : 0);
+        if (!record || readBE32(record + 16) > (ULONG)(packEnd - pack) ||
+            readBE32(record + 20) > (ULONG)(packEnd - pack) - readBE32(record + 16)) return false;
         new (styleArtStorage + i * sizeof(PreparedStyleArt)) PreparedStyleArt(pack, record);
     }
 #endif
-    const UBYTE* left = find(pack,packEnd,51,13);
-    const UBYTE* right = find(pack,packEnd,51,7);
-    state.repeat = left && right && word(left+8)==16 && word(right+8)==16 &&
-        word(left+10)==16 && word(right+10)==16 && word(left+6)==8 && word(right+6)==8;
+    const UBYTE* left = DwapPack::find(pack,packEnd,51,13);
+    const UBYTE* right = DwapPack::find(pack,packEnd,51,7);
+    state.repeat = left && right && readBE16(left+8)==16 && readBE16(right+8)==16 &&
+        readBE16(left+10)==16 && readBE16(right+10)==16 && readBE16(left+6)==8 && readBE16(right+6)==8;
     bitmap.clear(0,0,amigaStyleWidth,state.repeat?16:amigaStyleBorderHeight);
     }else if(state.part<=20){
     // The source anchors split a tile at row zero. Two anchor rows establish a
@@ -161,12 +144,12 @@ bool amigaBuildStyleBorderPart(const UBYTE* pack, const UBYTE* packEnd,
     // solid/gradient/transparent for exit. Only DMA pointers move per frame.
     UBYTE* masks = border + amigaStyleBorderBytes;
         const unsigned exit=(state.part-26)/4, operation=(state.part-26)%4;
-        if(operation==0)state.edge=find(pack,packEnd,65004+exit,0);
+        if(operation==0)state.edge=DwapPack::find(pack,packEnd,65004+exit,0);
         const UBYTE* record=state.edge;
-        if (!record || word(record + 8) != 160 || word(record + 10) != 80)
+        if (!record || readBE16(record + 8) != 160 || readBE16(record + 10) != 80)
             return false;
-        const unsigned stride = word(record + 12) / 8;
-        const ULONG offset = longword(record + 16);
+        const unsigned stride = readBE16(record + 12) / 8;
+        const ULONG offset = readBE32(record + 16);
         if (offset > (ULONG)(packEnd - pack) ||
             stride * 80UL > (ULONG)(packEnd - pack) - offset) return false;
         // The edge is already planar in the offline pack. Stage its three

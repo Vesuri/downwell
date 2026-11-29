@@ -1,29 +1,16 @@
 #include "FontPack.h"
+#include "ByteOrder.h"
 #include <cstring>
 
 namespace downwell {
 namespace {
-std::uint16_t u16(const std::uint8_t* p) {
-    return static_cast<std::uint16_t>(p[0]) |
-           static_cast<std::uint16_t>(p[1] << 8);
-}
-std::uint32_t u32(const std::uint8_t* p) {
-    return static_cast<std::uint32_t>(p[0]) |
-           static_cast<std::uint32_t>(p[1]) << 8 |
-           static_cast<std::uint32_t>(p[2]) << 16 |
-           static_cast<std::uint32_t>(p[3]) << 24;
-}
 std::int32_t i32(const std::uint8_t* p) {
-    const std::uint32_t v = u32(p);
+    const std::uint32_t v = readLE32(p);
     return v <= 0x7fffffffU ? static_cast<std::int32_t>(v)
                             : -static_cast<std::int32_t>(0xffffffffU - v) - 1;
 }
-std::uint64_t u64(const std::uint8_t* p) {
-    return static_cast<std::uint64_t>(u32(p)) |
-           static_cast<std::uint64_t>(u32(p + 4)) << 32;
-}
 float f32(const std::uint8_t* p) {
-    const std::uint32_t bits = u32(p);
+    const std::uint32_t bits = readLE32(p);
     float value;
     std::memcpy(&value, &bits, sizeof(value));
     return value;
@@ -45,18 +32,18 @@ FontPack::FontPack(const std::uint8_t* bytes, std::size_t size) : bytes_(bytes) 
     if (bytes[0] != 'D' || bytes[1] != 'W' || bytes[2] != 'F' || bytes[3] != 'N') {
         error_ = FontPackError::badMagic; return;
     }
-    if (u16(bytes + 4) != formatVersion) {
+    if (readLE16(bytes + 4) != formatVersion) {
         error_ = FontPackError::unsupportedVersion; return;
     }
-    if (u16(bytes + 6) != headerSize || u32(bytes + 8) != manifestSchema) {
+    if (readLE16(bytes + 6) != headerSize || readLE32(bytes + 8) != manifestSchema) {
         error_ = FontPackError::badHeader; return;
     }
-    if (u64(bytes + 24) != sourceHashPrefix) {
+    if (readLE64(bytes + 24) != sourceHashPrefix) {
         error_ = FontPackError::badSourceHash; return;
     }
-    fontCount_ = u32(bytes + 12);
-    glyphCount_ = u32(bytes + 16);
-    kerningCount_ = u32(bytes + 20);
+    fontCount_ = readLE32(bytes + 12);
+    glyphCount_ = readLE32(bytes + 16);
+    kerningCount_ = readLE32(bytes + 20);
     fontsOffset_ = headerSize;
     std::size_t offset = fontsOffset_;
     if (!region(offset, fontCount_, fontRecordSize, size)) return;
@@ -89,21 +76,21 @@ FontPack::FontPack(const std::uint8_t* bytes, std::size_t size) : bytes_(bytes) 
 bool FontPack::font(std::uint32_t id, PackedFont& out) const {
     if (!valid() || id >= fontCount_) return false;
     const std::uint8_t* p = bytes_ + fontsOffset_ + id * fontRecordSize;
-    out = {i32(p), f32(p + 4), i32(p + 8), u32(p + 12), u32(p + 16),
-           u32(p + 20), u32(p + 24), u32(p + 28)};
+    out = {i32(p), f32(p + 4), i32(p + 8), readLE32(p + 12), readLE32(p + 16),
+           readLE32(p + 20), readLE32(p + 24), readLE32(p + 28)};
     return true;
 }
 bool FontPack::glyph(std::uint32_t id, PackedGlyph& out) const {
     if (!valid() || id >= glyphCount_) return false;
     const std::uint8_t* p = bytes_ + glyphsOffset_ + id * glyphRecordSize;
-    out = {u32(p), i32(p + 4), i32(p + 8), i32(p + 12), i32(p + 16),
-           i32(p + 20), i32(p + 24), u32(p + 28), u32(p + 32)};
+    out = {readLE32(p), i32(p + 4), i32(p + 8), i32(p + 12), i32(p + 16),
+           i32(p + 20), i32(p + 24), readLE32(p + 28), readLE32(p + 32)};
     return true;
 }
 bool FontPack::kerning(std::uint32_t id, PackedKerning& out) const {
     if (!valid() || id >= kerningCount_) return false;
     const std::uint8_t* p = bytes_ + kerningsOffset_ + id * kerningRecordSize;
-    out = {u32(p), i32(p + 4)};
+    out = {readLE32(p), i32(p + 4)};
     return true;
 }
 bool FontPack::findGlyph(const PackedFont& value, std::uint32_t character,

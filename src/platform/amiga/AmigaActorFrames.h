@@ -1,6 +1,7 @@
 #ifndef DOWNWELL_AMIGA_ACTOR_FRAMES_H
 #define DOWNWELL_AMIGA_ACTOR_FRAMES_H
 #include "AmigaRenderer.h"
+#include "core/ByteOrder.h"
 
 // Immutable render ownership, prepared before the first gameplay frame. This
 // bank remains in ordinary memory: only the existing channel buffers use DMA.
@@ -45,8 +46,8 @@ private:
     Frame frames_[capacity]{};
     const UBYTE* parts_[partCapacity]{};
     bool ready_=false;
-    static unsigned word(const UBYTE* p){return unsigned(p[0])*256+p[1];}
-    static unsigned longword(const UBYTE* p){return word(p)*65536u+word(p+2);}
+    static unsigned word(const UBYTE* p){return downwell::readBE16(p);}
+    static unsigned longword(const UBYTE* p){return downwell::readBE32(p);}
 public:
     void invalidate(){ready_=false;}
     bool prepare(const UBYTE* pack,const UBYTE* end){

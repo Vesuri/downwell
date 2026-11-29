@@ -1,31 +1,18 @@
 #include "ObjectPack.h"
+#include "ByteOrder.h"
 
 namespace downwell {
 namespace {
 
-std::uint16_t readU16(const std::uint8_t* bytes) {
-    return static_cast<std::uint16_t>(bytes[0]) |
-           static_cast<std::uint16_t>(bytes[1] << 8);
-}
 
-std::uint32_t readU32(const std::uint8_t* bytes) {
-    return static_cast<std::uint32_t>(bytes[0]) |
-           (static_cast<std::uint32_t>(bytes[1]) << 8) |
-           (static_cast<std::uint32_t>(bytes[2]) << 16) |
-           (static_cast<std::uint32_t>(bytes[3]) << 24);
-}
 
 std::int32_t readI32(const std::uint8_t* bytes) {
-    const std::uint32_t value = readU32(bytes);
+    const std::uint32_t value = readLE32(bytes);
     if (value <= 0x7fffffffU)
         return static_cast<std::int32_t>(value);
     return -static_cast<std::int32_t>(0xffffffffU - value) - 1;
 }
 
-std::uint64_t readU64(const std::uint8_t* bytes) {
-    return static_cast<std::uint64_t>(readU32(bytes)) |
-           (static_cast<std::uint64_t>(readU32(bytes + 4)) << 32);
-}
 
 bool addRegion(std::size_t& offset,
                std::uint32_t count,
@@ -55,25 +42,25 @@ ObjectPack::ObjectPack(const std::uint8_t* bytes, std::size_t size)
         error_ = ObjectPackError::badMagic;
         return;
     }
-    if (readU16(bytes + 4) != formatVersion) {
+    if (readLE16(bytes + 4) != formatVersion) {
         error_ = ObjectPackError::unsupportedVersion;
         return;
     }
-    if (readU16(bytes + 6) != headerSize) {
+    if (readLE16(bytes + 6) != headerSize) {
         error_ = ObjectPackError::badHeaderSize;
         return;
     }
-    if (readU32(bytes + 8) != manifestSchema) {
+    if (readLE32(bytes + 8) != manifestSchema) {
         error_ = ObjectPackError::badManifestSchema;
         return;
     }
-    if (readU64(bytes + 20) != sourceHashPrefix) {
+    if (readLE64(bytes + 20) != sourceHashPrefix) {
         error_ = ObjectPackError::badSourceHash;
         return;
     }
 
-    objectCount_ = readU32(bytes + 12);
-    bindingCount_ = readU32(bytes + 16);
+    objectCount_ = readLE32(bytes + 12);
+    bindingCount_ = readLE32(bytes + 16);
     objectsOffset_ = headerSize;
     std::size_t offset = objectsOffset_;
     if (!addRegion(offset, objectCount_, objectRecordSize, size)) {
@@ -141,9 +128,9 @@ bool ObjectPack::object(std::uint32_t index, PackedObject& output) const {
     output.parentId = readI32(data + 8);
     output.textureMaskId = readI32(data + 12);
     output.depth = readI32(data + 16);
-    output.flags = readU32(data + 20);
-    output.firstBinding = readU32(data + 24);
-    output.bindingCount = readU32(data + 28);
+    output.flags = readLE32(data + 20);
+    output.firstBinding = readLE32(data + 24);
+    output.bindingCount = readLE32(data + 28);
     output.creationDepth = readI32(data + 32);
     cached.definition = output;
     cached.index = index;

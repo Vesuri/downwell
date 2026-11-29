@@ -1,6 +1,7 @@
 #ifndef DOWNWELL_CORE_SPRITE_MASK_PACK_H
 #define DOWNWELL_CORE_SPRITE_MASK_PACK_H
 #include <cstddef>
+#include "ByteOrder.h"
 #include <cstdint>
 namespace downwell {
 // Borrowed original MSB-first mask bytes. No artwork-alpha reconstruction.
@@ -53,8 +54,7 @@ public:
         return false;
     }
 private:
-    static std::uint32_t u32(const std::uint8_t* p){return std::uint32_t(p[0])|
-        (std::uint32_t(p[1])<<8)|(std::uint32_t(p[2])<<16)|(std::uint32_t(p[3])<<24);}
+    static std::uint32_t u32(const std::uint8_t* p){return readLE32(p);}
     const std::uint8_t* bytes_=nullptr;unsigned count_=0;bool valid_=false;
 };
 }

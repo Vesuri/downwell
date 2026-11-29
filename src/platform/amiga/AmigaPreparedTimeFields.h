@@ -1,6 +1,7 @@
 #ifndef DOWNWELL_AMIGA_PREPARED_TIME_FIELDS_H
 #define DOWNWELL_AMIGA_PREPARED_TIME_FIELDS_H
 #include "AmigaGoalField.h"
+#include "core/ByteOrder.h"
 #include "AmigaImmutableUpload.h"
 #include <cstdint>
 
@@ -42,7 +43,7 @@ template<class Ops> using AmigaTimeFieldReferenceOf=AmigaTimeFieldReferenceSelec
 // the test backend independently copies pixels. Images never change at runtime.
 template<class Ops> class AmigaPreparedTimeFieldPair {
     using Reference = typename AmigaTimeFieldReferenceOf<Ops>::Overlay;
-    static unsigned word(const UBYTE* p) { return (unsigned(p[0])<<8)|p[1]; }
+    static unsigned word(const UBYTE* p) { return downwell::readBE16(p); }
 public:
     static constexpr unsigned planeBytes=448, backingBytes=896, imageBytes=1344, headerBytes=1040;
     class Overlay {

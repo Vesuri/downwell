@@ -1,6 +1,7 @@
 #ifndef DOWNWELL_AMIGA_INITIAL_TERRAIN_H
 #define DOWNWELL_AMIGA_INITIAL_TERRAIN_H
 #include <cstdint>
+#include "core/ByteOrder.h"
 #include <cstring>
 #include "core/NarrowArithmetic.h"
 
@@ -11,7 +12,7 @@ class AmigaInitialTerrain {
     const std::uint8_t* dictionary_=nullptr;
     const std::uint8_t* corridor_=nullptr;
     unsigned rows_=0;
-    static unsigned word(const std::uint8_t* p){return unsigned(p[0])*256+p[1];}
+    static unsigned word(const std::uint8_t* p){return downwell::readBE16(p);}
 public:
     static constexpr unsigned columns=3,words=22,rowBytes=44;
     bool bind(const std::uint8_t* data,unsigned bytes){

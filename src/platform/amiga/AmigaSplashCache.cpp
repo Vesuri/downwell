@@ -1,8 +1,12 @@
 #include "AmigaSplashCache.h"
+#include "core/DwapPack.h"
 #include "framework/AmigaHardware.h"
 #include "framework/Bitmap.h"
 
 namespace {
+using downwell::DwapPack;
+using downwell::readBE16;
+using downwell::readBE32;
 
 enum {
     blankFrame,
@@ -10,39 +14,18 @@ enum {
     controlsFrame
 };
 
-UWORD word(const UBYTE* p) { return (UWORD)(((UWORD)p[0] << 8) | p[1]); }
-ULONG longword(const UBYTE* p) { return ((ULONG)word(p) << 16) | word(p + 2); }
-
-const UBYTE* find(const UBYTE* pack, const UBYTE* end,
-                  UWORD sprite, UWORD frame) {
-    if (end - pack < 20 || longword(pack) != 0x44574150UL) return 0;
-    const UBYTE* records = pack + word(pack + 6);
-    ULONG first = 0, last = longword(pack + 8);
-    const ULONG wanted = ((ULONG)sprite << 16) | frame;
-    if (records < pack || records + last * 24 > end) return 0;
-    while (first < last) {
-        const ULONG middle = first + (last - first) / 2;
-        const UBYTE* record = records + middle * 24;
-        const ULONG key = longword(record);
-        if (key < wanted) first = middle + 1;
-        else if (key > wanted) last = middle;
-        else return record;
-    }
-    return 0;
-}
-
 bool draw(Bitmap& destination, const UBYTE* pack, const UBYTE* end,
           UWORD sprite, UWORD frame, int anchorX, int anchorY) {
-    const UBYTE* record = find(pack, end, sprite, frame);
+    const UBYTE* record = DwapPack::find(pack, end, sprite, frame);
     if (!record) return false;
-    const int originX = (WORD)word(record + 4);
-    const int originY = (WORD)word(record + 6);
-    const int width = word(record + 8);
-    const int height = word(record + 10);
-    const int dataWidth = word(record + 12);
+    const int originX = (WORD)readBE16(record + 4);
+    const int originY = (WORD)readBE16(record + 6);
+    const int width = readBE16(record + 8);
+    const int height = readBE16(record + 10);
+    const int dataWidth = readBE16(record + 12);
     const ULONG planeBytes = (ULONG)(dataWidth >> 3) * height;
-    const UBYTE* data = pack + longword(record + 16);
-    if (data < pack || data + longword(record + 20) > end) return false;
+    const UBYTE* data = pack + readBE32(record + 16);
+    if (data < pack || data + readBE32(record + 20) > end) return false;
     int left = anchorX - originX, top = anchorY - originY;
     int sourceX = 0, sourceY = 0, drawWidth = width, drawHeight = height;
     if (left < 0) { sourceX = -left; drawWidth += left; left = 0; }
@@ -73,12 +56,12 @@ bool draw(Bitmap& destination, const UBYTE* pack, const UBYTE* end,
 bool buildDitherTiles(UBYTE* destination, const UBYTE* pack,
                       const UBYTE* end) {
     for (unsigned frame = 0; frame < amigaSplashDitherFrameCount; ++frame) {
-        const UBYTE* record = find(pack, end, 733, (UWORD)frame);
-        if (!record || word(record + 8) != 8 || word(record + 10) != 8 ||
-            word(record + 12) != 16)
+        const UBYTE* record = DwapPack::find(pack, end, 733, (UWORD)frame);
+        if (!record || readBE16(record + 8) != 8 || readBE16(record + 10) != 8 ||
+            readBE16(record + 12) != 16)
             return false;
-        const UBYTE* data = pack + longword(record + 16);
-        const ULONG dataBytes = longword(record + 20);
+        const UBYTE* data = pack + readBE32(record + 16);
+        const ULONG dataBytes = readBE32(record + 20);
         if (data < pack || data + dataBytes > end || dataBytes < 48)
             return false;
         const UBYTE* sourceMask = data + 32;

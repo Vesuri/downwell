@@ -1,6 +1,7 @@
 #ifndef DOWNWELL_AMIGA_TERRAIN_RUN_SURFACE_H
 #define DOWNWELL_AMIGA_TERRAIN_RUN_SURFACE_H
 #include "AmigaRenderer.h"
+#include "core/ByteOrder.h"
 #include "AmigaPatternTerrain.h"
 #include "core/NarrowArithmetic.h"
 
@@ -31,13 +32,7 @@ class AmigaTerrainRunSurface {
         p[0]=UWORD(value>>16);p[1]=UWORD(value);
 #endif
     }
-    static UWORD word(const UBYTE* p) {
-#ifdef DOWNWELL_PLATFORM_AMIGA
-        return *reinterpret_cast<const UWORD*>(p);
-#else
-        return UWORD((unsigned(p[0])<<8)|p[1]);
-#endif
-    }
+    static UWORD word(const UBYTE* p) { return downwell::loadBE16(p); }
 public:
     static constexpr int x=96, words=11;
     AmigaTerrainRunSurface(UWORD* pixels,int firstY,int height,int left,int width,

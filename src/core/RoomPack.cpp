@@ -1,36 +1,23 @@
 #include "RoomPack.h"
+#include "ByteOrder.h"
 #include <cstring>
 #include <limits>
 
 namespace downwell {
 namespace {
 
-std::uint16_t readU16(const std::uint8_t* bytes) {
-    return static_cast<std::uint16_t>(bytes[0]) |
-           static_cast<std::uint16_t>(bytes[1] << 8);
-}
 
-std::uint32_t readU32(const std::uint8_t* bytes) {
-    return static_cast<std::uint32_t>(bytes[0]) |
-           (static_cast<std::uint32_t>(bytes[1]) << 8) |
-           (static_cast<std::uint32_t>(bytes[2]) << 16) |
-           (static_cast<std::uint32_t>(bytes[3]) << 24);
-}
 
 std::int32_t readI32(const std::uint8_t* bytes) {
-    const std::uint32_t value = readU32(bytes);
+    const std::uint32_t value = readLE32(bytes);
     if (value <= 0x7fffffffU)
         return static_cast<std::int32_t>(value);
     return -static_cast<std::int32_t>(0xffffffffU - value) - 1;
 }
 
-std::uint64_t readU64(const std::uint8_t* bytes) {
-    return static_cast<std::uint64_t>(readU32(bytes)) |
-           (static_cast<std::uint64_t>(readU32(bytes + 4)) << 32);
-}
 
 float readF32(const std::uint8_t* bytes) {
-    const std::uint32_t bits = readU32(bytes);
+    const std::uint32_t bits = readLE32(bytes);
     float value;
     static_assert(sizeof(value) == sizeof(bits), "32-bit float required");
     static_assert(std::numeric_limits<float>::is_iec559, "IEEE-754 float required");
@@ -66,13 +53,13 @@ RoomPack::RoomPack(const std::uint8_t* bytes, std::size_t size)
         error_ = RoomPackError::badMagic;
         return;
     }
-    projected_ = readU16(bytes + 4) == projectedFormatVersion;
-    if (readU16(bytes + 4) != formatVersion && !projected_) {
+    projected_ = readLE16(bytes + 4) == projectedFormatVersion;
+    if (readLE16(bytes + 4) != formatVersion && !projected_) {
         error_ = RoomPackError::unsupportedVersion;
         return;
     }
     const std::size_t packedHeaderSize = headerSize + (projected_ ? 4 : 0);
-    if (readU16(bytes + 6) != packedHeaderSize) {
+    if (readLE16(bytes + 6) != packedHeaderSize) {
         error_ = RoomPackError::badHeaderSize;
         return;
     }
@@ -81,26 +68,26 @@ RoomPack::RoomPack(const std::uint8_t* bytes, std::size_t size)
         return;
     }
     if (projected_) {
-        catalogLayerMaximum_ = readU32(bytes + headerSize);
+        catalogLayerMaximum_ = readLE32(bytes + headerSize);
         if (catalogLayerMaximum_ > 0x7fffffffU) {
             error_ = RoomPackError::badCatalogMaximum;
             return;
         }
     }
-    if (readU32(bytes + 8) != manifestSchema) {
+    if (readLE32(bytes + 8) != manifestSchema) {
         error_ = RoomPackError::badManifestSchema;
         return;
     }
-    if (readU64(bytes + 28) != sourceHashPrefix) {
+    if (readLE64(bytes + 28) != sourceHashPrefix) {
         error_ = RoomPackError::badSourceHash;
         return;
     }
 
-    roomCount_ = readU32(bytes + 12);
-    instanceCount_ = readU32(bytes + 16);
-    layerCount_ = readU32(bytes + 20);
-    membershipCount_ = readU32(bytes + 24);
-    nextRuntimeInstanceId_ = readU32(bytes + 36);
+    roomCount_ = readLE32(bytes + 12);
+    instanceCount_ = readLE32(bytes + 16);
+    layerCount_ = readLE32(bytes + 20);
+    membershipCount_ = readLE32(bytes + 24);
+    nextRuntimeInstanceId_ = readLE32(bytes + 36);
 
     roomsOffset_ = packedHeaderSize;
     std::size_t offset = roomsOffset_;
@@ -184,11 +171,11 @@ bool RoomPack::room(std::uint32_t index, PackedRoom& output) const {
     output.height = readI32(data + 8);
     output.speed = readI32(data + 12);
     output.creationCodeId = readI32(data + 16);
-    output.flags = readU32(data + 20);
-    output.firstInstance = readU32(data + 24);
-    output.instanceCount = readU32(data + 28);
-    output.firstLayer = readU32(data + 32);
-    output.layerCount = readU32(data + 36);
+    output.flags = readLE32(data + 20);
+    output.firstInstance = readLE32(data + 24);
+    output.instanceCount = readLE32(data + 28);
+    output.firstLayer = readLE32(data + 32);
+    output.layerCount = readLE32(data + 36);
     return true;
 }
 
@@ -218,7 +205,7 @@ bool RoomPack::instance(std::uint32_t index, PackedRoomInstance& output) const {
     if (!valid() || index >= instanceCount_)
         return false;
     const std::uint8_t* data = bytes_ + instancesOffset_ + index * instanceRecordSize;
-    output.instanceId = readU32(data + 0);
+    output.instanceId = readLE32(data + 0);
     output.objectId = readI32(data + 4);
     output.x = readI32(data + 8);
     output.y = readI32(data + 12);
@@ -229,7 +216,7 @@ bool RoomPack::instance(std::uint32_t index, PackedRoomInstance& output) const {
     output.imageIndex = readF32(data + 32);
     output.creationCodeId = readI32(data + 36);
     output.preCreateCodeId = readI32(data + 40);
-    output.flags = readU32(data + 44);
+    output.flags = readLE32(data + 44);
     return true;
 }
 
@@ -244,18 +231,18 @@ bool RoomPack::layer(std::uint32_t index, PackedRoomLayer& output) const {
     if (!valid() || index >= layerCount_)
         return false;
     const std::uint8_t* data = bytes_ + layersOffset_ + index * layerRecordSize;
-    output.layerId = readU32(data + 0);
+    output.layerId = readLE32(data + 0);
     output.depth = readI32(data + 4);
-    output.flags = readU32(data + 8);
-    output.firstMembership = readU32(data + 12);
-    output.membershipCount = readU32(data + 16);
-    output.type = readU32(data + 20);
+    output.flags = readLE32(data + 8);
+    output.firstMembership = readLE32(data + 12);
+    output.membershipCount = readLE32(data + 16);
+    output.type = readLE32(data + 20);
     output.backgroundSpriteId = readI32(data + 24);
-    output.backgroundColor = readU32(data + 28);
-    output.backgroundFlags = readU32(data + 32);
+    output.backgroundColor = readLE32(data + 28);
+    output.backgroundFlags = readLE32(data + 32);
     output.backgroundFirstFrame = readF32(data + 36);
     output.backgroundAnimationSpeed = readF32(data + 40);
-    output.backgroundAnimationSpeedType = readU32(data + 44);
+    output.backgroundAnimationSpeedType = readLE32(data + 44);
     return true;
 }
 
@@ -269,7 +256,7 @@ bool RoomPack::roomLayer(const PackedRoom& roomValue,
 bool RoomPack::membership(std::uint32_t index, std::uint32_t& instanceId) const {
     if (!valid() || index >= membershipCount_)
         return false;
-    instanceId = readU32(bytes_ + membershipsOffset_ + index * membershipRecordSize);
+    instanceId = readLE32(bytes_ + membershipsOffset_ + index * membershipRecordSize);
     return true;
 }
 

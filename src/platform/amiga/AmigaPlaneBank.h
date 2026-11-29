@@ -1,5 +1,6 @@
 #pragma once
 #include <cstdint>
+#include "core/ByteOrder.h"
 
 // Immutable offline DMA atlas. CPU effects retain the original contiguous DWAP
 // in ordinary memory. Only the blitter resolves these independent plane views.
@@ -7,9 +8,7 @@ class AmigaPlaneBank {
     const unsigned char* source_=nullptr;
     const unsigned char* bank_=nullptr;
     unsigned sourceBytes_=0,count_=0;
-    static unsigned u32(const unsigned char* p){
-        return (unsigned(p[0])<<24)|(unsigned(p[1])<<16)|(unsigned(p[2])<<8)|p[3];
-    }
+    static unsigned u32(const unsigned char* p){return downwell::readBE32(p);}
 public:
     bool bind(const unsigned char* source,unsigned sourceBytes,const unsigned char* bank,
               unsigned bytes,const unsigned char* hash){
