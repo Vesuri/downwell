@@ -872,7 +872,8 @@ kind/handle/depth sequence with the preceding sequence before replacing it.
 the existing live-layer versus cached Draw-order oracle on every frame,
 without forcing actors into planar rendering. Both modes restore the normal
 build, and their instrumentation is absent from ordinary builds. Use the
-same build as the timing run. With `REFERENCE_DRAW_LIST=1`,
+same build as the timing run. In builds with the registered owner
+(`COLLISION_OWNER=1` and the verify builds) and `REFERENCE_DRAW_LIST=1`,
 `LOCAL_DRAW_CAPTURE=1/2` selects global/local (default) invalidation; it does
 not select a different mutation-maintained implementation. Do not change
 selectors during a run. `make verify-local-draw-capture` exercises host

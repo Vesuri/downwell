@@ -270,7 +270,6 @@ __attribute__((noinline, used)) void downwellShopLiveReady() { __asm__ volatile(
 #include "framework/Sprite.h"
 #include "core/BuilderPatternPack.h"
 #include "core/ObjectPack.h"
-#include "core/GameplayCollisionOwner.h"
 // WR.5: the shipping world-1 build runs the compact world without the
 // runner emulation. Fixtures that exercise registered families, the scene
 // collision backend and COLLISION_OWNER=1 (the owned A/B reference) keep it.
@@ -278,6 +277,7 @@ __attribute__((noinline, used)) void downwellShopLiveReady() { __asm__ volatile(
     defined(DOWNWELL_FIELD_VERIFY) || defined(DOWNWELL_ENTRY_WIPE_VERIFY) || \
     defined(DOWNWELL_REPLAY_VERIFY) || defined(DOWNWELL_COLLISION_OWNER)
 #define DOWNWELL_GAMEPLAY_COLLISION_OWNER 1
+#include "core/GameplayCollisionOwner.h"
 #include "core/GameplayEncounterSession.h"
 #else
 #include "core/EncounterSession.h"

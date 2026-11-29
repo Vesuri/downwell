@@ -1,5 +1,4 @@
 #include "GameplayWorld.h"
-#include "GameplayCollisionOwner.h"
 #include "PlayerBoxContact.h"
 #include "PlayerHorizontalBinary64.h"
 #include "DivideBinary64.h"
@@ -472,7 +471,11 @@ GameplayWorld::GameplayWorld(unsigned initialRingOrigin,
                                    const PlayerLifecycleBinding& playerLifecycle,
                                    downwell::GameplayTerrainInstances* terrainInstances,
                                    const downwell::RoomPack* entryRooms,PlayerBirthTiming playerBirthTiming)
-    : enemyLifecycle_(enemyLifecycle), breakableLifecycle_(breakableLifecycle), playerLifecycle_(playerLifecycle), terrainInstances_(terrainInstances), player_(startsGrounded, landingOffset), tick_(0),
+    : enemyLifecycle_(enemyLifecycle), breakableLifecycle_(breakableLifecycle), playerLifecycle_(playerLifecycle),
+#ifndef DOWNWELL_WORLD_ONE_ONLY
+      terrainInstances_(terrainInstances),
+#endif
+      player_(startsGrounded, landingOffset), tick_(0),
       ringOrigin_(initialRingOrigin % ringHeight),
       followCamera_(followCamera), cameraY_(0), cameraPixelY_(0),
       cameraPixelX_(0), cameraSteadyX_(0), activationY_(0),
@@ -484,6 +487,10 @@ GameplayWorld::GameplayWorld(unsigned initialRingOrigin,
 {
     unsigned index;
     run_.reset();
+#ifdef DOWNWELL_WORLD_ONE_ONLY
+    // The shipping world holds no reference terrain store.
+    if(terrainInstances)run_.effectsSucceeded=false;
+#endif
     enemyRandom_.prepareLookahead(randomLookahead_);
     entryRooms_=entryRooms;
     playerBirthTiming_=playerBirthTiming;

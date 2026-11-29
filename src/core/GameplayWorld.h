@@ -2946,7 +2946,11 @@ private:
     }
     BreakableLifecycleBinding breakableLifecycle_;
     PlayerLifecycleBinding playerLifecycle_;
+#ifdef DOWNWELL_WORLD_ONE_ONLY
+    static constexpr downwell::GameplayTerrainInstances* terrainInstances_=nullptr;
+#else
     downwell::GameplayTerrainInstances* terrainInstances_=nullptr;
+#endif
     NativeTerrain* nativeTerrainInstances_=nullptr;
     NativeTerrain::Binding nativeTerrainBinding_{};
     downwell::GameplayScriptSpawnInstances* scriptSpawnInstances_=nullptr;
