@@ -1,16 +1,9 @@
 #include "core/GameplayWorld.h"
-#include "core/StartupRuntime.h"
-#include "core/RoomPack.h"
-#include "core/BuilderPatternPack.h"
-#include "core/GameplayContactProfileInput.h"
 #include <cassert>
-#include <fstream>
-#include <iterator>
 #include <vector>
 #include <cstdio>
 using namespace downwell;
 static auto n(int v){return MotionBinary64::fromInteger(v);}
-static std::vector<unsigned char> load(const char* name){std::ifstream f(name,std::ios::binary);return {std::istreambuf_iterator<char>(f),{}};}
 static PlayerDamageNumber snapshot(const PlayerDamageNumbers<8>& owner){
     PlayerDamageNumber result;unsigned count=0;
     assert(owner.visitNewest([&](auto,const auto& e){result=e;++count;return true;}));assert(count==1);return result;
@@ -129,111 +122,20 @@ int main(){
     target.step(0);assert(born&&target.effectsSucceeded());
     auto birth=snapshot(target.damageNumbers());
     assert(birth.xSpeed==PlayerDamageNumber::unstarted&&birth.alarm0==60&&birth.y==Fixed16::fromInteger(1246));
-    auto rooms=load("generated/downwell-rooms.dwrm"),objects=load("generated/downwell-objects.dwob"),patterns=load("generated/downwell-builder-patterns.dwbp");
-    RoomPack roomPack(rooms.data(),rooms.size());ObjectPack objectPack(objects.data(),objects.size());
-    BuilderPatternPack builderPack(patterns.data(),patterns.size());
-    assert(roomPack.valid()&&objectPack.valid()&&builderPack.valid());
-    {
-        StartupRuntime encounter(PlatformProfile::desktop,&roomPack,&objectPack,84,&builderPack);
-        encounter.skipToGameForTesting();Input fire{};
-        int parkedY=0;
-        for(unsigned tick=0;tick<1000&&encounter.effectsSucceeded();++tick){
-            assert(encounter.grantConsumable(101));
-            parkedY=encounter.mainCameraRenderViewY()+50;
-            for(unsigned i=0;i<encounter.mainBulletCount();++i){
-                auto& bullet=const_cast<StartupRuntime::MainBulletState&>(encounter.mainBulletAt(i));
-                bullet.x=1000;bullet.y=parkedY;
-                bullet.trajectory.reset(1000,int(bullet.y),false);
-            }
-            fire.fire=tick%10<5;encounter.step(fire,false);
-        }
-        assert(!encounter.effectsSucceeded()&&encounter.mainBulletCount()==StartupRuntime::mainBulletCapacity);
-        assert(encounter.mainBulletAt(0).y==parkedY); // No later projectile Step.
-        const auto stoppedTick=encounter.tick();encounter.step(fire,false);
-        assert(encounter.tick()==stoppedTick);
-    }
-    {
-        StartupRuntime encounter(PlatformProfile::desktop,&roomPack,&objectPack,7,&builderPack);
-        encounter.skipToGameForTesting();Input fire{};fire.fire=true;
-        InstanceRecord* victim=nullptr;
-        for(unsigned tick=0;tick<6000&&(!victim||!encounter.mainBulletCount());++tick){
-            fire=gameplayContactProfileInput(tick,encounter.mainPlayerX(),encounter.mainPlayerY());
-            encounter.step(fire,false);victim=nullptr;
-            for(unsigned i=0;i<encounter.activeInstanceCount();++i){
-                const int object=encounter.instanceAt(i).objectId;
-                if(object==111){
-                    victim=&const_cast<InstanceRecord&>(encounter.instanceAt(i));break;
-                }
-            }
-        }
-        assert(victim&&encounter.mainBulletCount());
-        // Capacity fault injection at the next real projectile segment, not
-        // an original-game encounter fixture or a replacement actor definition.
-        // Isolate the injected reward fault from generated terrain: the next
-        // projectile segment must reach the victim rather than a wall first.
-        auto& projectile=const_cast<StartupRuntime::MainBulletState&>(encounter.mainBulletAt(0));
-        projectile.x=1000;projectile.y=encounter.mainCameraRenderViewY()+50;
-        projectile.trajectory.reset(1000,int(projectile.y),false);
-        const auto before=projectile;
-        victim->x=int(before.x);victim->y=int(before.y)+4;
-        victim->preciseX=float(victim->x);victim->preciseY=float(victim->y);
-        victim->active=true;victim->activationPending=false;victim->health=1;
-        victim->walker.initialize(victim->x,victim->y,0,0,false);
-        victim->reward=int(StartupRuntime::mainCurrencyCapacity+1)*10;
-        const auto defeats=encounter.mainEnemiesDefeated();
-        encounter.step(fire,false);
-        if(encounter.effectsSucceeded()||encounter.mainCurrencyCount()!=StartupRuntime::mainCurrencyCapacity)
-            std::fprintf(stderr,"reward fault missed: object=%d position=%d,%d health=%d bullets=%zu before=%g,%g gems=%zu\n",
-                victim->objectId,victim->x,victim->y,victim->health,encounter.mainBulletCount(),double(before.x),double(before.y),encounter.mainCurrencyCount());
-        assert(!encounter.effectsSucceeded()&&encounter.mainCurrencyCount()==StartupRuntime::mainCurrencyCapacity);
-        assert(victim->active&&victim->health==-8&&encounter.mainEnemiesDefeated()==defeats);
-        assert(encounter.mainBulletCount()&&encounter.mainBulletAt(0).y==before.y);
-    }
-    StartupRuntime host(PlatformProfile::desktop,&roomPack,&objectPack,84,&builderPack);
-    host.skipToGameForTesting();assert(host.inMainRoom()&&host.roomLoadSucceeded());
-    {
-        StartupRuntime encounter(PlatformProfile::desktop,&roomPack,&objectPack,2,&builderPack);
-        encounter.skipToGameForTesting();
-        bool hit=false;
-        for(unsigned tick=0;tick<6000&&!hit;++tick){
-            const Input input=gameplayContactProfileInput(tick,encounter.mainPlayerX(),encounter.mainPlayerY());
-            const int health=encounter.mainPlayerHealth();
-            encounter.step(input,false);
-            assert(encounter.effectsSucceeded());
-            if(encounter.mainPlayerHealth()<health){
-                auto effect=snapshot(encounter.damageNumbers());
-                assert(effect.amount==health-encounter.mainPlayerHealth());
-                assert(effect.alarm0==60 && effect.xSpeed==PlayerDamageNumber::unstarted);
-                hit=true;
-            }
-        }
-        assert(hit);
-    }
-    const auto draws=host.randomDrawCount();
-    assert(host.emitDamageNumber(n(240),n(1250),n(1),n(45))&&host.randomDrawCount()==draws);
-    auto source=snapshot(host.damageNumbers());assert(source.x==birth.x&&source.y==birth.y);
     for(unsigned tick=0;tick<60;++tick){
-        if(tick==10){assert(host.emitCorpseExpiry({},{}));assert(target.emitCorpseExpiry({},{}));}
-        host.step(false);target.step(0);
-        assert(host.effectsSucceeded()&&target.effectsSucceeded());
-        assert(host.damageNumbers().size()==target.damageNumbers().size());
-        std::vector<unsigned> hostOrder,targetOrder;
-        assert(host.visitForegroundEffects([&](const auto&){hostOrder.push_back(1);return true;},
-            [&](const auto&){hostOrder.push_back(2);return true;}));
-        assert(target.visitForegroundEffects([&](const auto&){targetOrder.push_back(1);return true;},
-            [&](const auto&){targetOrder.push_back(2);return true;}));
-        assert(hostOrder==targetOrder);
-        assert(hostOrder==(tick==59?std::vector<unsigned>{}:tick>=10&&tick<49?
+        if(tick==10)assert(target.emitCorpseExpiry({},{}));
+        target.step(0);
+        assert(target.effectsSucceeded());
+        std::vector<unsigned> order;
+        assert(target.visitForegroundEffects([&](const auto&){order.push_back(1);return true;},
+            [&](const auto&){order.push_back(2);return true;}));
+        assert(order==(tick==59?std::vector<unsigned>{}:tick>=10&&tick<49?
             std::vector<unsigned>{1,2}:std::vector<unsigned>{2}));
-        if(tick==59){assert(host.damageNumbers().size()==0);break;}
-        auto a=snapshot(host.damageNumbers()),b=snapshot(target.damageNumbers());
-        assert(a.alarm0==59-int(tick)&&a.alarm0==b.alarm0);
-        assert(a.x==b.x&&a.y==b.y&&a.xSpeed==b.xSpeed&&a.ySpeed==b.ySpeed);
-        assert(a.xSpeed!=PlayerDamageNumber::unstarted);
+        if(tick==59){assert(target.damageNumbers().size()==0);break;}
+        auto b=snapshot(target.damageNumbers());
+        assert(b.alarm0==59-int(tick));
+        assert(b.xSpeed!=PlayerDamageNumber::unstarted);
     }
-    for(unsigned i=0;i<8;++i)assert(host.emitDamageNumber(n(240),n(1250),n(1),{}));
-    assert(!host.emitDamageNumber({}, {},n(1),{})&&!host.effectsSucceeded());
-    host.reset(PlatformProfile::desktop);assert(host.effectsSucceeded()&&host.damageNumbers().size()==0);
     assert(target.emitDamageNumber({}, {},n(1),{})&&target.emitCorpseExpiry({},{}));
     const auto oldNumber=target.damageNumbers().atNewest(0)->drawBirth;
     const auto oldExpiry=target.corpseExpiryEffects().atNewest(0)->drawBirth;
@@ -244,5 +146,5 @@ int main(){
     assert(target.emitDamageNumber({}, {},n(1),{})&&target.emitCorpseExpiry({},{}));
     assert(target.damageNumbers().atNewest(0)->drawBirth>oldNumber&&target.corpseExpiryEffects().atNewest(0)->drawBirth>oldExpiry);
     assert(target.damageNumbers().visitNewest([&](auto key,const auto&){assert(key>oldKey);return true;}));
-    std::puts("Damage-number worlds: natural SDL damage, native-world contact births/immunity/capacity, phase eligibility, 60 matching ticks and reset passed");
+    std::puts("Damage-number worlds: native-world contact births/immunity/capacity, phase eligibility, 60-tick lifetime and reset passed");
 }

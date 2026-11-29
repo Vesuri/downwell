@@ -13,7 +13,6 @@
 #include "core/Replay.h"
 #include "core/RoomPack.h"
 #include "core/SpriteCollisionPack.h"
-#include "core/StartupRuntime.h"
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
@@ -130,7 +129,7 @@ struct Scene {
     bool nativeOwner=false;
     Scene(const downwell::BuilderPatternPack& patterns,const downwell::ObjectPack& objects,
           const downwell::SpriteCollisionPack& sprites,const downwell::RoomPack& rooms,
-          const downwell::PackedRoom& room,const downwell::StartupRuntime& entry,Ownership ownership,
+          const downwell::PackedRoom& room,Ownership ownership,
           bool nativeBoxes=true,bool nativeFields=true,bool nativeLifetimes=false,bool noQueries=false,
           bool startField=false)
         :collision{nullptr,nullptr,&patterns,nullptr,0,nullptr},
@@ -171,8 +170,11 @@ struct Scene {
         collision.index=&index;collision.runtime=world.get();
         const int none=0;world->configureBreakables(&none,&none,0);
         if(!startField){
-            require(builder.resetFromRoomEntry(entry.mainBuilderState()),"builder imports entry");
-            world->configureEnemyRandom(entry.randomState());
+            // The native seed-2 room-entry checkpoint, after the entrance
+            // field's Create draw.
+            downwell::GameMakerRandom random;
+            builder.resetInitialCheckpoint(random);
+            world->configureEnemyRandom(random);
         }
         generation.bind(*world);
         world->configureGenerationStep([](void* p,AmigaPortRuntime&,downwell::GameMakerRandom& random,int bottom){
@@ -408,10 +410,8 @@ int main(int argc,char** argv){
             "external collision backend preserves cleanup, reuse and Retry");
     }
     {
-        downwell::StartupRuntime entry(downwell::PlatformProfile::nonDesktop,&rooms,&objects,2,&patterns);
-        entry.skipToGameForTesting();
-        auto reference=std::make_unique<Scene>(patterns,objects,sprites,rooms,room,entry,Ownership::nativeScenery);
-        auto direct=std::make_unique<Scene>(patterns,objects,sprites,rooms,room,entry,Ownership::nativeScenery);
+        auto reference=std::make_unique<Scene>(patterns,objects,sprites,rooms,room,Ownership::nativeScenery);
+        auto direct=std::make_unique<Scene>(patterns,objects,sprites,rooms,room,Ownership::nativeScenery);
         for(unsigned round=0;round<2;++round){
             const int none=0;
             reference->world->configureBreakables(&none,&none,0);
@@ -432,9 +432,7 @@ int main(int argc,char** argv){
         }
     }
     {
-        downwell::StartupRuntime entry(downwell::PlatformProfile::nonDesktop,&rooms,&objects,2,&patterns);
-        entry.skipToGameForTesting();
-        auto scene=std::make_unique<Scene>(patterns,objects,sprites,rooms,room,entry,
+        auto scene=std::make_unique<Scene>(patterns,objects,sprites,rooms,room,
             Ownership::nativeScenery,true,true,true,true);
         bool admitted=false;long top=0;
         for(unsigned i=0;i<120&&!admitted;++i){
@@ -496,10 +494,8 @@ int main(int argc,char** argv){
             "out-of-view actor retains the complete ordered phase");
     }
     {
-        downwell::StartupRuntime entry(downwell::PlatformProfile::nonDesktop,&rooms,&objects,2,&patterns);
-        entry.skipToGameForTesting();
         for(bool external:{false,true}){
-            auto scene=std::make_unique<Scene>(patterns,objects,sprites,rooms,room,entry,
+            auto scene=std::make_unique<Scene>(patterns,objects,sprites,rooms,room,
                 Ownership::nativeScenery,true,true,true,external);
             auto& terrain=*scene->lifetimes;
             downwell::InstanceHandle thin[3];
@@ -644,10 +640,7 @@ int main(int argc,char** argv){
         std::cout<<"optional collision geometry: "<<sizeof(downwell::GameplayCollisionOwner::CollisionGeometryStorage)<<" bytes\n";
     }
     {
-        auto entry=std::make_unique<downwell::StartupRuntime>(downwell::PlatformProfile::nonDesktop,
-            &rooms,&objects,2,&patterns);
-        entry->skipToGameForTesting();
-        auto scene=std::make_unique<Scene>(patterns,objects,sprites,rooms,room,*entry,
+        auto scene=std::make_unique<Scene>(patterns,objects,sprites,rooms,room,
             Ownership::nativeScenery,true,true,true,true,true);
         for(frame=0;frame<165;++frame){
             scene->world->step(0);
@@ -657,19 +650,16 @@ int main(int argc,char** argv){
     }
     unsigned tapes=0,frames=0,maxTerrain=0;
     for(unsigned phase=0;phase<10;++phase){
-        auto host=std::make_unique<downwell::StartupRuntime>(downwell::PlatformProfile::nonDesktop,
-            &rooms,&objects,2,&patterns);
-        host->skipToGameForTesting();
-        auto reference=std::make_unique<Scene>(patterns,objects,sprites,rooms,room,*host,Ownership::reference);
+        auto reference=std::make_unique<Scene>(patterns,objects,sprites,rooms,room,Ownership::reference);
         std::unique_ptr<Scene> others[]={
-            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,*host,Ownership::nativeTerrain),
-            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,*host,Ownership::native),
-            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,*host,Ownership::nativeScenery),
-            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,*host,Ownership::nativeScenery,false,false),
-            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,*host,Ownership::nativeScenery,true,false),
-            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,*host,Ownership::nativeScenery,false,true),
-            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,*host,Ownership::nativeScenery,true,true,true),
-            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,*host,Ownership::nativeScenery,true,true,true,true)};
+            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,Ownership::nativeTerrain),
+            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,Ownership::native),
+            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,Ownership::nativeScenery),
+            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,Ownership::nativeScenery,false,false),
+            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,Ownership::nativeScenery,true,false),
+            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,Ownership::nativeScenery,false,true),
+            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,Ownership::nativeScenery,true,true,true),
+            std::make_unique<Scene>(patterns,objects,sprites,rooms,room,Ownership::nativeScenery,true,true,true,true)};
         for(frame=0;frame<downwell::gameplayContactProfileFrames;++frame){
             const auto& player=reference->world->player();
             const auto input=downwell::packReplayInput(downwell::gameplayContactProfileInput(

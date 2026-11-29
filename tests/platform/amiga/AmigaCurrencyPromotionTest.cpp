@@ -68,8 +68,8 @@ static void verifyEnemyWitnessRetirement(){
 }
 
 int main(int argc,char** argv){
-    // Its StartupRuntime reference and pinned witnesses predate the compact
-    // spawner and room effects; both would draw RNG only on the native side.
+    // Its pinned witnesses predate the compact spawner and room effects,
+    // which draw gameplay RNG.
     GameplayWorld::compactSpawnerAdmitted=false;
     GameplayWorld::compactRoomEffectsAdmitted=false;
     GameplayWorld::compactGunsAdmitted=false; // and W1.4's guns
@@ -92,24 +92,10 @@ int main(int argc,char** argv){
     downwell::RoomPack rooms(rb.data(),rb.size());downwell::ObjectPack objects(ob.data(),ob.size());
     downwell::BuilderPatternPack patterns(pb.data(),pb.size());downwell::PackedRoom room;
     require(rooms.findRoom(11,room),"main room");
-    downwell::StartupRuntime host(downwell::PlatformProfile::nonDesktop,&rooms,&objects,overflowTape?amigaOverflowSeed:2,&patterns);
-    host.skipToGameForTesting();downwell::OwnedTerrainFixture terrain;
-    if(overflowTape){
-        std::printf("OVERFLOW_CONFIG seed=%u route=%u\n",amigaOverflowSeed,amigaOverflowRoute);
-        AmigaAreaOneTerrainBuilder entry(nullptr,0);downwell::GameMakerRandom random;
-        require(amigaOverflowProfileEntry(entry,random),"overflow native checkpoint");
-        random.nextU32(); // Ordinary entrance Create, not an extra gameplay draw.
-        require(random.drawCount()==host.randomDrawCount()&&
-            random.stateIndex()==host.randomState().stateIndex(),"overflow entry RNG position");
-        for(unsigned i=0;i<16;++i)require(random.stateWord(i)==host.randomState().stateWord(i),
-            "overflow entry complete source RNG state");
-        const auto& b=host.mainBuilderState();
-        require(b.y()==704&&b.generationCount()==-30&&b.rightRoomCount()==2&&
-            b.rightRoom(0)==6&&b.rightRoom(1)==12&&!b.rowsGenerated()&&!b.spawnerMade()&&!b.endReached(),
-            "overflow entry source builder checkpoint");
-    }
+    downwell::OwnedTerrainFixture terrain;
+    if(overflowTape)std::printf("OVERFLOW_CONFIG seed=%u route=%u\n",amigaOverflowSeed,amigaOverflowRoute);
     AmigaPortRuntime game(300,false,1201-176,true,{},{},{},&terrain);game.initializeEntryInput(false);
-    LiveSceneWorld live(patterns,objects);live.bind(game,rooms,room,false,&host);
+    LiveSceneWorld live(patterns,objects);live.bind(game,rooms,room,false,nativeEntryCheckpoint(overflowTape?amigaOverflowSeed:2));
     downwell::EffectMaskAssets assets;require(assets.bind(ab.data(),ab.size()),"effect assets");
     AmigaActorFrames frames;require(frames.prepare(ab.data(),ab.data()+ab.size()),"hardware frames");
     const auto word=[](const UBYTE* p){return unsigned(p[0])*256+p[1];};
@@ -179,8 +165,7 @@ int main(int argc,char** argv){
             176+game.player().offsetY(),downwell::gameplayContactProfilePhase);
         if(overflowTape)require(downwell::gameplayEncounterProfileInput(game.tick(),240+game.player().offsetX(),
             176+game.player().offsetY(),amigaOverflowRoute,input),"ordinary pinned overflow inputs");
-        game.step(downwell::packReplayInput(input));host.step(input,false);parityFrame=tick-1;
-        compareInitialGameplay(game,host);
+        game.step(downwell::packReplayInput(input));parityFrame=tick-1;
         if(generation)for(unsigned i=fragmentsBefore;i<live.builder.fragmentCount();++i)
             generationCensus(tick,patterns,live.fragments[i]);
         require(game.effectsSucceeded()&&game.generationSucceeded(),"runtime");

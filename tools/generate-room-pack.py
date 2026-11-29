@@ -19,8 +19,8 @@ EXPECTED_INSTANCES = 5186
 EXPECTED_LAYERS = 132
 
 # Executable reachability, not every room in the original resource catalogue.
-# StartupRuntime's room transitions and GameplayWorld's result-room admission
-# use these IDs. A new room requires an explicit admission here; missing rooms
+# The Amiga front end's room transitions and GameplayWorld's result-room
+# admission use these IDs. A new room requires an explicit admission here; missing rooms
 # fail through RoomPack::findRoom rather than loading the reference catalogue.
 RUNTIME_ROOMS = frozenset((7, 8, 11, 16, 20))
 RUNTIME_BUDGET = 28 * 1024

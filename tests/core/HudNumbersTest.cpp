@@ -23,25 +23,24 @@ struct SpriteCall {
     int y;
 };
 
-class RecordingRenderer final : public downwell::Renderer {
-public:
-    void clear(downwell::Color) override {}
-    void setClipRect(int, int, int, int) override {}
-    void clearClipRect() override {}
-    void fillRect(int, int, int, int, downwell::Color) override {}
-    void drawSpriteTiled(std::int32_t, std::uint32_t, int, int) override {}
-    void drawSprite(std::int32_t sprite, std::uint32_t frame,
-                    int x, int y) override {
+// Records the sprite draws the HUD layouts emit, as the HUD painters consume them.
+struct RecordingRenderer {
+    void drawSprite(std::int32_t sprite, std::uint32_t frame, int x, int y) {
         calls[count++] = {sprite, frame, x, y};
     }
-    void drawSpriteTransformed(std::int32_t, std::uint32_t, float, float,
-                               float, float, float) override {}
-    void drawText(std::int32_t, const char*, float, float, downwell::Color,
-                  downwell::TextAlign) override {}
-
     std::array<SpriteCall, 160> calls{};
     std::size_t count = 0;
 };
+
+// The HUD's health and ammo counters: negative values draw as zero.
+void drawHudHealthNumber(RecordingRenderer& renderer, int x, int y, int health, int maximum) {
+    downwell::drawHealthNumberLayers(x, y, health < 0 ? 0u : unsigned(health), maximum < 0 ? 0u : unsigned(maximum),
+        [&](unsigned sprite, unsigned frame, int px, int py) { renderer.drawSprite(sprite, frame, px, py); });
+}
+void drawHudAmmoNumber(RecordingRenderer& renderer, int x, int y, int value) {
+    downwell::drawAmmoNumberLayers(x, y, unsigned(value < 0 ? 0 : value),
+        [&](unsigned frame, int px, int py) { renderer.drawSprite(413, frame, px, py); });
+}
 
 } // namespace
 
@@ -190,7 +189,7 @@ int main() {
     require(layer == 5, "gemmy text emits all five source layers");
     RecordingRenderer renderer;
 
-    downwell::drawHudHealthNumber(renderer, 100, 20, 4, 4);
+    drawHudHealthNumber(renderer, 100, 20, 4, 4);
     require(renderer.count == 12, "health uses recovered digit and slash layers");
     require(renderer.calls[3].sprite == 413 && renderer.calls[3].frame == 4 &&
                 renderer.calls[3].x == 87 && renderer.calls[3].y == 15,
@@ -200,7 +199,7 @@ int main() {
             "health slash uses the recovered centred baseline");
 
     renderer.count = 0;
-    downwell::drawHudHealthNumber(renderer, 100, 20, 12, 105);
+    drawHudHealthNumber(renderer, 100, 20, 12, 105);
     require(renderer.count == 24, "health emits every digit of both counters");
     const unsigned frames[] = {1, 2, 0, 1, 0, 5};
     const int positions[] = {79, 87, 96, 105, 113, 121};
@@ -224,24 +223,18 @@ int main() {
         });
     require(renderer.count == 84, "health layout supports full unsigned counters");
     renderer.count = 0;
-    downwell::drawHudHealthNumber(renderer, 100, 20, -1, 0);
+    drawHudHealthNumber(renderer, 100, 20, -1, 0);
     require(renderer.count == 12 && renderer.calls[3].frame == 0 &&
             renderer.calls[11].frame == 0, "zero health remains a visible zero");
 
     renderer.count = 0;
-    downwell::drawHudCurrencyNumber(renderer, 100, 20, 2);
-    require(renderer.count == 5 && renderer.calls[4].frame == 2 &&
-                renderer.calls[4].x == 92 && renderer.calls[4].y == 15,
-            "currency digit sits five pixels above its supplied anchor");
-
-    renderer.count = 0;
-    downwell::drawHudAmmoNumber(renderer, 100, 20, 8);
+    drawHudAmmoNumber(renderer, 100, 20, 8);
     require(renderer.count == 15 && renderer.calls[14].frame == 8 &&
                 renderer.calls[14].x == 100 && renderer.calls[14].y == 20,
             "single-digit ammo is centred on its recovered anchor");
 
     renderer.count = 0;
-    downwell::drawHudAmmoNumber(renderer, 100, 20, 12);
+    drawHudAmmoNumber(renderer, 100, 20, 12);
     require(renderer.count == 30 && renderer.calls[28].frame == 1 &&
                 renderer.calls[28].x == 96 && renderer.calls[28].y == 20 &&
                 renderer.calls[29].frame == 2 && renderer.calls[29].x == 104 &&

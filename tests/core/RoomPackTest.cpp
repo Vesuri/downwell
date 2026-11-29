@@ -7,8 +7,6 @@
 #include "core/RunnerLayerBackgroundDraw.h"
 #include "core/RunnerLayerDraw.h"
 #include "core/RunnerLayerLifetimes.h"
-#include "core/StoredLayerLifecycle.h"
-#include "core/StoredRoomLayers.h"
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -551,16 +549,6 @@ void testGeneratedPack(const char* path) {
         unsigned expectedBackgrounds=0;
         for(unsigned l=0;l<room.layerCount;++l){downwell::PackedRoomLayer p;require(pack.roomLayer(room,l,p),"count room backgrounds");expectedBackgrounds+=p.type==1;}
         require(backgroundDraws==expectedBackgrounds,"every original background appears in layer traversal");
-        downwell::InstanceStore<1> emptyStore;
-        downwell::RunnerLayerIds mixedIds;
-        downwell::StoredRoomLayers<1,16,1200,2> mixed(mixedIds);
-        require(mixed.prepare(pack,room.roomId,emptyStore),"prepare original room in production layer owner");
-        unsigned mixedBackgrounds=0;
-        require(mixed.visitDraw([](auto,unsigned,auto&){return false;},
-            [](auto,unsigned,int,auto){return false;},[&](const auto& background,int){
-                ++mixedBackgrounds;return background.initialized;
-            })&&mixedBackgrounds==expectedBackgrounds,
-            "production mixed Draw visits original backgrounds and skips unbound reservations");
         for(unsigned l=0;l<room.layerCount;++l){
             downwell::PackedRoomLayer packed;require(pack.roomLayer(room,l,packed),"generated layer");
             const auto slot=layers.find(int(packed.layerId));unsigned remaining=packed.membershipCount;
@@ -655,17 +643,23 @@ void testLayerRoomReentry(){
     require(store.create(513,10,6,true)==CreateInstanceResult::success,"reentry persistent instance");
     const auto survivor=store.handleAt(0);
     require(owner.adopt({survivor,513,{{0x41280000u},13,false,false},false}),"adopt preexisting survivor");
-    StoredLayerLifecycle<4,4,3> layerLifecycle{owner};
-    InstanceLifecycleBinding binding;
-    require(binding.observeLayers(layerLifecycle)&&!binding.hasOwner(),
-        "layer observation does not claim collision query ownership");
+    // Room loading publishes births and retirements straight to the layer
+    // lifetime owner.
+    struct LayerLifecycle {
+        Owner& owner;
+        bool birth(InstanceHandle h,const InstanceRecord& r){
+            RunnerImageValue depth;
+            return depth.assign(MotionBinary64::fromInteger(r.depth))&&owner.birth(h,r.instanceId,depth,!r.active);
+        }
+        bool retire(InstanceHandle h,const InstanceRecord&){return owner.retire(h);}
+    } layerLifecycle{owner};
     RunnerStepSnapshot<3> globals;
     unsigned preparations=0,events=0;
     auto enter=[&](bool first){
         return PackedRoomLoader<3>::enterChecked(store,pack,7,first,[&](auto& r,auto){
             ++events;const auto e=registry.find(r.instanceId);
             return e!=Registry::End&&store.resolve(registry.get(e)->instance)==&r&&owner.resolve(registry.get(e)->instance);
-        },[](int){return true;},[](auto&){return true;},nullptr,binding,[&](auto& survivors,int room){
+        },[](int){return true;},[](auto&){return true;},nullptr,layerLifecycle,[&](auto& survivors,int room){
             ++preparations;
             require(survivors.size()==1&&survivors.resolve(survivor)&&owner.resolve(survivor),"same survivor at preparation");
             if(preparations>1){layers=Layers{};registry=Registry{};}
@@ -693,97 +687,27 @@ void testLayerRoomReentry(){
         "serialized rebirth uses a new generation");
 }
 
-void testLayerLifecycleBinding(){
+void testLayerLifetimeDepths(){
     using namespace downwell;
     using Registry=RunnerLayerInstances<2,3>;Registry registry;Registry::Layers layers;RunnerLayerIds ids;
     RunnerLayerLifetimes<2,3,2> owner(layers,registry,ids);
-    StoredLayerLifecycle<2,3,2> observer{owner};
-    struct Primary {
-        RunnerLayerLifetimes<2,3,2>& owner;
-        bool good=true;unsigned calls=0;
-        bool birth(InstanceHandle h,const InstanceRecord&){++calls;require(!owner.resolve(h),"primary birth precedes layer observer");return good;}
-        bool retire(InstanceHandle h,const InstanceRecord&){++calls;require(owner.resolve(h),"primary retirement precedes layer observer");return good;}
-        bool activation(InstanceHandle h,const InstanceRecord&,bool active){
-            ++calls;require(owner.resolve(h)->inactive==active,"primary activation sees prior layer flag");return good;
-        }
-        bool membership(InstanceHandle h,const InstanceRecord&,bool registered){
-            ++calls;require(owner.resolve(h)->inactive==!registered,"membership sees already-published flag");return good;
-        }
-    } primary{owner};
-    auto binding=InstanceLifecycleBinding::bind(primary);
-    require(binding.observeLayers(observer)&&!binding.observeLayers(observer)&&binding.hasOwner(),
-        "observer installation preserves primary ownership and rejects replacement");
-    InstanceRecord record;record.instanceId=100;record.active=true;
     const InstanceHandle h{0,1};
-    require(!binding.birthAt(h,record,{},{})&&!primary.calls&&!owner.resolve(h),
-        "layer observer cannot supply missing positioned collision birth");
-    primary.good=false;
-    require(!binding.birth(h,record)&&!owner.resolve(h),"primary failure suppresses observer");
-    primary.good=true;
-    require(binding.birth(h,record)&&owner.resolve(h),"composed birth publishes layer lifetime");
-    const auto copied=binding;
+    RunnerImageValue depth;
+    require(depth.assign(MotionBinary64::fromInteger(0))&&owner.birth(h,100,depth,false)&&owner.resolve(h),
+        "birth publishes layer lifetime");
     const auto originalLayer=owner.resolve(h)->depth.layerId;
-    require(copied.publishedDepth(h,record,RunnerImageValue{0x41280000u}.promoted())&&
+    require(owner.writeDepth(h,RunnerImageValue{0x41280000u}.promoted())&&
         owner.resolve(h)->depth.depth.bits==0x41280000u&&owner.pendingDepths()==1&&
-        owner.resolve(h)->depth.layerId==originalLayer,"borrowed depth setter publishes fractional value without immediate migration");
-    InstanceRecord wrong=record;wrong.instanceId=101;
-    require(!copied.publishedDepth(h,wrong,{})&&owner.pendingDepths()==1&&owner.succeeded(),
-        "depth setter rejects mismatched source identity without publishing");
+        owner.resolve(h)->depth.layerId==originalLayer,"depth setter publishes fractional value without immediate migration");
     require(owner.serviceDepths()&&owner.pendingDepths()==0&&
         layers.get(layers.find(owner.resolve(h)->depth.layerId))->depth==10&&
         owner.resolve(h)->depth.depth.bits==0x41280000u,"singleton layer moves but published fractional depth survives");
-    require(copied.activation(h,record,false)&&owner.resolve(h)->inactive&&copied.membership(h,record,false),
-        "copied borrowed binding retains separate activation and reconciliation");
-    require(copied.activation(h,record,true)&&!owner.resolve(h)->inactive&&copied.membership(h,record,true),
-        "reactivation reaches shared layer owner");
-    primary.good=false;
-    require(!binding.retire(h,record)&&owner.resolve(h),"primary retirement failure retains layer lifetime");
-    primary.good=true;
-    require(binding.retire(h,record)&&!owner.resolve(h),"successful retirement reaches both owners");
-    require(!copied.publishedDepth(h,record,{}),"retired lifetime cannot receive a depth write");
-    // Primary publication is intentionally not rolled back if the observer
-    // rejects capacity. The calling world must stop after false.
-    const unsigned before=primary.calls;
-    require(!binding.birth({2,1},record)&&primary.calls==before+1&&!owner.succeeded(),
-        "observer failure is returned after completed primary publication");
-}
-
-void testStoredLayerDraw(){
-    using namespace downwell;
-    for(bool visible:{false,true}){
-        auto bytes=makePack(false);
-        const unsigned layerStart=RoomPack::headerSize+RoomPack::roomRecordSize+2*RoomPack::instanceRecordSize;
-        bytes[layerStart+8]=visible?1:0;
-        RoomPack pack(bytes.data(),bytes.size());InstanceStore<3> store;RunnerLayerIds ids;
-        StoredRoomLayers<3,4,4,1> room(ids);
-        require(room.prepare(pack,7,store),"mixed Draw room preparation");
-        for(unsigned id:{100065u,100066u,100100u}){
-            require(store.create(id,35,7,false,-300000)==CreateInstanceResult::success,"mixed Draw instance storage");
-            require(room.observer().birth(store.handleAt(store.size()-1),store.at(store.size()-1)),"mixed Draw layer birth");
-        }
-        unsigned lookups=0;
-        auto lookup=[&](InstanceHandle h,unsigned id,RunnerLayerDraw::Element& out){
-            ++lookups;const auto* r=store.resolve(h);
-            if(!r||r->instanceId!=id)return false;
-            out.flags=0x10u|(r->active?0:2);out.object=true;out.sprite=true;
-            return true;
-        };
-        std::vector<unsigned> drawn;
-        auto draw=[&](InstanceHandle h,unsigned id,int depth,RunnerLayerDraw::Action action){
-            require(store.resolve(h)&&depth==-300000&&action==RunnerLayerDraw::Action::sprite,"mixed Draw identity/depth/action");
-            drawn.push_back(id);return true;
-        };
-        auto background=[](const auto&,int){return false;};
-        require(room.visitDraw(lookup,draw,background)&&drawn==(visible?
-            std::vector<unsigned>{100100,100066,100065}:std::vector<unsigned>{100100})&&lookups==drawn.size(),
-            "dynamic equal-depth layer draws first; hidden fixed layer does not even query instances");
-        store.at(1).active=false;drawn.clear();lookups=0;
-        require(room.visitDraw(lookup,draw,background)&&drawn==std::vector<unsigned>{100100}&&lookups==(visible?2u:1u),
-            "inactive entry terminates only its layer before later active entries");
-        unsigned calls=0;
-        require(!room.visitDraw(lookup,[&](auto,unsigned,int,auto){++calls;return false;},background)&&calls==1,
-            "renderer failure stops mixed Draw immediately");
-    }
+    require(owner.publishInactive(h,true)&&owner.resolve(h)->inactive&&owner.reconcileActivation(h),
+        "deactivation reaches layer owner and reconciles");
+    require(owner.publishInactive(h,false)&&!owner.resolve(h)->inactive&&owner.reconcileActivation(h),
+        "reactivation reaches layer owner and reconciles");
+    require(owner.retire(h)&&!owner.resolve(h),"retirement removes layer lifetime");
+    require(!owner.writeDepth(h,{}),"retired lifetime cannot receive a depth write");
 }
 
 } // namespace
@@ -818,8 +742,7 @@ int main(int argc, char** argv) {
     testPackedRoomLoader();
     testLayerStartup();
     testLayerRoomReentry();
-    testLayerLifecycleBinding();
-    testStoredLayerDraw();
+    testLayerLifetimeDepths();
     if (argc == 2)
         testGeneratedPack(argv[1]);
     std::cout << "room pack tests passed\n";

@@ -10,7 +10,6 @@ targets = (
     "build/native-enemy-alarm-roster-test",
     "build/gameplay-scene-collision-contract-test",
     "build/native-collision-source-span-test",
-    "build/stored-encounter-session-test",
     "build/gameplay-encounter-session-test",
 )
 result = subprocess.run(

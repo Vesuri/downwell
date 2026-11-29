@@ -706,7 +706,8 @@ not permission to continue with the old store identity and a changed owner.
 
 ## Player and shard inputs
 
-`make verify-live-collision-lifecycle` attaches the real object-family graph,
+The live-collision lifecycle test, removed with the host reference (C4),
+attached the real object-family graph,
 sprite collision metadata and spatial owner to the stored runtime's natural
 seed-2 gameplay tape. It checks published player/terrain/enemy positions and
 activation flags against live records without rebuilding the index. Player

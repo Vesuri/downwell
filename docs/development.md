@@ -14,18 +14,16 @@ Completed changes are recorded in the git log.
 
 ## Startup shortcut
 
-In the SDL window, press **F12** (Fn+F12 if required by the keyboard) to save
-the current rendered framebuffer as a PNG in `~/Pictures/Screenshots/`.
-Captures use the actual renderer resolution, including HiDPI scaling and
-letterboxing, without the window border. Timestamped names never overwrite
-existing captures. The save path or an error is printed to the console.
+In the SDL gameplay viewer, press **F12** (Fn+F12 if required by the keyboard)
+to save the 380x284 frame as a PNG in `~/Pictures/Screenshots/`. Timestamped
+names never overwrite existing captures. For checks without a person watching,
+`DOWNWELL_INPUTS=<tape>` plays a packed route tape and
+`DOWNWELL_SCREENSHOT=<update>:<png>` saves that update's frame and exits.
 
 To build directly into STYLE SELECT for testing, skipping logos, credits,
 controls and the garden:
 
 ```sh
-make SKIP_INTRO=1                 # SDL
-make run SKIP_INTRO=1             # build and run SDL
 make amiga SKIP_INTRO=1           # Amiga
 # Or, from amiga/: . ./env.sh && make SKIP_INTRO=1
 ```
@@ -34,13 +32,11 @@ The default is `SKIP_INTRO=0`. Switching the value rebuilds the target's objects
 automatically. This sets `DOWNWELL_SKIP_INTRO`; it skips presentation, not the
 asset/controller initialization required by later scenes. Style selection keeps
 its normal entrance animation and confirmation behavior. Use normal startup
-for garden profiling and intro replay checks. The headless regression check is
-`make build/skip-intro-test && build/skip-intro-test`.
+for garden profiling and intro replay checks.
 
 To skip directly into gameplay with Usual Style, including skipping STYLE SELECT:
 
 ```sh
-make run SKIP_TO_GAME=1          # SDL
 make amiga SKIP_TO_GAME=1        # Amiga
 ```
 
@@ -48,12 +44,10 @@ make amiga SKIP_TO_GAME=1        # Amiga
 both are enabled. Normal controller/room initialization is preserved; the
 player starts at the normal level entrance. Both toggles trigger automatic
 rebuilds when changed. Use `SKIP_TO_GAME=0 SKIP_INTRO=0` for the full startup.
-Headless check: `make build/skip-to-game-test && build/skip-to-game-test`.
 
 To test the first level's completion sequence without playing the descent:
 
 ```sh
-make run SKIP_LEVEL=1           # SDL
 make amiga SKIP_LEVEL=1         # Amiga; then run with amiga/run.sh
 ```
 
@@ -63,9 +57,11 @@ starting position: the exit alarms, wipe, completion screen and upgrade
 selection still run normally. It does not generate an entire level offscreen
 or fabricate score/rewards. Only the first level is skipped; after choosing
 an upgrade and leaving the completion room, the next level plays normally.
-The default is `0`; switching it automatically rebuilds both targets.
+The default is `0`; switching it automatically rebuilds the target.
 Use `SKIP_LEVEL=0 SKIP_TO_GAME=0 SKIP_INTRO=0` for normal startup.
-Headless regression: `make test-skip-level`.
+
+These switches are Amiga-only. The SDL build is a gameplay viewer that
+always starts in the first well (`src/platform/sdl/HostGameplay.h`).
 
 ## Repository layout
 
@@ -190,11 +186,6 @@ documented in [docs/sprite-pack.md](sprite-pack.md). The corresponding
 decoded texture-page PNGs are produced by the guarded extraction and remain
 ignored alongside other copyrighted derived data.
 
-`make run` loads both packs. Implemented startup events are now selected through
-their recovered object/event bindings and VM code IDs; resolved event calls
-without a native translation remain visible in runtime diagnostics rather than
-being mistaken for implemented behavior. `make verify-native-data` exercises
-the complete room-to-object-to-code routing path.
 
 ## Amiga toolchain
 

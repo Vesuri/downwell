@@ -1,6 +1,5 @@
 #include "core/EventScheduler.h"
-#include "core/StoredLayerLifecycle.h"
-#include "core/InstanceLifecycle.h"
+#include "core/RunnerLayerLifetimes.h"
 #include <cstdlib>
 #include <iostream>
 #include <vector>
@@ -525,6 +524,18 @@ void testRetainedStepCompletion(){
     }
 }
 
+// The layer owner receives births, published depths, activation and
+// membership reconciliation directly; Source 0x48d630 reconciles object
+// membership before layer relinking.
+template<class Owner> bool layerBirth(Owner& owner,downwell::InstanceHandle h,const downwell::InstanceRecord& r){
+    downwell::RunnerImageValue depth;
+    return depth.assign(downwell::MotionBinary64::fromInteger(r.depth))&&owner.birth(h,r.instanceId,depth,!r.active);
+}
+template<class Owner> bool layerMembership(Owner& owner,downwell::InstanceHandle h,bool registered){
+    const auto* state=owner.resolve(h);
+    return state&&state->inactive==!registered&&owner.reconcileActivation(h);
+}
+
 void testLayerMaintenance(){
     using namespace downwell;
     for(unsigned failure=0;failure<=5;++failure){
@@ -534,23 +545,21 @@ void testLayerMaintenance(){
         using Registry=RunnerLayerInstances<4,4>;
         Registry registry;Registry::Layers layers;RunnerLayerIds ids;
         RunnerLayerLifetimes<4,4,2> owner(layers,registry,ids);
-        StoredLayerLifecycle<4,4,2> observer{owner};InstanceLifecycleBinding binding;
-        require(!binding.publishedDepth(h,instances.at(0),{}),"unowned depth write fails");
-        require(binding.observeLayers(observer)&&binding.birth(h,instances.at(0)),"maintenance layer birth");
+        require(layerBirth(owner,h,instances.at(0)),"maintenance layer birth");
         const int initialLayer=owner.resolve(h)->depth.layerId;
         unsigned maintained=0,memberships=0,ends=0;
         const bool ok=EventScheduler<2>::runStepChecked(instances,[](const auto&){return AlarmBank::allEvents;},
             [&](auto& r,StepEvent event){
                 if(event.phase==StepEventPhase::beginStep){
-                    require(binding.publishedDepth(h,r,MotionBinary64::fromInteger(-60000)),"script publishes deferred depth");
+                    require(owner.writeDepth(h,MotionBinary64::fromInteger(-60000)),"script publishes deferred depth");
                     require(owner.pendingDepths()==1&&owner.resolve(h)->depth.layerId==initialLayer,
                         "depth write does not immediately move element");
                     r.active=false;
-                    require(binding.activation(h,r,false),"publish inactive before maintenance");
+                    require(owner.publishInactive(h,true),"publish inactive before maintenance");
                 }
                 if(event.phase==StepEventPhase::endStep)++ends;
-            },[](auto){},[&](auto key,const auto& r,bool member){
-                ++memberships;return binding.membership(key,r,member);
+            },[](auto){},[&](auto key,const auto&,bool member){
+                ++memberships;return layerMembership(owner,key,member);
             },[]{return true;},[]{return true;},[&]{
                 ++maintained;
                 require(memberships==1&&owner.resolve(h)->inactive,"activation reconciliation precedes depth service");
@@ -566,19 +575,17 @@ void testLayerMaintenance(){
     InstanceStore<2> instances;
     RunnerLayerInstances<4,4> registry;RunnerLayerInstances<4,4>::Layers layers;RunnerLayerIds ids;
     RunnerLayerLifetimes<4,4,2> owner(layers,registry,ids);
-    StoredLayerLifecycle<4,4,2> observer{owner};InstanceLifecycleBinding binding;
-    require(binding.observeLayers(observer),"animation-order layer observer");
     for(unsigned id:{100u,200u}){
         require(instances.create(id,10,11,false)==CreateInstanceResult::success,"animation-order birth");
-        require(binding.birth(instances.handleAt(instances.size()-1),*instances.find(id)),"animation-order layer birth");
+        require(layerBirth(owner,instances.handleAt(instances.size()-1),*instances.find(id)),"animation-order layer birth");
     }
     std::vector<unsigned> before,after;
     require(instances.visitAnimationChecked([&](auto,const auto& r){before.push_back(r.instanceId);return true;}),"capture animation order");
     require(EventScheduler<2>::runStepChecked(instances,[](const auto&){return AlarmBank::allEvents;},
         [&](auto& r,StepEvent event){
             if(event.phase==StepEventPhase::step&&r.instanceId==100)
-                require(binding.publishedDepth(instances.handleAt(0),r,MotionBinary64::fromInteger(-60000)),"Step effect depth override");
-        },[](auto){},[&](auto h,const auto& r,bool member){return binding.membership(h,r,member);},
+                require(owner.writeDepth(instances.handleAt(0),MotionBinary64::fromInteger(-60000)),"Step effect depth override");
+        },[](auto){},[&](auto h,const auto&,bool member){return layerMembership(owner,h,member);},
         []{return true;},[]{return true;},[&]{return owner.serviceDepths();}),"scheduled depth migration");
     require(instances.visitAnimationChecked([&](auto,const auto& r){after.push_back(r.instanceId);return true;})&&before==after,
         "layer depth migration must not sort the animation list");

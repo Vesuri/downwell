@@ -173,19 +173,14 @@ route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
     `a1200-fast`, like the terrain cache check: their verification builds
     carry about 2.8 MB of reference state the 4 MB target cannot hold. Their
     native raster and display-ring oracles pass. What fails:
-    - the comparison with the SDL host's frame (landing 324 differing
-      pixels, recharge 548, active 951, ammo 3,603, laser 3,605; the landing
-      frame's pinned checksum too). The host reference lacks world-1
-      features the Amiga has: the `levelNumber` title, landing dust and
-      particles, the landing pose, enemy positions, and the W1.4 shot (the
-      laser frame's camera x is 161 on the Amiga, 160 on the host). The
-      differences are the same with the polled blitter queue, so they
-      predate `d1b5dbda`;
+    - the comparison with the SDL host's frame went with the old host
+      (C4); before that it differed by 324 to 3,605 pixels because the
+      host reference lacked the world-1 features the Amiga draws;
     - gem-high never reaches its capture (a visible gem-high shot after
       the fixture's combo of 8 at landing), within 45 s or 240 s; the gdb
       "target is running" message is the timeout's interrupt.
     Decide what these checks compare against (native frames reviewed and
-    pinned, or a host reference brought up to the world-1 features), then
+    pinned, or the SDL gameplay viewer's frame for the same updates), then
     find why the gem-high fixture no longer reaches gem high.
 19. **The compact bullets can run out.** `birthBullet` fails the whole
     gameplay step when all `gameplayCompactBulletCapacity` (32) slots are
@@ -429,7 +424,14 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       torches on both walls at one height publish and clear the full width
       between them; measure that before proposing two spans per row;
     - a dense-encounter tape, the contact tape (`profile.sh fps`) and the
-      shop tape (`profile.sh shop`). The last two wait for the host
+      shop tape (`profile.sh shop`). Without the deleted host reference
+      both run natively and stop later: `verify-contact-profile` runs the
+      whole tape but misses its pinned 132-terrain-birth burst at update
+      1689 (the native peak is 113 walls at 735; review and re-pin), and
+      `verify-natural-exit` (which `generate-shop-profile` needs) reaches
+      level 2 on seed 4 and fails "ordinary input reaches the generated
+      second-level shop" at update 1499. Check the overflow witness too.
+shop tape (`profile.sh shop`). The last two wait for the host
       reference's W1.4 shot (section 3): `verify-contact-profile` fails at
       frame 13, `generate-shop-profile` at parity frame 3 (camera X 159
       against 160) and the overflow witness at frame 7, group 1.
@@ -537,15 +539,9 @@ and evidence covering both targets. Existing helpers should be reused unless
 the live integration demonstrates a specific defect.
 
 Important current boundaries to remove:
-- `StoredEncounterSession` still uses the narrower `StoredDitherCollisionPass`;
-  the registered skeleton and Shop event environments must be installed there
-  around normal update/render as their family integrations are admitted.
 - `DownwellAmiga.cpp` calls the ordinary `port.step(packedInput)`. The registered
   skeleton Step/contact entry points are exercised by tests, not installed here.
-- `Game::render` has registered Shop Draw dispatch, but requires a borrowed
-  environment. Exposing that hook is not installing a working frontend.
-- Component fixtures in `EnemyDeathWorldsTest`, `RegisteredShopRuntimeTest`
-  and `GameplayCollisionOwnerTest` establish parts of the contracts, not the
+- Component fixtures in `EnemyDeathWorldsTest` and `GameplayCollisionOwnerTest` establish parts of the contracts, not the
   natural encounter described above.
 
 **How to work this section**
@@ -946,24 +942,11 @@ Reference: [area-two recovery](area-two-recovery.md).
   For currency, integrate registered active-room membership, pending activation
   semantics and time-stop speed writes; see the currency animation audit.
   The standalone pre-Step animation pass does not close these ownership gaps.
-- Run the SDL host on `GameplayWorld` and delete the host reference
-  (`StartupRuntime` and the `Stored*` owners) rather than bringing it up to
-  the native world 1 (decided 27.11.2026; the clean-up after W3.20). The
-  reference's gaps, which the tests below stop at: its player shot is still the pre-W1.4
-  `MachineGunTrajectory`: no `bulletRanged` Create draws (`random_range` for
-  imgSp and bSpeed), muzzle effect, gun shake or `bulletCasing` (walls, Hot
-  Casing); `GameplayWorld::firePlayerGun` is the native model. And it starts
-  no time stop at the goal unless the caller drives `stepWithPlayerTimeStop`,
-  which the SDL platform does not, so enemies inside the goal field freeze
-  instead of shattering into gems. `amiga-scene-runtime-test` stops its
-  decoded-scene parity at the first landing and its shop parity after the
-  exit latch's grants because of these; extend both once the reference
-  matches (they ran through the shots, results and later rooms before).
-  `make verify-contact-profile` stops at gameplay frame 13 for the same
-  reason (the tape fires): camera Y 68 against the reference's 69, player
-  194 against 194.199. `make generate-shop-profile` stops at parity frame 3
-  (camera X 159 against 160), and `profile.sh overflow-state` at frame 7
-  (witness group 1); check that they share this cause.
+- The native room-entry checkpoint (`nativeEntryCheckpoint` in
+  `AmigaSceneRuntimeTest`) covers seeds 2, 4 and 87 only. The deleted host
+  reference supplied the others, so `ENCOUNTER_SEEDS` sweeps, route seed
+  99 and the `ROUTE_SWEEP` seeds 0-7 are unavailable until the builder
+  can produce any seed's checkpoint natively.
 - Complete side-room reward objects and omitted title/particle effects.
 - Verify fractional raster positions, draw order, effect surfaces, shaders and
   alternate palettes against original-game captures.
@@ -1100,10 +1083,6 @@ Reference: [scene architecture](scene-architecture.md).
   ready breakpoint is reached. These are the only checks of the splash,
   style and menu caches. `verify_startup.sh` now sets gdb's `remotetimeout`
   to 90 s; before that the connection itself timed out on a loaded host.
-- Restore the damage-number shared-world capacity-failure/reset regression:
-  `StartupRuntime::reset` must recover a session after number capacity is
-  exhausted. The committed reference also fails this assertion; do not weaken
-  the failure/reset expectation to make the test pass.
 - Isolate the unexplained native main-replay digest mismatch seen without
   per-frame tracing. Spatial/effect subtests matched; adding per-frame capture
   made two subsequent builds pass. Passing traced builds do not establish the

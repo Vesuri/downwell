@@ -1,11 +1,12 @@
 #include "platform/amiga/AmigaMenu.h"
 #include "core/ObjectPack.h"
 #include "core/RoomPack.h"
-#include "core/StartupRuntime.h"
+#include "core/GameMakerRandom.h"
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <vector>
 
 namespace {
@@ -55,71 +56,64 @@ int main(int argc, char** argv) {
         }
     }
 
-    downwell::StartupRuntime reference(
-        downwell::PlatformProfile::nonDesktop, &rooms, &objects);
-    reference.step(false);
-    require(reference.inMenu(), "reference enters the recovered menu");
-    require(list.randomDrawCount == reference.randomDrawCount(),
-            "native menu reconstruction consumes the recovered RNG stream");
-
-    // Independent raw-word oracle for the VM's mixed choose/irandom calls.
-    // Comparing only the two adapters could preserve the same mistake in both.
+    // Independent raw-word oracle for the VM's mixed choose/irandom calls,
+    // walked over the decoded garden placements in Create order. It models
+    // each placement from its OBJT defaults and the recovered Create code;
+    // the native builder is never consulted.
+    struct Placed { int objectId, spriteId; unsigned frame; bool active; };
+    std::map<std::uint32_t, Placed> placedById;
     downwell::GameMakerRandom oracle(2);
     downwell::PackedRoom menu;
     require(rooms.findRoom(20, menu), "decoded menu exists");
     for (unsigned index = 0; index < menu.instanceCount; ++index) {
         downwell::PackedRoomInstance placed;
         downwell::PackedObjectEvent event;
+        downwell::PackedObject object;
         require(rooms.roomInstance(menu, index, placed), "decoded placement exists");
-        if (!objects.findEvent(placed.objectId, 0, 0, event)) continue;
-        const auto* instance = reference.instance(placed.instanceId);
-        switch (event.codeId) {
-        case 836:
-            oracle.irandom(5); // groundPlayerSet, not choose.
-            break;
-        case 2478: {
-            const unsigned frame = oracle.nextU32() % 6 == 5 ? 1 : 0;
-            require(instance && instance->imageIndex == frame, "tree choice matches VM operand order");
-            break;
+        require(objects.findObject(placed.objectId, object), "decoded placement object exists");
+        Placed model{placed.objectId, object.spriteId, 0, true};
+        if (objects.findEvent(placed.objectId, 0, 0, event)) {
+            switch (event.codeId) {
+            case 836:
+                oracle.irandom(5); // groundPlayerSet, not choose.
+                break;
+            case 2478:
+                model.frame = oracle.nextU32() % 6 == 5 ? 1 : 0; // tree choice, VM operand order
+                break;
+            case 2480:
+                model.frame = oracle.irandom(3); // ground-tree frame, a genuine integer range
+                break;
+            case 2486: {
+                model.spriteId = 635 + oracle.nextU32() % 4;
+                static_cast<void>(oracle.random(0.1)); // image_speed
+                model.frame = oracle.irandom(3);
+                model.active = oracle.random(10) >= 1;
+                break;
+            }
+            default: break;
+            }
         }
-        case 2480:
-            require(instance && instance->imageIndex == oracle.irandom(3),
-                    "ground-tree frame remains a genuine integer range");
-            break;
-        case 2486: {
-            const int sprite = 635 + oracle.nextU32() % 4;
-            const float speed = static_cast<float>(0.15 + oracle.random(0.1));
-            const unsigned frame = oracle.irandom(3);
-            const bool active = oracle.random(10) >= 1;
-            require(instance && instance->spriteId == sprite && instance->imageIndex == frame &&
-                    instance->imageSpeed == speed && instance->active == active,
-                    "grass choice, range, frame and removal preserve VM order");
-            break;
-        }
-        default: break;
-        }
+        placedById[placed.instanceId] = model;
     }
-    require(oracle.drawCount() == reference.randomDrawCount() &&
-            oracle.stateIndex() == reference.randomState().stateIndex(),
-            "startup RNG count/index match independent VM call sequence");
-    for (unsigned word = 0; word < 16; ++word)
-        require(oracle.stateWord(word) == reference.randomState().stateWord(word),
-                "all startup RNG words match independent VM call sequence");
+    require(list.randomDrawCount == oracle.drawCount(),
+            "native menu reconstruction consumes the independent VM call sequence");
     std::cout << "Garden creation draws=" << oracle.drawCount() << '\n';
 
     unsigned grassCount = 0;
     unsigned alternateGrassCount = 0;
     for (unsigned index = 0; index < list.count; ++index) {
         const AmigaMenuDrawItem& item = list.items[index];
-        const downwell::InstanceRecord* instance =
-            reference.instance(item.instanceId);
-        require(instance != nullptr && instance->active,
-                "drawn native menu instance is active in the reference");
-        require(item.frame == static_cast<unsigned>(instance->imageIndex),
+        const auto found = placedById.find(item.instanceId);
+        require(found != placedById.end() && found->second.active,
+                "drawn native menu instance is an active garden placement");
+        const Placed& instance = found->second;
+        require(item.objectId == instance.objectId,
+                "native menu item keeps its placement's object");
+        require(item.frame == instance.frame,
                 "native menu frame matches recovered Create logic");
         if (item.objectId == 313) {
             ++grassCount;
-            require(instance->spriteId == item.spriteId,
+            require(instance.spriteId == item.spriteId,
                     "native grass sprite matches recovered Create logic");
             if (item.spriteId != 635)
                 ++alternateGrassCount;
@@ -141,11 +135,11 @@ int main(int argc, char** argv) {
         for(unsigned j=layer.membershipCount;j>0;--j){
             std::uint32_t id;
             require(rooms.membership(layer.firstMembership+j-1,id),"source garden member exists");
-            const auto* instance=reference.instance(id);
+            const auto found=placedById.find(id);
             downwell::PackedObject object;
-            if(!instance||!instance->active||instance->objectId==35||
-               !objects.findObject(instance->objectId,object)||!object.visible()||
-               (instance->spriteId<0&&object.spriteId<0))continue;
+            if(found==placedById.end()||!found->second.active||found->second.objectId==35||
+               !objects.findObject(found->second.objectId,object)||!object.visible()||
+               (found->second.spriteId<0&&object.spriteId<0))continue;
             require(painted<list.count&&list.items[painted].instanceId==id&&
                 list.items[painted].depth==layer.depth,
                 "native static scenery follows source layer and reverse membership order");
@@ -155,14 +149,11 @@ int main(int argc, char** argv) {
     require(painted==list.count,"all native static scenery is source-layer owned");
 
     unsigned removedGrassCount = 0;
-    for (std::size_t index = 0; index < reference.activeInstanceCount(); ++index) {
-        const downwell::InstanceRecord& instance = reference.instanceAt(index);
-        if (instance.roomId == downwell::StartupRuntime::menuRoomId &&
-            instance.objectId == 313 && !instance.active)
+    for (const auto& entry : placedById)
+        if (entry.second.objectId == 313 && !entry.second.active)
             ++removedGrassCount;
-    }
     require(removedGrassCount > 0,
-            "native reconstruction preserves seeded grass removal");
+            "the seeded garden removes some grass");
 
     if(std::getenv("DOWNWELL_DUMP_GARDEN_SCENERY"))
         for(unsigned i=0;i<list.count;++i){

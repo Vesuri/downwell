@@ -26,10 +26,8 @@
 #endif
 #include "core/BoxWorldEffects.h"
 #include "core/SpawnerStep.h"
-#include "core/StoredSpawnerStates.h"
 #include "core/WhiteJellyBirth.h"
 #include "core/WhiteJellyStep.h"
-#include "core/StoredWhiteJellyStates.h"
 #include "core/GameplayWhiteJellies.h"
 #ifdef DOWNWELL_LOCAL_DRAW_CAPTURE
 namespace downwell { volatile unsigned localDrawCaptureMode=DOWNWELL_LOCAL_DRAW_CAPTURE; }
@@ -41,7 +39,6 @@ namespace downwell { volatile unsigned localDrawCaptureMode=DOWNWELL_LOCAL_DRAW_
 #include "core/CurrencyHomingMath.h"
 #include "core/TerrainWallContacts.h"
 #ifdef DOWNWELL_NATIVE_QUERY_PROBE
-#include "core/StoredShopCreationOwner.h"
 #include "core/GameplayShopInstances.h"
 struct NativeShopAudio {
     bool play(int,int,bool,int&);
@@ -118,10 +115,6 @@ downwell::ShopWorld::Instance* nativeTypedWorldShopCreate(GameplayWorld& world,
     downwell::GameplayShopInstances& instances,NativeShopAllocation& allocate,NativeShopAudio& audio){
     auto owner=instances.creation(allocate,audio);
     return world.registerShopWithOwner(480,2000,owner);
-}
-downwell::ShopWorld::Instance* nativeWorldShopCreate(GameplayWorld& world,
-    downwell::StoredShopCreationOwner<16,1,NativeShopAudio>& owner,int x,int y){
-    return world.registerShopWithOwner(x,y,owner);
 }
 bool nativeWhiteJellyDirection(downwell::GameplayCollisionOwner& owner,
     downwell::InstanceHandle key,downwell::MotionBinary64 value,downwell::MotionBinary64& accepted){
@@ -242,14 +235,6 @@ bool nativeWhiteJellyEvents(downwell::WhiteJellyStep& state,bool stop,
     downwell::GameMakerRandom& random,NativeWhiteJellyStepOps& ops){
     return state.enemyContact(random,ops)&&state.effectAlarm(stop,random,ops)&&state.endStep(ops);
 }
-bool nativeStoredWhiteJellyCreate(downwell::StoredWhiteJellyStates<8,2>& owner,
-    downwell::InstanceHandle key,downwell::GameMakerRandom& random,NativeWhiteJellyStepOps& ops){
-    return owner.create(key,random,ops);
-}
-bool nativeStoredWhiteJellyStep(downwell::StoredWhiteJellyStates<8,2>& owner,
-    downwell::InstanceHandle key,bool stop,downwell::GameMakerRandom& random,NativeWhiteJellyStepOps& ops){
-    return owner.step(key,stop,random,ops);
-}
 struct NativeSpawnerOps {
     bool allocateSteeringSource(int,unsigned&);
     bool atan(downwell::MotionBinary64,downwell::MotionBinary64,downwell::MotionBinary64&);
@@ -269,10 +254,6 @@ bool nativeWorldSpawnerStep(downwell::GameplayCollisionOwner& owner,downwell::In
 bool nativeWallTileQuery(const GameplayWorld& world,downwell::MotionBinary64 x,
     downwell::MotionBinary64 y,bool& hit){return world.wallBackgroundTiles().contains(x,y,hit);}
 bool nativeSpawnerCreate(downwell::SpawnerStep& state,int level,bool hard){return state.createCaverns(level,hard);}
-bool nativeStoredSpawnerCreate(downwell::StoredSpawnerStates<2,1>& states,downwell::InstanceHandle key,
-    int level,bool hard){return states.createCaverns(key,level,hard);}
-bool nativeStoredSpawnerStep(downwell::StoredSpawnerStates<2,1>& states,downwell::InstanceHandle key,
-    downwell::GameMakerRandom& random,NativeSpawnerOps& ops){return states.step(key,random,ops);}
 struct NativeScatteredEffects {
     bool outOfView();bool currency(int);bool attractGem();bool createDebris();
     bool debrisYSpeed(downwell::Fixed16);bool sound(int,int,int,int);bool sprite(int);

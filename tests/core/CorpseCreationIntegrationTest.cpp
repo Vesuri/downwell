@@ -2,16 +2,11 @@
 #include "core/CorpseEffects.h"
 #include "core/DebrisEffects.h"
 #include "core/GameMakerRandom.h"
-#include "core/StoredCorpseRegistration.h"
-#include "core/StoredCorpseExpiryRegistration.h"
 #include "core/CorpseExpiryInstances.h"
 #include "core/CorpseInstances.h"
 #include <cassert>
 #include <cstring>
 #include <cstdio>
-#include <fstream>
-#include <iterator>
-#include <vector>
 using namespace downwell;
 static MotionBinary64 real(double d){std::uint64_t b;std::memcpy(&b,&d,8);return {std::uint32_t(b>>32),std::uint32_t(b)};}
 static void equal(MotionBinary64 a,double d){auto b=real(d);assert(a.high==b.high&&a.low==b.low);}
@@ -195,115 +190,9 @@ static void nativeExpiry(){
         audit.rejected=0;assert(effects.clear()&&!effects.size()&&!effects.find(retained));
     }
 }
-struct RegistryAudit {
-    unsigned calls=0,failure=0,walls=0,retired=0,destroyMarks=0;
-    bool accept(){return ++calls!=failure;}
-    bool birth(InstanceHandle,const InstanceRecord& r){assert(r.objectId==263&&r.spriteId==172);return accept();}
-    bool birthAt(InstanceHandle h,const InstanceRecord& r,RunnerImageValue,RunnerImageValue){return birth(h,r);}
-    bool markDestroyed(InstanceHandle,const InstanceRecord& r){assert(!r.destroyRequested);++destroyMarks;return false;}
-    bool instanceNumber(int,unsigned&){return false;}
-    bool instancePlace(InstanceHandle,const InstanceRecord&,int,MotionBinary64,MotionBinary64,InstancePlaceResult&){return false;}
-    bool retire(InstanceHandle,const InstanceRecord&){++retired;return true;}
-    bool activation(InstanceHandle,const InstanceRecord&,bool){return true;}
-    bool membership(InstanceHandle,const InstanceRecord&,bool){return true;}
-    bool move(InstanceHandle,const InstanceRecord&,RunnerImageValue,RunnerImageValue){return accept();}
-    bool sprite(InstanceHandle,const InstanceRecord& r,int sprite){assert(r.spriteId==172&&sprite==206);return accept();}
-    bool imageIndex(InstanceHandle,const InstanceRecord&,RunnerImageValue){return true;}
-    bool mask(InstanceHandle,const InstanceRecord&,int){return true;}
-    bool transform(InstanceHandle,const InstanceRecord& r,RunnerTransformField field,
-        RunnerImageValue value,RunnerImageValue,std::uint32_t){
-        assert(r.scaleX==1&&field==RunnerTransformField::scaleX&&value.bits==0xbf800000u);return accept();
-    }
-    bool placeMeeting(InstanceHandle,const InstanceRecord& r,int object,MotionBinary64,MotionBinary64,bool& hit){
-        assert(object==57&&r.alarms.get(0)==180&&r.alarms.get(3)==8);
-        hit=++walls==1;return accept();
-    }
-};
-static void registeredCorpses(){
-    std::ifstream file("generated/downwell-objects.dwob",std::ios::binary);
-    std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(file),std::istreambuf_iterator<char>()};
-    ObjectPack objects(bytes.data(),bytes.size());assert(objects.valid());
-    for(unsigned failure=0;failure<=5;++failure){
-        struct ExpiryAudit:RegistryAudit {
-            unsigned reject=0;
-            bool birth(InstanceHandle,const InstanceRecord& r){
-                assert(r.objectId==242&&r.spriteId==102&&r.imageSpeed==1);return reject!=1;
-            }
-            bool birthAt(InstanceHandle h,const InstanceRecord& r,RunnerImageValue,RunnerImageValue){return birth(h,r);}
-            bool sprite(InstanceHandle,const InstanceRecord& r,int next){assert(r.spriteId==102&&next==206);return reject!=2;}
-            bool imageIndex(InstanceHandle,const InstanceRecord&,RunnerImageValue){return reject!=3;}
-            bool markDestroyed(InstanceHandle,const InstanceRecord& r){assert(!r.destroyRequested);++destroyMarks;return reject!=4;}
-            bool retire(InstanceHandle,const InstanceRecord&){++retired;return reject!=5;}
-        } audit;
-        InstanceStore<4> records;std::uint32_t next=105187,id=0;int room=11;bool good=true;audit.reject=failure;
-        StoredCorpseExpiryRegistration<4,1> expiry(records,&objects,InstanceLifecycleBinding::bindPositionedBirths(audit),next,room,good);
-        bool ok=expiry.create(real(96.25),real(192.5),id);
-        assert(next==105188&&records.size()==1&&ok==(failure!=1));
-        const auto key=records.handleAt(0);
-        if(ok){assert(id==105187&&records.resolve(key)->imageSpeed==0.3f);
-            ok=expiry.sprite(id,206,1);assert(ok==(failure!=2&&failure!=3));
-        }
-        if(ok){
-            for(unsigned i=0;i<4&&ok;++i)ok=expiry.advanceAnimation(*records.resolve(key));
-            assert(ok==(failure!=4));
-        }
-        if(ok){assert(records.resolve(key)->destroyRequested&&expiry.state(id));
-            ok=expiry.retire(*records.resolve(key));assert(ok==(failure!=5));
-        }
-        assert(ok==!failure&&good==!failure);
-        if(failure){
-            assert(records.size()==1&&expiry.state(105187));std::uint32_t other=7;
-            assert(!expiry.create(real(1),real(2),other)&&!other&&next==105188);
-        }else assert(records.size()==0&&!expiry.state(id));
-        if(!failure){
-            std::uint32_t replacement=0,overflow=9;
-            assert(expiry.create(real(1),real(2),replacement)&&replacement==105188);
-            assert(!expiry.create(real(3),real(4),overflow)&&!overflow&&next==105189&&records.size()==1);
-            assert(!expiry.state(id)&&expiry.state(replacement));
-        }
-        audit.reject=0;assert(expiry.clear()&&records.size()==0);
-    }
-    for(unsigned failure=0;failure<=10;++failure){
-        InstanceStore<4> records;RegistryAudit audit;audit.failure=failure;
-        std::uint32_t next=105187;int room=11;bool good=true;GameMakerRandom rng(42);
-        StoredCorpseRegistration<4,1> corpses(records,&objects,InstanceLifecycleBinding::bindPositionedBirths(audit),next,room,good);
-        DeadBodySource source;source.x=real(96.25);source.y=real(192.5);source.imageXscale=real(-1);
-        auto tile=[&](InstanceHandle h,int layer,MotionBinary64,MotionBinary64,bool& hit){
-            assert(records.resolve(h)&&layer==100);hit=false;return audit.accept();
-        };
-        const bool ok=corpses.createFromDeath(source,206,real(2),102,true,rng,tile);
-        assert(ok==!failure&&good==!failure&&next==105188&&records.size()==1);
-        const auto key=corpses.sourceHandle(105187);assert(key.generation&&corpses.state(key));
-        assert(audit.calls==(failure?failure:10));
-        if(ok){
-            const auto* r=records.resolve(key);const auto* state=corpses.state(key);
-            assert(source.myDeadBody==105187&&r->spriteId==206&&r->scaleX==-1&&r->imageIndex==0);
-            equal(state->xsp,-3);equal(state->ysp,2);equal(source.xsp,-1.5);
-            GameMakerRandom oracle(42);oracle.nextU32();oracle.nextU32();oracle.chooseIndexSmall(5);
-            oracle.irandomSmall(8);oracle.irandomSmall(8);sameRandom(rng,oracle);
-            assert(state->explosionFx==102&&state->health.high==0x3ff00000u&&!state->health.low&&state->hitEffect);
-            const auto draws=rng.drawCount();MotionBinary64 hp;bool effect=false;
-            assert(corpses.readShootable(key,hp,effect)&&effect);equal(hp,1);
-            assert(corpses.writeShootableHealth(key,real(-2.5))&&corpses.writeShootableHit(key)&&
-                corpses.readShootable(key,hp,effect)&&corpses.state(key)->hit&&!records.resolve(key)->destroyRequested);
-            equal(hp,-2.5);assert(rng.drawCount()==draws);
-            assert(corpses.advanceAnimation(key));
-            assert(!corpses.endStep(key,real(10000),true)&&!good&&audit.destroyMarks==1&&
-                corpses.state(key)&&!records.resolve(key)->destroyRequested);
-            assert(!corpses.endStep(key,real(10000),true)&&audit.destroyMarks==1);
-        }else{
-            const auto draws=rng.drawCount();const auto calls=audit.calls;
-            assert(!corpses.createFromDeath(source,206,real(2),102,true,rng,tile)&&
-                rng.drawCount()==draws&&audit.calls==calls);
-            assert(source.myDeadBody==(failure>=9?105187u:0u));
-        }
-        assert(corpses.clear()&&records.size()==0&&!corpses.state(key)&&audit.retired==1);
-    }
-}
 int main(){
     nativeCorpses();
     nativeExpiry();
-    registeredCorpses();
     unsigned cases=0;
     for(unsigned seed=0;seed<256;++seed)for(int path:{-1,0,7,32,33})for(double impact:{0.,2.,9.}){
         GameMakerRandom random(seed),oracle(seed);

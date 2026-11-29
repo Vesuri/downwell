@@ -1,15 +1,11 @@
 #include "core/GameplayWorld.h"
-#include "core/StartupRuntime.h"
 #include "core/EventScheduler.h"
-#include "core/RoomPack.h"
-#include "core/BuilderPatternPack.h"
 #include <cassert>
 #include <fstream>
 #include <iterator>
 #include <vector>
 #include <cstdio>
 using namespace downwell;
-static std::vector<unsigned char> load(const char* name){std::ifstream f(name,std::ios::binary);return {std::istreambuf_iterator<char>(f),{}};}
 static void equalRandom(const GameMakerRandom& a,const GameMakerRandom& b){assert(a.drawCount()==b.drawCount());for(unsigned i=0;i<16;++i)assert(a.stateWord(i)==b.stateWord(i));}
 template<class World> static void flashFailure(World& world){
     unsigned bursts=0;
@@ -74,30 +70,5 @@ int main(){
         [&](StepEventPhase phase){if(phase==StepEventPhase::step)cutoff=owner.beginPhase();});
     assert(owner.step(cutoff,rng));assert(owner.get(alarmBirth)->allSet && !owner.get(stepBirth)->allSet);
 
-    auto rooms=load("generated/downwell-rooms.dwrm"),objects=load("generated/downwell-objects.dwob"),patterns=load("generated/downwell-builder-patterns.dwbp");
-    RoomPack roomPack(rooms.data(),rooms.size());ObjectPack objectPack(objects.data(),objects.size());
-    BuilderPatternPack builderPack(patterns.data(),patterns.size());
-    assert(roomPack.valid()&&objectPack.valid()&&builderPack.valid());
-    StartupRuntime host(PlatformProfile::desktop,&roomPack,&objectPack,84,&builderPack);
-    host.skipToGameForTesting();assert(host.inMainRoom()&&host.roomLoadSucceeded());
-    auto hostRandom=host.randomState();SmokeEffects<32> hostOracle;
-    assert(hostOracle.skeletonBurst(Fixed16::fromInteger(240),Fixed16::fromInteger(1250),hostRandom));
-    assert(host.emitSmokeBurst(MotionBinary64::fromInteger(240),MotionBinary64::fromInteger(1250)));
-    equalRandom(host.randomState(),hostRandom);
-    assert(host.smokeEffects().size()==hostOracle.size());
-    host.step(false);assert(host.effectsSucceeded());
-    host.smokeEffects().visitNewest([](auto,const auto& e){assert(e.allSet && e.frame16!=0);});
-    for(unsigned i=0;i<100;++i)host.step(false);
-    assert(host.effectsSucceeded() && host.smokeEffects().size()==0);
-    unsigned attempts=0;
-    while(host.emitSmokeBurst({},{})){assert(++attempts<10);}
-    assert(!host.effectsSucceeded());
-    const auto draws=host.randomDrawCount();assert(!host.emitSmokeBurst({},{}));assert(draws==host.randomDrawCount());
-    const auto hostSequence=host.smokeEffects().birthSequence();
-    host.reset(PlatformProfile::desktop);assert(host.effectsSucceeded()&&host.smokeEffects().size()==0);
-    assert(host.smokeEffects().birthSequence().next==hostSequence.next);
-    assert(host.emitSmokeBurst({},{}));
-    host.smokeEffects().visitNewest([&](auto key,const auto&){assert(key>=hostSequence.next);});
-    flashFailure(host);
-    std::puts("Smoke worlds: Create RNG, generation/phase exclusion, next-step motion, host lifetime, exhaustion and reset passed");
+    std::puts("Smoke worlds: Create RNG, generation/phase exclusion, next-step motion and exhaustion passed");
 }

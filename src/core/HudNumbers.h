@@ -1,7 +1,7 @@
 #ifndef DOWNWELL_CORE_HUD_NUMBERS_H
 #define DOWNWELL_CORE_HUD_NUMBERS_H
 
-#include "Renderer.h"
+#include "Color.h"
 
 namespace downwell {
 
@@ -85,11 +85,6 @@ void drawGemmyNumberLayers(int x, int y, unsigned value, Draw draw) {
             draw(digits[count - 1 - i], first + static_cast<int>(i) * 8, py, color);
     });
 }
-
-void drawHudHealthNumber(Renderer& renderer, int x, int y,
-                         int health, int maximum);
-void drawHudCurrencyNumber(Renderer& renderer, int x, int y, int value);
-void drawHudAmmoNumber(Renderer& renderer, int x, int y, int value);
 
 } // namespace downwell
 

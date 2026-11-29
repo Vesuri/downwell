@@ -103,10 +103,8 @@ SOURCES := \
 OBJECTS := $(patsubst %,build/%.o,$(basename $(SOURCES)))
 DEPS    := $(OBJECTS:.o=.d)
 TARGET  := build/downwell-sdl
-STARTUP_TEST_TARGET := build/startup-runtime-test
-STARTUP_TEST_SOURCES := tests/core/StartupRuntimeTest.cpp src/core/StartupRuntime.cpp src/core/PlayerMotion.cpp src/core/AreaOneBuilder.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp src/core/BuilderPatternPack.cpp
-REPLAY_TEST_TARGET := build/replay-test
-REPLAY_TEST_SOURCES := tests/core/ReplayTest.cpp src/core/Replay.cpp src/core/StartupRuntime.cpp src/core/PlayerMotion.cpp src/core/AreaOneBuilder.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp src/core/BuilderPatternPack.cpp
+# Common sources for host tests that run the shipping world.
+HOST_WORLD_SOURCES := src/core/PlayerMotion.cpp src/core/AreaOneBuilder.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp src/core/BuilderPatternPack.cpp
 ALARM_TEST_TARGET := build/alarm-bank-test
 ALARM_TEST_SOURCES := tests/core/AlarmBankTest.cpp
 INSTANCE_TEST_TARGET := build/instance-store-test
@@ -136,19 +134,17 @@ RANDOM_TEST_SOURCES := tests/core/GameMakerRandomTest.cpp src/core/GameMakerRand
 PLAYER_COLLISION_TEST_TARGET := build/player-collision-test
 PLAYER_COLLISION_TEST_SOURCES := tests/core/PlayerCollisionTest.cpp
 PLAYER_CONTROLS_TEST_TARGET := build/player-controls-test
-GAME_RENDER_TEST_TARGET := build/game-render-test
 
-GAME_RENDER_TEST_SOURCES := tests/core/GameRenderTest.cpp src/core/Game.cpp src/core/HudNumbers.cpp src/core/StartupRuntime.cpp src/core/PlayerMotion.cpp src/core/AreaOneBuilder.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp src/core/BuilderPatternPack.cpp
 HUD_NUMBER_TEST_TARGET := build/hud-number-test
-HUD_NUMBER_TEST_SOURCES := tests/core/HudNumbersTest.cpp src/core/HudNumbers.cpp
+HUD_NUMBER_TEST_SOURCES := tests/core/HudNumbersTest.cpp
 AMIGA_PLAYER_TEST_TARGET := build/amiga-player-test
 AMIGA_PLAYER_TEST_SOURCES := tests/core/PlayerMotionTest.cpp src/core/PlayerMotion.cpp
 AMIGA_PORT_TEST_TARGET := build/amiga-port-runtime-test
 AMIGA_PORT_TEST_SOURCES := tests/platform/amiga/AmigaPortRuntimeTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp
 AMIGA_SCENE_TEST_TARGET := build/amiga-scene-runtime-test
-AMIGA_SCENE_TEST_SOURCES := tests/platform/amiga/AmigaSceneRuntimeTest.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/platform/amiga/AmigaGameplayGeneration.cpp src/platform/amiga/AmigaTerrain.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/StartupRuntime.cpp src/core/AreaOneBuilder.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp src/core/BuilderPatternPack.cpp
+AMIGA_SCENE_TEST_SOURCES := tests/platform/amiga/AmigaSceneRuntimeTest.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/platform/amiga/AmigaGameplayGeneration.cpp src/platform/amiga/AmigaTerrain.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/AreaOneBuilder.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp src/core/BuilderPatternPack.cpp
 AMIGA_MENU_TEST_TARGET := build/amiga-menu-test
-AMIGA_MENU_TEST_SOURCES := tests/platform/amiga/AmigaMenuTest.cpp src/platform/amiga/AmigaMenu.cpp src/core/StartupRuntime.cpp src/core/PlayerMotion.cpp src/core/AreaOneBuilder.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp src/core/BuilderPatternPack.cpp
+AMIGA_MENU_TEST_SOURCES := tests/platform/amiga/AmigaMenuTest.cpp src/platform/amiga/AmigaMenu.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp
 AMIGA_MENU_SCROLL_TEST_TARGET := build/amiga-menu-scroll-test
 AMIGA_MENU_SCROLL_TEST_SOURCES := tests/platform/amiga/AmigaMenuScrollTest.cpp src/platform/amiga/AmigaMenuScroll.cpp
 AMIGA_RENDERER_TEST_TARGET := build/amiga-renderer-test
@@ -165,11 +161,9 @@ AMIGA_MENU_WAKE_FRAME_SHA256 := d616f4469720f60a3f18bdbc55a8851422b923e62ec7c755
 AMIGA_MENU_TITLE_FRAME_SHA256 := 403f3d3586e62a35c6ba69dd622f3ad02bb1dc4bf3dc16bdad8a315984a906de
 AMIGA_MENU_ENTRY_FRAME_SHA256 := 21e58d135d92be921bbfa40245e7d074505fecf0b1d7b1c0fb47f92ef0fa61fe
 AMIGA_GAMEPLAY_FRAME_SHA256 := ac1ce0c2494d731bf8bca49240464b28c92d9ebbf1c3917214f18921f91203ce
-AREA_ONE_TRACE_TARGET := build/trace-area-one
-AREA_ONE_TRACE_SOURCES := tools/trace-area-one.cpp src/core/StartupRuntime.cpp src/core/PlayerMotion.cpp src/core/AreaOneBuilder.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp src/core/BuilderPatternPack.cpp
-TEST_TARGETS := $(STARTUP_TEST_TARGET) $(REPLAY_TEST_TARGET) $(ALARM_TEST_TARGET) $(INSTANCE_TEST_TARGET) $(EVENT_TEST_TARGET) $(ROOM_TEST_TARGET) $(ROOM_PACK_TEST_TARGET) $(OBJECT_PACK_TEST_TARGET) $(SPRITE_PACK_TEST_TARGET) $(FONT_PACK_TEST_TARGET) $(BUILDER_PATTERN_PACK_TEST_TARGET) $(DEFERRED_INSTANCE_TEST_TARGET) $(RANDOM_TEST_TARGET) $(PLAYER_COLLISION_TEST_TARGET) $(GAME_RENDER_TEST_TARGET) $(HUD_NUMBER_TEST_TARGET) $(AMIGA_PLAYER_TEST_TARGET) $(AMIGA_PORT_TEST_TARGET) $(AMIGA_SCENE_TEST_TARGET) $(AMIGA_MENU_TEST_TARGET) $(AMIGA_MENU_SCROLL_TEST_TARGET) $(AMIGA_RENDERER_TEST_TARGET)
+TEST_TARGETS := $(ALARM_TEST_TARGET) $(INSTANCE_TEST_TARGET) $(EVENT_TEST_TARGET) $(ROOM_TEST_TARGET) $(ROOM_PACK_TEST_TARGET) $(OBJECT_PACK_TEST_TARGET) $(SPRITE_PACK_TEST_TARGET) $(FONT_PACK_TEST_TARGET) $(BUILDER_PATTERN_PACK_TEST_TARGET) $(DEFERRED_INSTANCE_TEST_TARGET) $(RANDOM_TEST_TARGET) $(PLAYER_COLLISION_TEST_TARGET) $(HUD_NUMBER_TEST_TARGET) $(AMIGA_PLAYER_TEST_TARGET) $(AMIGA_PORT_TEST_TARGET) $(AMIGA_SCENE_TEST_TARGET) $(AMIGA_MENU_TEST_TARGET) $(AMIGA_MENU_SCROLL_TEST_TARGET) $(AMIGA_RENDERER_TEST_TARGET)
 
-.PHONY: all run test trace-area-one extract verify-extraction generate-room-pack verify-room-pack generate-object-pack verify-object-pack generate-sprite-pack verify-sprite-pack generate-font-pack verify-font-pack generate-builder-pattern-pack verify-builder-pattern-pack generate-amiga-hud verify-amiga-hud generate-amiga-game verify-amiga-game verify-native-data verify-amiga-startup verify-amiga-menu-title verify-amiga-menu-entry verify-amiga-menu-wake-frame verify-amiga-menu-title-frame verify-amiga-menu-entry-frame verify-amiga-gameplay-frame verify-amiga-gameplay-active-frame verify-amiga-splash-frame verify-amiga-controls-frame verify-amiga-credits-frame verify-amiga-style-frame verify-amiga-locked-style-frame verify-amiga-selected-style-frame verify-amiga-scenes verify-cross-replay amiga clean
+.PHONY: all run test extract verify-extraction generate-room-pack verify-room-pack generate-object-pack verify-object-pack generate-sprite-pack verify-sprite-pack generate-font-pack verify-font-pack generate-builder-pattern-pack verify-builder-pattern-pack generate-amiga-hud verify-amiga-hud generate-amiga-game verify-amiga-game verify-amiga-startup verify-amiga-menu-title verify-amiga-menu-entry verify-amiga-menu-wake-frame verify-amiga-menu-title-frame verify-amiga-menu-entry-frame verify-amiga-gameplay-frame verify-amiga-gameplay-active-frame verify-amiga-splash-frame verify-amiga-controls-frame verify-amiga-credits-frame verify-amiga-style-frame verify-amiga-locked-style-frame verify-amiga-selected-style-frame verify-amiga-scenes verify-cross-replay amiga clean
 
 all: $(TARGET)
 
@@ -275,13 +269,7 @@ build/white-jelly-events-test: tests/core/WhiteJellyEventsTest.cpp src/core/Whit
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/WhiteJellyEventsTest.cpp src/core/GameMakerRandom.cpp
 
-test: test-stored-white-jelly
-.PHONY: test-stored-white-jelly
-test-stored-white-jelly: build/stored-white-jelly-test
-	./build/stored-white-jelly-test
-build/stored-white-jelly-test: tests/core/StoredWhiteJellyStatesTest.cpp src/core/StoredWhiteJellyStates.h src/core/StoredSteeringEnemyStates.h src/core/StoredRedBallStates.h src/core/GameMakerRandom.cpp
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/StoredWhiteJellyStatesTest.cpp src/core/GameMakerRandom.cpp
+test:
 
 test: test-check-collision-script
 .PHONY: test-check-collision-script
@@ -320,7 +308,7 @@ test: test-spawner-step
 test-spawner-step: build/spawner-step-test
 	./build/spawner-step-test
 	python3 tools/verify-spawner-configuration.py build/spawner-step-test
-build/spawner-step-test: tests/core/SpawnerStepTest.cpp src/core/StoredSpawnerStates.h src/core/SpawnerStep.h src/core/GameMakerRandom.cpp src/core/GameMakerRandom.h src/core/RunnerRealComparison.h src/core/MultiplyBinary64.h src/core/MotionBinary64.h
+build/spawner-step-test: tests/core/SpawnerStepTest.cpp src/core/SpawnerStep.h src/core/GameMakerRandom.cpp src/core/GameMakerRandom.h src/core/RunnerRealComparison.h src/core/MultiplyBinary64.h src/core/MotionBinary64.h
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/SpawnerStepTest.cpp src/core/GameMakerRandom.cpp
 
@@ -844,7 +832,6 @@ test: test-pause-menu
 build/level-number-test: tests/core/LevelNumberTest.cpp src/core/FontPack.cpp generated/downwell-area-titles.h generated/downwell-title-glyphs.h generated/downwell-fonts.dwfn $(wildcard src/core/*.h)
 	@mkdir -p build
 	$(CXX_LINK) $(CPPFLAGS) $(CXXFLAGS) -o $@ $< src/core/FontPack.cpp
-$(GAME_RENDER_TEST_TARGET): generated/downwell-title-glyphs.h
 build/amiga-gameplay-draw-list-test build/amiga-gameplay-draw-list-replay-test: generated/downwell-title-glyphs.h
 .PHONY: verify-enemy-death-worlds
 test: verify-run-controller-instances
@@ -857,19 +844,19 @@ build/run-controller-instances-test: tests/core/RunControllerInstancesTest.cpp $
 verify-enemy-death-worlds: build/enemy-death-worlds-test generate-room-pack generate-object-pack generate-sprite-pack generate-precise-masks
 	python3 tools/verify-enemy-death.py
 	./build/enemy-death-worlds-test
-build/enemy-death-worlds-test: tests/core/EnemyDeathWorldsTest.cpp $(filter-out tests/core/StartupRuntimeTest.cpp,$(STARTUP_TEST_SOURCES)) src/core/GameplayWorld.cpp src/core/Replay.cpp src/core/FontPack.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc generated/downwell-area-titles.h generated/downwell-fonts.dwfn
+build/enemy-death-worlds-test: tests/core/EnemyDeathWorldsTest.cpp $(HOST_WORLD_SOURCES) src/core/GameplayWorld.cpp src/core/Replay.cpp src/core/FontPack.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc generated/downwell-area-titles.h generated/downwell-fonts.dwfn
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ $(filter %.cpp,$^)
 verify-damage-number-worlds: build/damage-number-worlds-test generate-room-pack generate-object-pack generate-builder-pattern-pack
 	./build/damage-number-worlds-test
-build/damage-number-worlds-test: tests/core/DamageNumberWorldsTest.cpp $(filter-out tests/core/StartupRuntimeTest.cpp,$(STARTUP_TEST_SOURCES)) src/core/GameplayWorld.cpp src/core/Replay.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/damage-number-worlds-test: tests/core/DamageNumberWorldsTest.cpp $(HOST_WORLD_SOURCES) src/core/GameplayWorld.cpp src/core/Replay.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ $(filter %.cpp,$^)
 
 .PHONY: verify-smoke-world
 verify-smoke-world: build/smoke-world-test generate-room-pack generate-object-pack generate-builder-pattern-pack
 	./build/smoke-world-test
-build/smoke-world-test: tests/core/SmokeWorldTest.cpp $(filter-out tests/core/StartupRuntimeTest.cpp,$(STARTUP_TEST_SOURCES)) src/core/GameplayWorld.cpp src/core/Replay.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/smoke-world-test: tests/core/SmokeWorldTest.cpp $(HOST_WORLD_SOURCES) src/core/GameplayWorld.cpp src/core/Replay.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -ffp-contract=off -Isrc -o $@ $(filter %.cpp,$^)
 test: verify-effect-placement
@@ -1813,14 +1800,8 @@ verify-entry-dither: build/entry-dither-test
 	python3 tools/verify-runner-instance-ids.py
 	./build/entry-dither-test
 
-test: verify-stored-entry-dither
-.PHONY: verify-stored-entry-dither
-verify-stored-entry-dither: build/stored-entry-dither-test
-	./build/stored-entry-dither-test
+test:
 
-build/stored-entry-dither-test: tests/core/StoredEntryDitherTest.cpp $(wildcard src/core/*.h) src/core/ObjectPack.cpp
-	@mkdir -p build
-	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/core/StoredEntryDitherTest.cpp src/core/ObjectPack.cpp
 
 test: verify-entry-mask-offset
 .PHONY: verify-entry-mask-offset
@@ -2105,19 +2086,15 @@ build/skeleton-throw-test: tests/core/SkeletonThrowTest.cpp src/core/SkeletonThr
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ tests/core/SkeletonThrowTest.cpp src/core/GameMakerRandom.cpp
 
-verify-catacomb-symbols: build/catacomb-symbols-test build/builder-common-dispatch-test build/stored-builder-publication-test build/box-create-script-test
+verify-catacomb-symbols: build/catacomb-symbols-test build/builder-common-dispatch-test build/box-create-script-test
 	./build/catacomb-symbols-test
 	./build/builder-common-dispatch-test
-	./build/stored-builder-publication-test
 	./build/box-create-script-test
 
 build/box-create-script-test: tests/core/BoxCreateScriptTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-build/stored-builder-publication-test: tests/core/StoredBuilderPublicationTest.cpp $(wildcard src/core/*.h)
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
 build/builder-common-dispatch-test: tests/core/BuilderCommonDispatchTest.cpp src/core/BuilderCommonDispatch.h
 	@mkdir -p build
@@ -2157,7 +2134,7 @@ verify-gameplay-death-state: generate-room-pack generate-object-pack generate-bu
 # These executables compile multiple translation units in one command. The
 # compiler's single .d file only describes the final input, so explicitly
 # invalidate them on shared header changes rather than trusting stale tools.
-$(OBJECTS) $(TEST_TARGETS) $(PORT_REPLAY_REFERENCE_TARGET) $(AREA_ONE_TRACE_TARGET) $(AREA_ONE_BUILDER_TEST_TARGET) $(AMIGA_LIVE_TERRAIN_TEST_TARGET) build/gameplay-player-step-test build/gem-homing-test build/frog-behavior-test build/bat-motion-test build/enemy-contact-test: generated/downwell-goal-mask.h
+$(OBJECTS) $(TEST_TARGETS) $(PORT_REPLAY_REFERENCE_TARGET) $(AREA_ONE_BUILDER_TEST_TARGET) $(AMIGA_LIVE_TERRAIN_TEST_TARGET) build/gameplay-player-step-test build/gem-homing-test build/frog-behavior-test build/bat-motion-test build/enemy-contact-test: generated/downwell-goal-mask.h
 build/goal-time-field-test build/shop-world-test build/level-clear-session-test build/combo-state-test: generated/downwell-goal-mask.h
 
 generated/downwell-goal-mask.h: tools/generate-goal-mask.py tools/export-goal-mask.csx data/data.win generated/downwell-time-field-mask.h
@@ -2294,35 +2271,20 @@ build/bat-motion-test: tests/core/BatMotionTest.cpp src/core/BatMotion.h src/cor
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/BatMotionTest.cpp
 
-build/sdl-audio-test: tests/platform/SDLAudioTest.cpp src/platform/sdl/AudioSDL.cpp src/platform/sdl/AudioSDL.h src/core/RunnerAudioGain.h src/core/AudioMasterGain.h
-	@mkdir -p build
-	$(CXX_LINK) $(CPPFLAGS) $(CXXFLAGS) -o $@ $(filter %.cpp,$^) $(LDFLAGS)
 .PHONY: verify-sdl-audio
 test: verify-sdl-audio
-verify-sdl-audio: build/sdl-audio-test
+verify-sdl-audio:
 	python3 tools/verify-runner-audio-gain.py
-	SDL_AUDIODRIVER=dummy ./build/sdl-audio-test
 
-build/sdl-audio-test: src/core/ContactDamageScripts.h src/core/PlayerDamage.h src/core/TypicalPlayerDamage.h src/core/SoundPlayScript.h src/core/MusicDuck.h
 
 build/encounter-boundary-test: tests/core/EncounterBoundaryTest.cpp src/core/EncounterBoundary.h
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
-SESSION_TEST_SOURCES := tests/platform/StoredEncounterSessionTest.cpp src/platform/sdl/AudioSDL.cpp $(filter-out tests/core/GameRenderTest.cpp,$(GAME_RENDER_TEST_SOURCES))
-SESSION_TEST_CPPFLAGS := $(filter-out -DDOWNWELL_SKIP_INTRO -DDOWNWELL_SKIP_TO_GAME -DDOWNWELL_SKIP_LEVEL,$(CPPFLAGS))
-build/stored-encounter-session-test: $(SESSION_TEST_SOURCES) $(HOST_CHECK_HEADERS)
-	@mkdir -p build
-	$(CXX_LINK) $(SESSION_TEST_CPPFLAGS) $(CXXFLAGS) -o $@ $(SESSION_TEST_SOURCES) $(LDFLAGS)
-build/stored-encounter-session-skip-test: $(SESSION_TEST_SOURCES) $(HOST_CHECK_HEADERS)
-	@mkdir -p build
-	$(CXX_LINK) $(SESSION_TEST_CPPFLAGS) $(CXXFLAGS) -DDOWNWELL_SKIP_TO_GAME -o $@ $(SESSION_TEST_SOURCES) $(LDFLAGS)
 .PHONY: test-encounter-session
 test: test-encounter-session
-test-encounter-session: build/encounter-boundary-test build/stored-encounter-session-test build/stored-encounter-session-skip-test
+test-encounter-session: build/encounter-boundary-test
 	./build/encounter-boundary-test
-	SDL_AUDIODRIVER=dummy ./build/stored-encounter-session-test
-	SDL_AUDIODRIVER=dummy ./build/stored-encounter-session-skip-test
 
 build/amiga-input-test: tests/platform/amiga/AmigaInputTest.cpp src/platform/amiga/AmigaInput.cpp src/core/Replay.cpp $(wildcard tests/platform/amiga/input-compat/*/*.h) $(HOST_CHECK_HEADERS)
 	@mkdir -p build
@@ -2352,29 +2314,15 @@ test: verify-effect-mask-assets
 verify-effect-depths:
 	python3 tools/verify-effect-depths.py
 test: verify-effect-depths
-verify-flash-render-paths: verify-effect-depths build/game-render-test test-amiga-gameplay-draw-list
-	DOWNWELL_FLASH_RENDER_ONLY=1 ./build/game-render-test
+verify-flash-render-paths: verify-effect-depths test-amiga-gameplay-draw-list
 
 .PHONY: verify-damage-render-path
-verify-damage-render-path: build/game-render-test verify-contact-profile
-	DOWNWELL_DAMAGE_RENDER_ONLY=1 ./build/game-render-test
+verify-damage-render-path: verify-contact-profile
 
-build/skip-intro-test: tests/core/SkipIntroTest.cpp $(filter-out tests/core/GameRenderTest.cpp,$(GAME_RENDER_TEST_SOURCES)) src/platform/amiga/AmigaSceneRuntime.cpp
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_SKIP_INTRO -o $@ $^
 
-build/skip-to-game-test: tests/core/SkipToGameTest.cpp $(filter-out tests/core/GameRenderTest.cpp,$(GAME_RENDER_TEST_SOURCES)) src/platform/amiga/AmigaSceneRuntime.cpp
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_SKIP_INTRO -DDOWNWELL_SKIP_TO_GAME -o $@ $^
 
-build/skip-level-test: tests/core/SkipLevelTest.cpp $(filter-out tests/core/GameRenderTest.cpp,$(GAME_RENDER_TEST_SOURCES)) src/platform/amiga/AmigaSceneRuntime.cpp $(HOST_CHECK_HEADERS)
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_SKIP_INTRO -DDOWNWELL_SKIP_TO_GAME -DDOWNWELL_SKIP_LEVEL -o $@ $(filter %.cpp,$^)
 
-.PHONY: test-skip-level
-test-skip-level: build/skip-level-test
-	./build/skip-level-test
-test: test-skip-level
+test:
 
 .PHONY: FORCE_STARTUP_OPTIONS
 build/ammo-dividers-test: tests/core/AmmoDividersTest.cpp src/core/AmmoDividers.h src/core/HudReal.h
@@ -2519,18 +2467,6 @@ test-amiga-wind-bank: generated/amiga-wind.bin build/amiga-wind-bank-test
 verify-amiga-wind-audio: test-amiga-wind-bank
 	$(AMIGA_SERIAL) { . amiga/env.sh && $(AMIGA_MAKE) -C amiga -j4 wind-audio-probe ; } && \
 	{ VERIFY_PROGRAM=out/WindAudioProbe VERIFY_TIMEOUT_SECONDS=180 GDB_SOURCE=verify_wind_audio.gdb READY_MARKER=DOWNWELL_WIND_AUDIO_READY READY_DESCRIPTION='wind audio DMA stream' bash amiga/verify_startup.sh ; }
-build/stored-shop-child-test: tests/core/StoredShopChildTest.cpp src/core/ObjectPack.cpp $(HOST_CHECK_HEADERS)
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
-test-stored-shop-child: build/stored-shop-child-test
-	./build/stored-shop-child-test
-.PHONY: test-stored-shop-child
-build/registered-shop-runtime-test: tests/core/RegisteredShopRuntimeTest.cpp $(filter-out tests/core/StartupRuntimeTest.cpp,$(STARTUP_TEST_SOURCES)) $(HOST_CHECK_HEADERS)
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
-test-registered-shop-runtime: build/registered-shop-runtime-test
-	./build/registered-shop-runtime-test
-.PHONY: test-registered-shop-runtime
 .PHONY: test-shop-interaction
 build/shop-interaction-test: tests/core/ShopInteractionTest.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
@@ -2645,11 +2581,9 @@ $(TARGET): $(OBJECTS)
 generated/amiga-shop.text.h: tools/generate-amiga-hud.py data/language.ini
 	tools/generate-amiga-hud.py --profile shop
 
-build/src/core/Game.o $(GAME_RENDER_TEST_TARGET): generated/amiga-shop.text.h
 generated/amiga-clear.text.h: tools/generate-amiga-hud.py tools/amiga_scene_contract.py data/language.ini
 	tools/generate-amiga-hud.py --profile clear
 
-build/src/core/Game.o $(GAME_RENDER_TEST_TARGET): generated/amiga-clear.text.h
 
 build/%.o: %.cpp
 	@mkdir -p $(@D)
@@ -2663,14 +2597,7 @@ build/%.o: %.c
 run: generate-room-pack generate-object-pack generate-sprite-pack generate-collision-masks generate-font-pack generate-builder-pattern-pack generate-amiga-game $(TARGET)
 	./$(TARGET)
 
-$(STARTUP_TEST_TARGET): $(STARTUP_TEST_SOURCES)
-	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(STARTUP_TEST_SOURCES)
 
-ROOM_LAYER_CATALOG_SOURCES := tests/core/RoomLayerCatalogTest.cpp $(filter-out tests/core/StartupRuntimeTest.cpp,$(STARTUP_TEST_SOURCES))
-build/room-layer-catalog-test: $(ROOM_LAYER_CATALOG_SOURCES) $(wildcard src/core/*.h)
-	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(ROOM_LAYER_CATALOG_SOURCES)
 .PHONY: verify-room-layer-catalog
 build/prepared-empty-room-test: tests/core/PreparedEmptyRoomLayersTest.cpp src/core/RoomPack.cpp $(wildcard src/core/*.h)
 	@mkdir -p build
@@ -2684,13 +2611,9 @@ verify-room-layer-metadata:
 	bash tools/export-room-layer-metadata.sh
 	python3 tools/verify-room-layer-metadata.py
 
-verify-room-layer-catalog: build/room-layer-catalog-test generate-room-pack
-	./build/room-layer-catalog-test generated/downwell-rooms.dwrm
+verify-room-layer-catalog: generate-room-pack
 test: verify-room-layer-catalog
 
-$(REPLAY_TEST_TARGET): $(REPLAY_TEST_SOURCES)
-	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(REPLAY_TEST_SOURCES)
 
 $(ALARM_TEST_TARGET): $(ALARM_TEST_SOURCES)
 	@mkdir -p $(@D)
@@ -2770,9 +2693,6 @@ $(PLAYER_COLLISION_TEST_TARGET): $(PLAYER_COLLISION_TEST_SOURCES)
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(PLAYER_COLLISION_TEST_SOURCES)
 
-$(GAME_RENDER_TEST_TARGET): $(GAME_RENDER_TEST_SOURCES)
-	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(GAME_RENDER_TEST_SOURCES)
 
 $(HUD_NUMBER_TEST_TARGET): $(HUD_NUMBER_TEST_SOURCES)
 	@mkdir -p $(@D)
@@ -2883,13 +2803,7 @@ $(PORT_REPLAY_REFERENCE_TARGET): $(PORT_REPLAY_REFERENCE_SOURCES) $(wildcard src
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(PORT_REPLAY_REFERENCE_SOURCES)
 
-$(AREA_ONE_TRACE_TARGET): $(AREA_ONE_TRACE_SOURCES)
-	@mkdir -p $(@D)
-	$(CXX) -Isrc $(filter-out -O0,$(CXXFLAGS)) -O2 \
-		-DDOWNWELL_TRACE_AREA_ONE -o $@ $(AREA_ONE_TRACE_SOURCES)
 
-trace-area-one: generate-room-pack generate-object-pack generate-builder-pattern-pack $(AREA_ONE_TRACE_TARGET)
-	./$(AREA_ONE_TRACE_TARGET) generated/downwell-rooms.dwrm generated/downwell-objects.dwob generated/downwell-builder-patterns.dwbp
 
 test: generate-room-pack generate-object-pack generate-sprite-pack generate-font-pack generate-builder-pattern-pack generate-amiga-game generate-amiga-hud $(TEST_TARGETS) $(PLAYER_CONTROLS_TEST_TARGET) $(AREA_ONE_BUILDER_TEST_TARGET) $(AMIGA_LIVE_TERRAIN_TEST_TARGET) build/bat-motion-test build/enemy-contact-test build/frog-behavior-test build/gameplay-player-step-test
 	./build/frog-behavior-test
@@ -2915,8 +2829,6 @@ test: generate-room-pack generate-object-pack generate-sprite-pack generate-font
 	./build/garden-motion-test
 	./build/enemy-motion-math-test
 	python3 tools/verify-amiga-style-mask.py
-	./$(STARTUP_TEST_TARGET) generated/downwell-rooms.dwrm generated/downwell-objects.dwob generated/downwell-builder-patterns.dwbp
-	./$(REPLAY_TEST_TARGET)
 	./$(ALARM_TEST_TARGET)
 	./$(INSTANCE_TEST_TARGET)
 	./$(EVENT_TEST_TARGET)
@@ -2933,7 +2845,6 @@ test: generate-room-pack generate-object-pack generate-sprite-pack generate-font
 	./$(PLAYER_COLLISION_TEST_TARGET)
 	./$(PLAYER_CONTROLS_TEST_TARGET)
 	./build/gameplay-player-step-test
-	./$(GAME_RENDER_TEST_TARGET)
 	./$(HUD_NUMBER_TEST_TARGET)
 	./$(AMIGA_PLAYER_TEST_TARGET)
 	./$(AMIGA_PORT_TEST_TARGET)
@@ -2966,11 +2877,10 @@ generate-room-pack: generated/room-layer-metadata.json
 	tools/generate-room-pack.py --runtime
 	python3 tests/runtime-room-admission-test.py
 
-verify-room-pack: $(ROOM_PACK_TEST_TARGET) $(STARTUP_TEST_TARGET)
+verify-room-pack: $(ROOM_PACK_TEST_TARGET)
 	python3 tools/verify-runner-instance-ids.py
 	tools/generate-room-pack.py --check
 	./$(ROOM_PACK_TEST_TARGET) generated/downwell-rooms.dwrm
-	./$(STARTUP_TEST_TARGET) generated/downwell-rooms.dwrm generated/downwell-objects.dwob generated/downwell-builder-patterns.dwbp
 
 generate-object-pack:
 	tools/generate-object-pack.py
@@ -3458,9 +3368,6 @@ verify-amiga-game: generate-amiga-game verify-default-shader test-amiga-immutabl
 	python3 tests/blast-impact-art-test.py
 	python3 tests/planar-packing-test.py
 
-verify-native-data: generate-room-pack generate-object-pack generate-sprite-pack generate-font-pack generate-builder-pattern-pack $(STARTUP_TEST_TARGET)
-	./$(STARTUP_TEST_TARGET) generated/downwell-rooms.dwrm generated/downwell-objects.dwob generated/downwell-builder-patterns.dwbp
-
 verify-cross-replay: $(PORT_REPLAY_REFERENCE_TARGET)
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga REPLAY_VERIFY=1' ; } && \
 	{ bash -c '. amiga/env.sh && amiga/verify_replay.sh ../$(PORT_REPLAY_REFERENCE_TARGET)' ; } && \
@@ -3675,18 +3582,14 @@ clean:
 verify-runner-camera-view:
 	python3 tools/verify-runner-camera-view.py
 
-build/live-collision-lifecycle-test: tests/core/LiveCollisionLifecycleTest.cpp $(filter-out tests/core/StartupRuntimeTest.cpp,$(STARTUP_TEST_SOURCES)) $(HOST_CHECK_HEADERS) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
 .PHONY: verify-live-collision-lifecycle
 test: verify-live-collision-lifecycle
-verify-live-collision-lifecycle: generate-room-pack generate-object-pack generate-sprite-pack generate-collision-masks generate-builder-pattern-pack build/live-collision-lifecycle-test
-	./build/live-collision-lifecycle-test
+verify-live-collision-lifecycle: generate-room-pack generate-object-pack generate-sprite-pack generate-collision-masks generate-builder-pattern-pack
 
 .PHONY: verify-source-shot-owners
 test: verify-source-shot-owners
-verify-source-shot-owners: generate-room-pack generate-object-pack generate-sprite-pack generate-collision-masks generate-builder-pattern-pack build/live-collision-lifecycle-test build/gameplay-collision-owner-test
+verify-source-shot-owners: generate-room-pack generate-object-pack generate-sprite-pack generate-collision-masks generate-builder-pattern-pack build/gameplay-collision-owner-test
 	python3 tools/verify-source-shot-owners.py
 
 .PHONY: verify-projectile-art
@@ -3794,7 +3697,7 @@ test-amiga-trace-report:
 
 -include $(DEPS)
 
-TERRAIN_OWNERSHIP_TEST_SOURCES := tests/platform/amiga/AmigaTerrainOwnershipTest.cpp src/platform/amiga/AmigaGameplayGeneration.cpp src/platform/amiga/AmigaTerrain.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/StartupRuntime.cpp src/core/AreaOneBuilder.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp src/core/BuilderPatternPack.cpp
+TERRAIN_OWNERSHIP_TEST_SOURCES := tests/platform/amiga/AmigaTerrainOwnershipTest.cpp src/platform/amiga/AmigaGameplayGeneration.cpp src/platform/amiga/AmigaTerrain.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/AreaOneBuilder.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp src/core/BuilderPatternPack.cpp
 build/amiga-terrain-source-ownership-test: $(TERRAIN_OWNERSHIP_TEST_SOURCES) $(HOST_CHECK_HEADERS)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_TERRAIN_SOURCE_RECORDS -o $@ $(TERRAIN_OWNERSHIP_TEST_SOURCES)

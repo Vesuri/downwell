@@ -226,7 +226,8 @@ it restores the vector before platform restoration. Failed acquisition returns
 vector replacement/rollback/restoration and serial X/Escape decoding; the
 interrupt-masked poll acknowledges the short-tap latch without losing a press.
 
-`make test-encounter-session` exercises full startup and `SKIP_TO_GAME`, then
+The SDL-side encounter session test was removed with the host reference (C4).
+It exercised full startup and `SKIP_TO_GAME`, then
 level completion and Retry through the session. Exit placement and lethal
 health subtraction are explicit lifecycle fixtures, not natural-encounter
 evidence. Missing resources, unbound registered Draw, recursive entry and a

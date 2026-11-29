@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Guard the core boundary and reject abandoned SDL implementation branches."""
+"""Guard the core boundary: the shared world includes no backend code."""
 from pathlib import Path
 import shlex
 import subprocess
@@ -42,7 +42,4 @@ for flags in ([], ["-DDOWNWELL_PROBES", "-DDOWNWELL_FREESTANDING"]):
         assert source in dependencies, (source, "missing source dependency")
         for dependency in dependencies:
             assert allowed(source, dependency), (source, dependency)
-subprocess.run(compiler + ["-Isrc", "-std=c++17", "-fsyntax-only", "-Wunreachable-code",
-                          "-Werror=unreachable-code", "src/core/StartupRuntime.cpp"],
-               cwd=root, check=True)
-print("GameplayWorld/replay are backend-free; StartupRuntime has no unreachable implementation branches")
+print("GameplayWorld/replay are backend-free")
