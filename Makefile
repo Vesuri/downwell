@@ -213,7 +213,7 @@ test-red-ball-birth: build/red-ball-birth-test
 build/red-ball-birth-test: tests/core/RedBallBirthTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/RedBallBirthTest.cpp src/core/GameMakerRandom.cpp
-build/white-jelly-birth-test build/white-jelly-step-test build/white-jelly-events-test build/gameplay-white-jellies-test build/stored-white-jelly-test: src/core/SteeringEnemyBirthState.h
+build/white-jelly-birth-test build/white-jelly-step-test build/white-jelly-events-test build/gameplay-white-jellies-test: src/core/SteeringEnemyBirthState.h
 test: test-gameplay-white-jellies
 .PHONY: test-gameplay-white-jellies
 test-gameplay-white-jellies: build/gameplay-white-jellies-test
@@ -289,12 +289,12 @@ build/amiga-wall-damage-test: tests/platform/amiga/AmigaWallDamageTest.cpp src/p
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 build/gameplay-collision-owner-test: src/platform/amiga/AmigaWallDamage.h
-build/gameplay-collision-owner-test build/gameplay-collision-owner-scalar-test build/gameplay-collision-owner-snapshot-test build/live-collision-lifecycle-test build/terrain-row-selection-test build/terrain-ownership-runs-test build/amiga-terrain-painter-test build/amiga-scene-runtime-test build/amiga-currency-promotion-test build/amiga-currency-promotion-reference-test: tests/core/OwnedTerrainFixture.h
-build/gameplay-collision-owner-test build/stored-shop-child-test build/registered-shop-runtime-test: tests/core/ShopPurchaseChecks.h tests/core/ShopViewChecks.h tests/core/ShopMenuChecks.h tests/core/ShopParentChecks.h
-build/gameplay-collision-owner-test build/stored-shop-child-test: tests/core/ShopSpeechChecks.h
-build/gameplay-collision-owner-test build/live-collision-lifecycle-test: tests/core/TimeoutDamageEvents.h
-build/gameplay-collision-owner-test build/live-collision-lifecycle-test: tests/core/RegisteredSkeletonStompChecks.h tests/core/SkeletonSoundChecks.h
-build/gameplay-collision-owner-test build/live-collision-lifecycle-test: tests/core/BlastSkeletonChecks.h
+build/gameplay-collision-owner-test build/gameplay-collision-owner-scalar-test build/gameplay-collision-owner-snapshot-test build/terrain-row-selection-test build/terrain-ownership-runs-test build/amiga-terrain-painter-test build/amiga-scene-runtime-test build/amiga-currency-promotion-test build/amiga-currency-promotion-reference-test: tests/core/OwnedTerrainFixture.h
+build/gameplay-collision-owner-test: tests/core/ShopPurchaseChecks.h tests/core/ShopViewChecks.h tests/core/ShopMenuChecks.h tests/core/ShopParentChecks.h
+build/gameplay-collision-owner-test: tests/core/ShopSpeechChecks.h
+build/gameplay-collision-owner-test: tests/core/TimeoutDamageEvents.h
+build/gameplay-collision-owner-test: tests/core/RegisteredSkeletonStompChecks.h tests/core/SkeletonSoundChecks.h
+build/gameplay-collision-owner-test: tests/core/BlastSkeletonChecks.h
 
 .PHONY: verify-wall-draw-lookup
 .PHONY: verify-terrain-create
@@ -386,6 +386,7 @@ test: verify-state-digest
 .PHONY: verify-unit-sequence-frames
 .PHONY: verify-skeleton-animation
 .PHONY: verify-bone-store
+test: verify-bone-store
 verify-bone-store: build/bone-store-test
 	./build/bone-store-test
 
@@ -691,7 +692,7 @@ generated/downwell-shop-text.h: tools/generate-shop-text.py data/language.ini
 	python3 tools/generate-shop-text.py
 generated/downwell-shop-speech.h: generated/downwell-shop-text.h
 build/amiga-scene-runtime-test: generated/downwell-shop-speech.h
-build/gameplay-collision-owner-test build/registered-shop-runtime-test: generated/downwell-shop-text.h
+build/gameplay-collision-owner-test: generated/downwell-shop-text.h
 build/shop-text-test: tests/core/ShopTextTest.cpp $(wildcard src/core/*.h) generated/downwell-shop-text.h
 	@mkdir -p build
 	$(CXX_LINK) -Isrc -Igenerated $(CXXFLAGS) -o $@ $<
@@ -1113,7 +1114,7 @@ build/bullet-wall-sound-test: tests/core/BulletWallSoundTest.cpp tests/core/Bull
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ tests/core/BulletWallSoundTest.cpp src/core/GameMakerRandom.cpp
 
-build/live-collision-lifecycle-test build/gameplay-collision-owner-test build/gameplay-collision-owner-scalar-test build/gameplay-collision-owner-snapshot-test: tests/core/BulletWallSoundChecks.h tests/core/SourceBulletSchedulingChecks.h
+build/gameplay-collision-owner-test build/gameplay-collision-owner-scalar-test build/gameplay-collision-owner-snapshot-test: tests/core/BulletWallSoundChecks.h tests/core/SourceBulletSchedulingChecks.h
 
 build/bullet-solid-script-test: tests/core/BulletSolidScriptTest.cpp $(wildcard src/core/*.h)
 	@mkdir -p build
@@ -1635,7 +1636,7 @@ verify-gameplay-collision-owner: build/gameplay-collision-owner-test build/gamep
 	DOWNWELL_OWNERSHIP_WITNESS=build/ownership-snapshots.txt ./build/gameplay-collision-owner-snapshot-test
 	cmp build/ownership-runs.txt build/ownership-snapshots.txt
 
-build/live-collision-lifecycle-test build/gameplay-collision-owner-test build/gameplay-collision-owner-scalar-test build/gameplay-collision-owner-snapshot-test: tests/core/RegisteredSkeletonThrowChecks.h
+build/gameplay-collision-owner-test build/gameplay-collision-owner-scalar-test build/gameplay-collision-owner-snapshot-test: tests/core/RegisteredSkeletonThrowChecks.h
 
 build/gameplay-collision-owner-test: tests/core/GameplayCollisionOwnerTest.cpp tests/core/ScheduledBoxEffectsCheck.h tests/core/GeneratedSourceBirthChecks.h src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h)
 	@mkdir -p build
@@ -1646,6 +1647,7 @@ build/frame-work-test: $(FRAME_WORK_TEST_SOURCES) $(wildcard src/core/*.h tests/
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_FRAME_WORK_TEST -o $@ $(FRAME_WORK_TEST_SOURCES)
 .PHONY: test-frame-work
+test: test-frame-work
 test-frame-work: build/frame-work-test
 	./build/frame-work-test
 
@@ -1934,7 +1936,7 @@ build/skeleton-publication-test: tests/core/SkeletonPublicationTest.cpp $(wildca
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ $<
 
-build/live-collision-lifecycle-test build/gameplay-collision-owner-test build/gameplay-collision-owner-scalar-test build/gameplay-collision-owner-snapshot-test: tests/core/QuietSkeletonEffects.h tests/core/ScheduledBoxEffectsCheck.h tests/core/SkeletonSoundChecks.h
+build/gameplay-collision-owner-test build/gameplay-collision-owner-scalar-test build/gameplay-collision-owner-snapshot-test: tests/core/QuietSkeletonEffects.h tests/core/ScheduledBoxEffectsCheck.h tests/core/SkeletonSoundChecks.h
 
 build/skeleton-actor-test: tests/core/SkeletonActorTest.cpp tests/core/SkeletonSoundChecks.h $(wildcard src/core/*.h) src/core/PlayerMotion.cpp
 	@mkdir -p build
@@ -1984,6 +1986,7 @@ verify-animation-metadata:
 	bash tools/export-animation-metadata.sh
 	python3 tools/verify-animation-metadata.py
 
+test: verify-runner-image-value
 verify-runner-image-value: build/runner-image-value-test
 	./build/runner-image-value-test
 
@@ -2013,6 +2016,7 @@ build/bone-publication-test: tests/core/BonePublicationTest.cpp $(wildcard src/c
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ tests/core/BonePublicationTest.cpp src/core/GameMakerRandom.cpp
 
 .PHONY: verify-random-binary64
+test: verify-random-binary64
 verify-random-binary64: build/random-binary64-test
 	./build/random-binary64-test
 
@@ -2428,6 +2432,7 @@ build/amiga-wind-bank-test: tests/platform/amiga/WindBankTest.cpp src/platform/a
 	$(CXX_LINK) $(CPPFLAGS) $(CXXFLAGS) -Isrc tests/platform/amiga/WindBankTest.cpp -o $@
 
 .PHONY: test-amiga-wind-bank
+test: test-amiga-wind-bank
 test-amiga-wind-bank: generated/amiga-wind.bin build/amiga-wind-bank-test
 	python3 tests/amiga-wind-bank-test.py
 	./build/amiga-wind-bank-test generated/amiga-wind.bin

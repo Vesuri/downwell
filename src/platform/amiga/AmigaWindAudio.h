@@ -7,6 +7,9 @@
 class AmigaPlatform;
 
 namespace downwell {
+// Parked with task 1.01's scene collision candidate (open-work section 1):
+// only wind-audio-probe links this, not the game. Kept for reuse; the bank is
+// checked by `make test-amiga-wind-bank`.
 // Actual backend for the currently admitted, monophonic UI wind event only.
 // Unsupported loops/pitches/ramps fail; this is not a fake general audio mixer.
 // PCM stays in a scene-local Fast lease. Stereo-centred channels 0/1 share two
