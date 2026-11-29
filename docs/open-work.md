@@ -1092,6 +1092,14 @@ Reference: [scene architecture](scene-architecture.md).
 - Restore `verify_gameplay_camera.gdb`: at 2711c5b4 it never reaches
   `downwellGameplayLongRunReady` (120 s and 900 s budgets), like the BOB
   verify above. Its script now sets `remotetimeout`.
+- Restore the front-end frame checks (`verify-amiga-splash-frame`,
+  `-controls-frame`, `-credits-frame`, `-style-frame`, `-locked-style-frame`,
+  `-selected-style-frame`, `verify-amiga-menu-title`, `-menu-entry`,
+  `verify-amiga-clear-scene`). At f20bce79 the `SCENE_VERIFY=1` build exits
+  at once with result 10 and prints nothing (`VERIFY_SHELL_LOG=1`), so no
+  ready breakpoint is reached. These are the only checks of the splash,
+  style and menu caches. `verify_startup.sh` now sets gdb's `remotetimeout`
+  to 90 s; before that the connection itself timed out on a loaded host.
 - Restore the damage-number shared-world capacity-failure/reset regression:
   `StartupRuntime::reset` must recover a session after number capacity is
   exhausted. The committed reference also fails this assertion; do not weaken

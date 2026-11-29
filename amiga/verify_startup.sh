@@ -177,7 +177,7 @@ lsof -nP -iTCP:"$DEBUG_PORT" -sTCP:LISTEN >/dev/null 2>&1 || {
 
 GDB_SCRIPT="$(fsuae_gdb_script "$GDB_SOURCE")"
 env HOME="$GDBHOME" XDG_CACHE_HOME="$GDBHOME" \
-  "$GDB" -q -batch -x "$GDB_SCRIPT" "$VERIFY_PROGRAM.elf" \
+  "$GDB" -q -batch -iex "set remotetimeout 90" -x "$GDB_SCRIPT" "$VERIFY_PROGRAM.elf" \
   > "$RUN/gdb-startup.log" 2>&1 &
 GDB_PID=$!
 
