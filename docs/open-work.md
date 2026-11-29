@@ -151,15 +151,17 @@ route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
     rounded test stops x below .5, so the jump goes ahead. W1.14 gives the
     garden the rounded horizontal test (`configureRoundedHorizontal`);
     gameplay keeps truncation, because changing it moves every gameplay
-    route. Confirm on the Windows build (jump while holding into a well wall
-    after a slow approach), then switch gameplay and search the routes again.
+    route. Confirmed on the Windows build (29.11.2026): the player never
+    sticks to a wall, and jumping while pushing into one always succeeds.
+    Switch gameplay to the rounded test and search the routes again.
 16. **Garden gun.** No room check stops `scrPlayerShootN` in `rmMenu`, and
     the garden's `objGrass` is a `parentShootableThing`, so an airborne
     press that is neither a wall kick nor the hard-landing re-jump fires
     the gun in the original. The port holds such a press back until fire is
-    released (`GardenMotion`). Confirm on the Windows build, then bring the
-    garden bullets, the gunshot sounds, the recharge on landing and the
-    grass reaction into the front end.
+    released (`GardenMotion`). Confirmed on the Windows build (29.11.2026):
+    the gun fires in the garden. Bring the garden bullets, the gunshot
+    sounds, the recharge on landing and the grass reaction into the front
+    end.
 17. **Disappearing gems leave white outlines.** A gem about to vanish skips
     its Draw every other update (`dflash`, `objCurrency` Step and Draw). On
     those updates the Amiga shows the gems as white outlines with black
@@ -201,9 +203,6 @@ route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 Reported from a play session on the Amiga (27.11.2026; the user's screen
 recording `Screen Recording 2026-11-27 at 15.05.49.mov`, times in it):
 
-22. **A white rectangle after a T heart (0:40).** Picking up a heart with
-    a T, a white rectangle rises from it before the TRIPLE text appears.
-    Check the original's pickup (the T marker's and the text's draws).
 23. **Stuck inside a wall without a jump (1:56).** The player can end up
     inside a wall and then cannot jump. Probably item 15's truncated
     horizontal test; check that first.
@@ -221,6 +220,14 @@ recording `Screen Recording 2026-11-27 at 15.05.49.mov`, times in it):
     redrawn and again at 1000 for an unlock, and moving between RETRY,
     STYLE SELECT and SURFACE flickers and draws garbage.
 29. **SURFACE shows a corrupted garden (4:48),** like a wrong modulo.
+
+Seen on the Windows build (29.11.2026):
+
+30. **The garden moon should flicker.** In the original the moon is drawn
+    only every other frame; the Amiga garden draws it every frame. The
+    backdrop owner `objBgNightsky` only follows the view (its Step), so
+    find the draw that alternates (the moon's object or its room layer)
+    before changing the front end.
 
 ### WM. Music (deferred)
 
