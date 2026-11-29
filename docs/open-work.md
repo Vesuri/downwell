@@ -471,6 +471,18 @@ shop tape (`profile.sh shop`). The last two wait for the host
     installed `STRG` section (`smoke-trig.inc`, the runner's binary64 trig
     table), which nothing reads since W3.20; dropping it changes
     `Downwell.tables` and the installer's exe stage.
+    Numeric inventory (29.11.2026), to settle with this item: binary64
+    (`MotionBinary64`) remains in 342 files, 183 of them in `src/core`, as
+    the `...Reference` oracles and non-shipping owners; `RunnerImageValue`
+    in 299; `HudReal` (its own soft float) in 32; `Fixed16` in 80 and
+    `AudioLevel` in 55. Positions and speeds otherwise travel as raw `int`
+    whose unit is only in the name: Q8 in 29 source files, Q12 (view and
+    camera) in 10, and "fifths of Q8" (1/1280 px: `FixedCollisionMath`,
+    `PixelFraction`, `FractionalMotion`) in 10. Optional: typed Q8/Q12
+    wrappers, a pure refactor checked by an identical census and no slower
+    68020 code. Whether 1/1280 can become Q16 depends on the VM rounding
+    in `FixedCollisionRoundingVerification.h`. `IntegerReal`
+    (`SmokeTrig.h`) wraps binary64 for one oracle.
 18. **W3.18 Re-audit and lock in.** Repeat the census on the target, with
     every active-gameplay update within 20 ms. Commit the results to the
     audit, and turn the cadences into regression ceilings: the quiet fall
