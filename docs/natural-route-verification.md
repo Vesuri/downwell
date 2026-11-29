@@ -17,10 +17,10 @@ hashes. The emulator deadline defaults to 180 seconds and the build is restored
 on either success or failure. Progress markers identify a stalled stage;
 reaching a stage does not substitute for the final assertions.
 
-For the same post-landing inputs on SDL, build `build/capture-sdl-landing` and
-run it with `DOWNWELL_CAPTURE_DESCENT=1`, an output directory and a simulation
-tick (for example 600). The capture reports position, health, jumps and shots;
-it is a diagnostic capture, not an independent original-game oracle.
+The SDL gameplay viewer (`make run`) replays the same route with
+`DOWNWELL_INPUTS=<tape>` and saves update N with
+`DOWNWELL_SCREENSHOT=N:<png>`. It runs the shipping world, so it is a
+diagnostic view, not an independent oracle.
 
 ## Paired host gate
 

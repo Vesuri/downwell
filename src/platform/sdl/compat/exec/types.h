@@ -1,5 +1,5 @@
-#ifndef DOWNWELL_TEST_EXEC_TYPES_H
-#define DOWNWELL_TEST_EXEC_TYPES_H
+#ifndef DOWNWELL_HOST_EXEC_TYPES_H
+#define DOWNWELL_HOST_EXEC_TYPES_H
 
 #include <cstdint>
 

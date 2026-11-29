@@ -1074,8 +1074,6 @@ gameplay terrain/effect batches have not switched to this traversal. This
 does not establish complete custom Draw-event fidelity
 or Draw-time mutation support. The garden regression independently enumerates
 serialized layers/memberships and runtime births before comparing Draw output.
-`DOWNWELL_CAPTURE_GARDEN_TICK=N build/capture-sdl-landing captures/example`
-captures the Nth rmMenu update along the bounded full-startup input tape.
 
 `StartupRuntime::visitSourceDrawChecked` centralizes stored instance lookup,
 admitted visibility/active/destroyed fields and event/sprite availability for

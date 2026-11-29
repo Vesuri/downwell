@@ -33,7 +33,7 @@ export SKIP_INTRO SKIP_TO_GAME SKIP_LEVEL
 SDL_CFLAGS  := $(shell pkg-config --cflags sdl2 SDL2_image sndfile)
 SDL_LDFLAGS := $(shell pkg-config --libs sdl2 SDL2_image sndfile)
 
-CPPFLAGS := -Isrc $(SDL_CFLAGS)
+CPPFLAGS := -Isrc -Isrc/platform/sdl/compat $(SDL_CFLAGS)
 ifeq ($(SKIP_INTRO),1)
 CPPFLAGS += -DDOWNWELL_SKIP_INTRO
 endif
@@ -80,24 +80,27 @@ CXXFLAGS += -DDOWNWELL_REFERENCE_CONTACT_SPRITE_BOUNDS
 endif
 LDFLAGS  := $(SDL_LDFLAGS)
 
+# The gameplay viewer: the shipping world-one gameplay, terrain and draw-list
+# code with the Amiga renderer's CPU paths.
 SOURCES := \
 	src/core/AreaOneBuilder.cpp \
 	src/core/BuilderPatternPack.cpp \
-	src/core/Game.cpp \
 	src/core/GameMakerRandom.cpp \
-	src/core/HudNumbers.cpp \
-	src/core/FontPack.cpp \
+	src/core/GameplayWorld.cpp \
 	src/core/ObjectPack.cpp \
+	src/core/PlayerMotion.cpp \
 	src/core/Replay.cpp \
 	src/core/RoomPack.cpp \
-	src/core/SpritePack.cpp \
-	src/core/StartupRuntime.cpp \
-	src/core/PlayerMotion.cpp \
+	src/platform/amiga/AmigaGameplayDrawList.cpp \
+	src/platform/amiga/AmigaGameplayGeneration.cpp \
+	src/platform/amiga/AmigaRenderer.c \
+	src/platform/amiga/AmigaTerrain.cpp \
+	src/platform/amiga/AmigaTerrainPainter.cpp \
+	src/platform/sdl/HostGameplay.cpp \
 	src/platform/sdl/PlatformSDL.cpp \
-	src/platform/sdl/AudioSDL.cpp \
 	src/main.cpp
 
-OBJECTS := $(patsubst %.cpp,build/%.o,$(SOURCES))
+OBJECTS := $(patsubst %,build/%.o,$(basename $(SOURCES)))
 DEPS    := $(OBJECTS:.o=.d)
 TARGET  := build/downwell-sdl
 STARTUP_TEST_TARGET := build/startup-runtime-test
@@ -199,7 +202,7 @@ test-amiga-gem-streak-hud: build/amiga-gem-streak-hud-test generated/amiga-game.
 	./build/amiga-gem-streak-hud-test generated/amiga-game.dwap generated/amiga-cavern.dwap
 build/amiga-gem-streak-hud-test: tests/platform/amiga/AmigaGemStreakHudTest.cpp src/platform/amiga/AmigaRenderer.c src/platform/amiga/AmigaGemStreakHud.h src/platform/amiga/AmigaLevelTitleHud.h src/platform/amiga/AmigaHudMaskedOwner.h src/platform/amiga/AmigaGameplayActors.h src/platform/amiga/AmigaRenderer.h src/core/CompactHud.h
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaGemStreakHudTest.cpp src/platform/amiga/AmigaRenderer.c
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaGemStreakHudTest.cpp src/platform/amiga/AmigaRenderer.c
 # GunTable.h against bStatInitLevel1 in the pinned UTMT export.
 verify-gun-table:
 	python3 tools/verify-gun-table.py
@@ -2191,10 +2194,6 @@ test: build/walking-enemy-test
 test: build/garden-motion-test
 test: build/enemy-motion-math-test
 
-test: test-gameplay-capture-comparison
-.PHONY: test-gameplay-capture-comparison
-test-gameplay-capture-comparison:
-	python3 tests/compare-gameplay-captures-test.py
 
 build/garden-motion-test: tests/core/GardenMotionTest.cpp src/core/GardenMotion.h src/core/GardenGround.h src/core/PlayerMotion.cpp src/core/PlayerMotion.h
 	@mkdir -p build
@@ -2325,18 +2324,6 @@ test-encounter-session: build/encounter-boundary-test build/stored-encounter-ses
 	SDL_AUDIODRIVER=dummy ./build/stored-encounter-session-test
 	SDL_AUDIODRIVER=dummy ./build/stored-encounter-session-skip-test
 
-build/sdl-screenshot-test: tests/platform/SDLScreenshotTest.cpp src/platform/sdl/PlatformSDL.cpp src/core/SpritePack.cpp src/core/FontPack.cpp
-	@mkdir -p build
-	$(CXX_LINK) $(CPPFLAGS) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
-
-build/sdl-input-test: tests/platform/SDLInputTest.cpp src/platform/sdl/PlatformSDL.cpp src/core/SpritePack.cpp src/core/FontPack.cpp src/core/Replay.cpp $(HOST_CHECK_HEADERS)
-	@mkdir -p build
-	$(CXX_LINK) $(CPPFLAGS) $(CXXFLAGS) -o $@ $(filter %.cpp,$^) $(LDFLAGS)
-.PHONY: test-sdl-input
-test: test-sdl-input
-test-sdl-input: build/sdl-input-test
-	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy ./build/sdl-input-test
-
 build/amiga-input-test: tests/platform/amiga/AmigaInputTest.cpp src/platform/amiga/AmigaInput.cpp src/core/Replay.cpp $(wildcard tests/platform/amiga/input-compat/*/*.h) $(HOST_CHECK_HEADERS)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc -Itests/platform/amiga/input-compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
@@ -2353,22 +2340,6 @@ test: test-amiga-keyboard
 test-amiga-keyboard: build/amiga-keyboard-test
 	./build/amiga-keyboard-test
 
-build/sdl-flash-raster-test: tests/platform/SDLFlashRasterTest.cpp src/platform/sdl/PlatformSDL.cpp src/core/SpritePack.cpp src/core/FontPack.cpp
-	@mkdir -p build
-	$(CXX_LINK) $(CPPFLAGS) $(CXXFLAGS) -o $@ $^ $(LDFLAGS)
-
-build/effect-publish-test: tests/platform/EffectPublishTest.cpp src/platform/sdl/PlatformSDL.cpp src/platform/amiga/AmigaRenderer.c src/core/SpritePack.cpp src/core/FontPack.cpp $(HOST_CHECK_HEADERS)
-	@mkdir -p build
-	$(CXX_LINK) $(CPPFLAGS) -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^) $(LDFLAGS)
-.PHONY: verify-effect-publish
-test: verify-effect-publish
-verify-effect-publish: build/effect-publish-test
-	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software ./build/effect-publish-test
-
-.PHONY: verify-sdl-flash-raster
-verify-sdl-flash-raster: build/sdl-flash-raster-test generate-sprite-pack
-	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software ./build/sdl-flash-raster-test
-
 .PHONY: verify-flash-render-paths verify-effect-depths
 build/effect-mask-assets-test: tests/core/EffectMaskAssetsTest.cpp src/core/EffectMaskAssets.h src/core/BinaryEffectSurface.h
 	@mkdir -p build
@@ -2381,7 +2352,7 @@ test: verify-effect-mask-assets
 verify-effect-depths:
 	python3 tools/verify-effect-depths.py
 test: verify-effect-depths
-verify-flash-render-paths: verify-effect-depths build/game-render-test test-amiga-gameplay-draw-list verify-sdl-flash-raster
+verify-flash-render-paths: verify-effect-depths build/game-render-test test-amiga-gameplay-draw-list
 	DOWNWELL_FLASH_RENDER_ONLY=1 ./build/game-render-test
 
 .PHONY: verify-damage-render-path
@@ -2645,11 +2616,11 @@ build/bitmap-copy-plan-test: tests/platform/amiga/BitmapCopyPlanTest.cpp src/pla
 verify-bitmap-copy-plan: build/bitmap-copy-plan-test
 	./build/bitmap-copy-plan-test
 build/field-columns-test: tests/platform/amiga/AmigaFieldColumnsTest.cpp $(wildcard src/core/*.h) $(wildcard src/platform/amiga/*.h) generated/downwell-field-columns.h
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $<
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $<
 verify-field-columns: build/field-columns-test generated/amiga-field-columns.bin
 	./build/field-columns-test generated/amiga-field-columns.bin
 build/field-composite-test: tests/platform/amiga/AmigaFieldCompositeTest.cpp $(wildcard src/core/*.h) $(wildcard src/platform/amiga/*.h) generated/downwell-field-columns.h
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $<
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $<
 .PHONY: verify-field-composite
 verify-field-composite: build/field-composite-test
 	./build/field-composite-test
@@ -2661,7 +2632,7 @@ analyze-field-layouts: build/analyze-field-layouts
 	./build/analyze-field-layouts
 
 build/prepared-time-fields-test: tests/platform/amiga/AmigaPreparedTimeFieldsTest.cpp $(wildcard src/core/*.h) $(wildcard src/platform/amiga/*.h) generated/amiga-field-images.bin generated/downwell-field-columns.h
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $<
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $<
 verify-prepared-time-fields: build/prepared-time-fields-test
 	./build/prepared-time-fields-test
 
@@ -2683,6 +2654,11 @@ build/src/core/Game.o $(GAME_RENDER_TEST_TARGET): generated/amiga-clear.text.h
 build/%.o: %.cpp
 	@mkdir -p $(@D)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<
+
+# The Amiga renderer's C source compiles as C++ on the host, as the tests use it.
+build/%.o: %.c
+	@mkdir -p $(@D)
+	$(CXX) -x c++ $(CPPFLAGS) $(CXXFLAGS) -c -o $@ $<
 
 run: generate-room-pack generate-object-pack generate-sprite-pack generate-collision-masks generate-font-pack generate-builder-pattern-pack generate-amiga-game $(TARGET)
 	./$(TARGET)
@@ -2824,7 +2800,7 @@ $(AMIGA_MENU_SCROLL_TEST_TARGET): $(AMIGA_MENU_SCROLL_TEST_SOURCES)
 
 $(AMIGA_RENDERER_TEST_TARGET): $(AMIGA_RENDERER_TEST_SOURCES) src/platform/amiga/AmigaActorFrames.h generated/amiga-game-planes.h generated/amiga-scene-banks.h
 	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(AMIGA_RENDERER_TEST_SOURCES)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(AMIGA_RENDERER_TEST_SOURCES)
 
 .PHONY: test-amiga-terrain-batch
 test: test-amiga-terrain-batch
@@ -2834,7 +2810,7 @@ test-amiga-terrain-batch: generate-amiga-game build/amiga-terrain-batch-test bui
 	./build/amiga-terrain-painter-test generated/amiga-game.dwap generated/amiga-terrain-phase6.bin
 build/amiga-terrain-batch-test: tests/platform/amiga/AmigaTerrainBatchTest.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
 generated/amiga-cavern.dwap: generated/amiga-game.dwap tools/amiga_scene_contract.py
 	tools/generate-amiga-hud.py --profile game
 
@@ -2859,11 +2835,11 @@ test: test-amiga-plane-bank
 
 build/amiga-terrain-painter-test: tests/platform/amiga/AmigaTerrainPainterTest.cpp src/platform/amiga/AmigaTerrainPainter.cpp src/platform/amiga/AmigaRenderer.c $(filter-out tests/platform/amiga/AmigaLiveTerrainTest.cpp,$(AMIGA_LIVE_TERRAIN_TEST_SOURCES)) $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -DDOWNWELL_TERRAIN_BATCH -o $@ $(filter %.cpp %.c,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_TERRAIN_BATCH -o $@ $(filter %.cpp %.c,$^)
 
 build/prepare-initial-terrain: tools/prepare-initial-terrain.cpp src/platform/amiga/AmigaTerrainPainter.cpp src/platform/amiga/AmigaRenderer.c $(filter-out tests/platform/amiga/AmigaLiveTerrainTest.cpp,$(AMIGA_LIVE_TERRAIN_TEST_SOURCES)) $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -DDOWNWELL_TERRAIN_BATCH -o $@ $(filter %.cpp %.c,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_TERRAIN_BATCH -o $@ $(filter %.cpp %.c,$^)
 .PHONY: generate-initial-terrain
 generate-initial-terrain: generate-amiga-game generate-room-pack build/prepare-initial-terrain
 	python3 tools/generate-terrain-phase.py
@@ -2871,7 +2847,7 @@ generate-initial-terrain: generate-amiga-game generate-room-pack build/prepare-i
 
 build/amiga-pattern-terrain-test: tests/platform/amiga/AmigaPatternTerrainTest.cpp src/platform/amiga/AmigaTerrainPainter.cpp src/platform/amiga/AmigaTerrainRaster.cpp src/platform/amiga/AmigaGameplayRows.cpp src/platform/amiga/AmigaRenderer.c $(filter-out tests/platform/amiga/AmigaLiveTerrainTest.cpp,$(AMIGA_LIVE_TERRAIN_TEST_SOURCES)) $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -DDOWNWELL_TERRAIN_BATCH -o $@ $(filter %.cpp %.c,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_TERRAIN_BATCH -o $@ $(filter %.cpp %.c,$^)
 
 .PHONY: generate-pattern-terrain test-pattern-terrain
 build/amiga-pattern-row-test: tests/platform/amiga/AmigaPatternRowTest.cpp src/platform/amiga/AmigaPatternRow.h
@@ -2897,11 +2873,11 @@ test-amiga-sprite-residency: build/amiga-sprite-residency-test
 
 build/amiga-sprite-residency-test: tests/platform/amiga/AmigaSpriteResidencyTest.cpp src/platform/amiga/AmigaRenderer.c src/platform/amiga/AmigaRenderer.h src/core/ProfileCounters.h
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -DDOWNWELL_TEST_SPRITE_CACHE -DDOWNWELL_PROBES -o $@ tests/platform/amiga/AmigaSpriteResidencyTest.cpp src/platform/amiga/AmigaRenderer.c
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_TEST_SPRITE_CACHE -DDOWNWELL_PROBES -o $@ tests/platform/amiga/AmigaSpriteResidencyTest.cpp src/platform/amiga/AmigaRenderer.c
 
 build/amiga-coverage-word-test: tests/platform/amiga/AmigaCoverageWordTest.cpp src/platform/amiga/AmigaRenderer.c src/platform/amiga/AmigaRenderer.h src/platform/amiga/AmigaCoverageWordVerification.h
 	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaCoverageWordTest.cpp src/platform/amiga/AmigaRenderer.c
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaCoverageWordTest.cpp src/platform/amiga/AmigaRenderer.c
 
 $(PORT_REPLAY_REFERENCE_TARGET): $(PORT_REPLAY_REFERENCE_SOURCES) $(wildcard src/core/*.h)
 	@mkdir -p $(@D)
@@ -3036,7 +3012,7 @@ generated/amiga-hud.dwap: tools/generate-amiga-hud.py
 .PHONY: verify-prepared-ammo-dividers
 build/prepared-ammo-renderer-test: $(AMIGA_RENDERER_TEST_SOURCES) $(wildcard src/platform/amiga/*.h) $(wildcard src/core/*.h) generated/amiga-ammo-dividers.h generated/downwell-field-spans.h
 	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -DDOWNWELL_AMMO_DAMAGE_RANGE -DDOWNWELL_PREPARED_AMMO_DIVIDERS -o $@ $(AMIGA_RENDERER_TEST_SOURCES)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_AMMO_DAMAGE_RANGE -DDOWNWELL_PREPARED_AMMO_DIVIDERS -o $@ $(AMIGA_RENDERER_TEST_SOURCES)
 verify-prepared-ammo-dividers: build/prepared-ammo-renderer-test generate-amiga-game
 	./build/prepared-ammo-renderer-test generated/amiga-game.dwap generated/amiga-hud.dwap
 
@@ -3045,7 +3021,7 @@ generated/amiga-ammo-segments-probe.h: tools/probe-ammo-segments.py generated/am
 	python3 tools/probe-ammo-segments.py
 build/ammo-segments-test: tests/platform/amiga/AmigaAmmoSegmentsTest.cpp src/platform/amiga/AmigaRenderer.c $(wildcard src/core/Ammo*.h) src/platform/amiga/AmigaRenderer.h generated/amiga-ammo-segments-probe.h
 	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaAmmoSegmentsTest.cpp src/platform/amiga/AmigaRenderer.c
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaAmmoSegmentsTest.cpp src/platform/amiga/AmigaRenderer.c
 .PHONY: verify-ammo-segment-probe
 verify-ammo-segment-probe: build/ammo-segments-test
 	./build/ammo-segments-test generated/amiga-hud.dwap
@@ -3055,7 +3031,7 @@ generated/amiga-ammo-complete-probe.json: tools/probe-ammo-complete.py generated
 	python3 tools/probe-ammo-complete.py
 build/ammo-complete-witness: tests/platform/amiga/AmigaAmmoCompleteWitness.cpp src/platform/amiga/AmigaRenderer.c $(wildcard src/core/Ammo*.h) src/platform/amiga/AmigaRenderer.h
 	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaAmmoCompleteWitness.cpp src/platform/amiga/AmigaRenderer.c
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaAmmoCompleteWitness.cpp src/platform/amiga/AmigaRenderer.c
 .PHONY: verify-ammo-complete-probe
 verify-ammo-complete-probe: build/ammo-complete-witness generated/amiga-ammo-complete-probe.json
 	./build/ammo-complete-witness generated/amiga-hud.dwap > build/ammo-complete-witness.txt
@@ -3065,7 +3041,7 @@ generated/amiga-ammo-factored.h: tools/probe-ammo-complete.py generated/amiga-hu
 	python3 tools/probe-ammo-complete.py --factored
 build/factored-ammo-renderer-test: $(AMIGA_RENDERER_TEST_SOURCES) $(wildcard src/platform/amiga/*.h) $(wildcard src/core/*.h) generated/amiga-ammo-dividers.h generated/downwell-field-spans.h generated/amiga-ammo-factored.h
 	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -DDOWNWELL_AMMO_DAMAGE_RANGE -DDOWNWELL_PREPARED_AMMO_DIVIDERS -DDOWNWELL_AMMO_FACTORED=2 -o $@ $(AMIGA_RENDERER_TEST_SOURCES)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_AMMO_DAMAGE_RANGE -DDOWNWELL_PREPARED_AMMO_DIVIDERS -DDOWNWELL_AMMO_FACTORED=2 -o $@ $(AMIGA_RENDERER_TEST_SOURCES)
 .PHONY: verify-factored-ammo-hud
 verify-factored-ammo-hud: build/factored-ammo-renderer-test
 	./build/factored-ammo-renderer-test generated/amiga-game.dwap generated/amiga-hud.dwap
@@ -3176,13 +3152,13 @@ test: test-amiga-pen-blit
 .PHONY: test-amiga-pen-blit
 build/amiga-pen-blit-test: tests/platform/amiga/AmigaPenBlitTest.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaPenBlitTest.cpp src/platform/amiga/AmigaRenderer.c
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaPenBlitTest.cpp src/platform/amiga/AmigaRenderer.c
 test-amiga-pen-blit: build/amiga-pen-blit-test
 	./build/amiga-pen-blit-test
 .PHONY: test-amiga-clear-overlay
 build/amiga-selection-layer-test: tests/platform/amiga/AmigaSelectionLayerTest.cpp tests/platform/amiga/SelectionBitmapStub.cpp src/platform/amiga/AmigaSelectionLayer.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
 .PHONY: test-amiga-selection-layer
 test-amiga-selection-layer: generate-amiga-clear build/amiga-selection-layer-test
 	./build/amiga-selection-layer-test generated/amiga-clear.dwap
@@ -3191,7 +3167,7 @@ test: test-amiga-selection-layer
 .PHONY: test-amiga-style-scene
 build/amiga-style-scene-test: tests/platform/amiga/AmigaStyleSceneTest.cpp src/platform/amiga/AmigaStyleScene.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/PlayerMotion.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -DDOWNWELL_REFERENCE_STYLE_SPRITES -o $@ $(filter %.cpp,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_REFERENCE_STYLE_SPRITES -o $@ $(filter %.cpp,$^)
 test-amiga-style-scene: build/amiga-style-scene-test
 	./build/amiga-style-scene-test
 test: test-amiga-style-scene
@@ -3203,7 +3179,7 @@ test: test-amiga-style-dma
 .PHONY: test-amiga-splash-scenes
 build/amiga-splash-scenes-test: tests/platform/amiga/AmigaSplashScenesTest.cpp tests/platform/amiga/SelectionBitmapStub.cpp src/platform/amiga/AmigaPublisherScene.cpp src/platform/amiga/AmigaCreditsScene.cpp src/platform/amiga/AmigaControlsScene.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 test-amiga-splash-scenes: build/amiga-splash-scenes-test
 	./build/amiga-splash-scenes-test
 test: test-amiga-splash-scenes
@@ -3211,7 +3187,7 @@ test: test-amiga-splash-scenes
 .PHONY: test-amiga-garden-scene
 build/amiga-garden-scene-test: tests/platform/amiga/AmigaGardenSceneTest.cpp src/platform/amiga/AmigaGardenScene.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/PlayerMotion.cpp src/platform/amiga/AmigaMenuScroll.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 test-amiga-garden-scene: build/amiga-garden-scene-test
 	./build/amiga-garden-scene-test
 test: test-amiga-garden-scene
@@ -3219,7 +3195,7 @@ test: test-amiga-garden-scene
 .PHONY: test-amiga-gameplay-rows
 build/amiga-gameplay-effects-test: tests/platform/amiga/AmigaGameplayEffectsTest.cpp src/platform/amiga/AmigaGameplayEffects.cpp src/platform/amiga/AmigaGameplayRows.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
 .PHONY: test-amiga-gameplay-effects
 test-amiga-gameplay-effects: build/amiga-gameplay-effects-test
 	./build/amiga-gameplay-effects-test
@@ -3228,7 +3204,7 @@ test: test-amiga-gameplay-effects
 build/amiga-gameplay-rows-test: CXXFLAGS += -DDOWNWELL_ROW_SYNC_AUDIT
 build/amiga-gameplay-rows-test: tests/platform/amiga/AmigaGameplayRowsTest.cpp src/platform/amiga/AmigaGameplayRows.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 test-amiga-gameplay-rows: build/amiga-gameplay-rows-test
 	./build/amiga-gameplay-rows-test
 test: test-amiga-gameplay-rows
@@ -3243,7 +3219,7 @@ test-amiga-frame-budget: build/amiga-frame-budget-test
 test: test-amiga-frame-budget
 build/amiga-gameplay-scene-test: tests/platform/amiga/AmigaGameplaySceneTest.cpp src/platform/amiga/AmigaGameplayScene.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 test-amiga-gameplay-scene: build/amiga-gameplay-scene-test
 	./build/amiga-gameplay-scene-test
 test: test-amiga-gameplay-scene
@@ -3251,7 +3227,7 @@ test: test-amiga-gameplay-scene
 .PHONY: test-amiga-upgrade-display
 build/amiga-upgrade-display-test: tests/platform/amiga/AmigaUpgradeDisplayTest.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $<
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $<
 test-amiga-upgrade-display: build/amiga-upgrade-display-test
 	./build/amiga-upgrade-display-test
 test: test-amiga-upgrade-display
@@ -3275,7 +3251,7 @@ test: test-generation-probes
 .PHONY: test-amiga-gameplay-actors
 build/amiga-gameplay-actors-test: tests/platform/amiga/AmigaGameplayActorsTest.cpp tests/platform/amiga/SelectionBitmapStub.cpp src/platform/amiga/AmigaGameplayActors.cpp src/platform/amiga/AmigaGameplayRows.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
 test-amiga-gameplay-actors: build/amiga-gameplay-actors-test
 	./build/amiga-gameplay-actors-test
 test: test-amiga-gameplay-actors
@@ -3283,7 +3259,7 @@ test: test-amiga-gameplay-actors
 .PHONY: test-amiga-damage-text
 build/amiga-hud-text-test: tests/platform/amiga/AmigaHudTextTest.cpp src/platform/amiga/AmigaRenderer.c src/platform/amiga/AmigaHudText.h $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaHudTextTest.cpp src/platform/amiga/AmigaRenderer.c
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaHudTextTest.cpp src/platform/amiga/AmigaRenderer.c
 .PHONY: test-amiga-hud-text
 test-amiga-hud-text: build/amiga-hud-text-test generated/amiga-hud.dwap generated/amiga-game.dwap
 	./build/amiga-hud-text-test generated/amiga-hud.dwap generated/amiga-game.dwap
@@ -3291,7 +3267,7 @@ test: test-amiga-hud-text
 
 build/generate-amiga-health-art: tools/generate-amiga-health-art.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ tools/generate-amiga-health-art.cpp src/platform/amiga/AmigaRenderer.c
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tools/generate-amiga-health-art.cpp src/platform/amiga/AmigaRenderer.c
 generated/amiga-health-art.h: build/generate-amiga-health-art tools/generate-amiga-health-art.py generated/amiga-hud.dwap
 	python3 tools/generate-amiga-health-art.py
 $(AMIGA_RENDERER_TEST_TARGET): generated/amiga-health-art.h
@@ -3303,12 +3279,12 @@ test: test-amiga-health-art
 
 build/generate-amiga-hud-text: tools/generate-amiga-hud-text.cpp src/platform/amiga/AmigaHudText.h src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ tools/generate-amiga-hud-text.cpp src/platform/amiga/AmigaRenderer.c
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tools/generate-amiga-hud-text.cpp src/platform/amiga/AmigaRenderer.c
 generated/amiga-hud-text.h: build/generate-amiga-hud-text tools/generate-amiga-hud-text.py generated/amiga-hud.dwap generated/amiga-game.dwap generated/amiga-cavern.dwap
 	python3 tools/generate-amiga-hud-text.py
 build/amiga-prepared-hud-test: tests/platform/amiga/AmigaPreparedHudTextTest.cpp src/platform/amiga/AmigaPreparedHudText.h generated/amiga-hud-text.h $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaPreparedHudTextTest.cpp src/platform/amiga/AmigaRenderer.c
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaPreparedHudTextTest.cpp src/platform/amiga/AmigaRenderer.c
 .PHONY: test-amiga-prepared-hud
 test-amiga-prepared-hud: build/amiga-prepared-hud-test
 	./build/amiga-prepared-hud-test generated/amiga-hud.dwap generated/amiga-game.dwap generated/amiga-cavern.dwap
@@ -3319,7 +3295,7 @@ generated/amiga-damage-text.h: tools/generate-amiga-damage-text.py generated/ami
 	python3 tools/generate-amiga-damage-text.py
 build/amiga-damage-text-test: tests/platform/amiga/AmigaDamageTextTest.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS) generated/amiga-damage-text.h
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
 test-amiga-damage-text: build/amiga-damage-text-test generated/amiga-game.dwap
 	./build/amiga-damage-text-test generated/amiga-game.dwap
 	python3 tools/generate-amiga-damage-text.py --check
@@ -3332,7 +3308,7 @@ test-amiga-frame-decoder:
 test: test-amiga-frame-decoder
 build/amiga-gameplay-sprite-assignment-test: tests/platform/amiga/AmigaGameplaySpriteAssignmentTest.cpp src/platform/amiga/AmigaGameplaySpriteAssignment.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 test-amiga-gameplay-sprite-assignment: build/amiga-gameplay-sprite-assignment-test
 	./build/amiga-gameplay-sprite-assignment-test
 test: test-amiga-gameplay-sprite-assignment
@@ -3349,17 +3325,17 @@ test: test-world-one-ownership
 WORLD_ONE_REPLAY_TEST_SOURCES := tests/platform/amiga/AmigaWorldOneReplayTest.cpp $(filter-out tests/platform/amiga/AmigaSceneRuntimeTest.cpp,$(AMIGA_SCENE_TEST_SOURCES)) src/platform/amiga/AmigaGameplayDrawList.cpp src/platform/amiga/AmigaRenderer.c
 build/amiga-world-one-replay-test: $(WORLD_ONE_REPLAY_TEST_SOURCES) tests/platform/amiga/AmigaSceneRuntimeTest.cpp $(HOST_CHECK_HEADERS) generated/downwell-area-titles.h
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(WORLD_ONE_REPLAY_TEST_SOURCES)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(WORLD_ONE_REPLAY_TEST_SOURCES)
 CURRENCY_PROMOTION_TEST_SOURCES := tests/platform/amiga/AmigaCurrencyPromotionTest.cpp $(filter-out tests/platform/amiga/AmigaSceneRuntimeTest.cpp,$(AMIGA_SCENE_TEST_SOURCES)) src/platform/amiga/AmigaGameplayDrawList.cpp src/platform/amiga/AmigaRenderer.c
 build/amiga-currency-promotion-test: $(CURRENCY_PROMOTION_TEST_SOURCES) tests/platform/amiga/AmigaSceneRuntimeTest.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(CURRENCY_PROMOTION_TEST_SOURCES)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(CURRENCY_PROMOTION_TEST_SOURCES)
 build/amiga-currency-promotion-reference-test: $(CURRENCY_PROMOTION_TEST_SOURCES) tests/platform/amiga/AmigaSceneRuntimeTest.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -DDOWNWELL_REFERENCE_SHADE_PARTITION -o $@ $(CURRENCY_PROMOTION_TEST_SOURCES)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_REFERENCE_SHADE_PARTITION -o $@ $(CURRENCY_PROMOTION_TEST_SOURCES)
 build/amiga-currency-bobs-reference-test: $(CURRENCY_PROMOTION_TEST_SOURCES) tests/platform/amiga/AmigaSceneRuntimeTest.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -DDOWNWELL_REFERENCE_CURRENCY_BOBS -o $@ $(CURRENCY_PROMOTION_TEST_SOURCES)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_REFERENCE_CURRENCY_BOBS -o $@ $(CURRENCY_PROMOTION_TEST_SOURCES)
 .PHONY: test-amiga-currency-promotion
 build/packed-mask-intersection-test: tests/core/PackedMaskIntersectionTest.cpp src/core/PackedMaskIntersection.h src/core/BinaryEffectSurface.h
 	@mkdir -p build
@@ -3378,10 +3354,10 @@ generate-overflow-witness: build/amiga-currency-promotion-test
 .PHONY: test-amiga-gameplay-draw-list
 build/amiga-gameplay-draw-list-test: $(GAMEPLAY_DRAW_LIST_TEST_SOURCES) $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(GAMEPLAY_DRAW_LIST_TEST_SOURCES)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(GAMEPLAY_DRAW_LIST_TEST_SOURCES)
 build/amiga-gameplay-draw-list-replay-test: $(GAMEPLAY_DRAW_LIST_TEST_SOURCES) $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -DDOWNWELL_REPLAY_VERIFY -o $@ $(GAMEPLAY_DRAW_LIST_TEST_SOURCES)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_REPLAY_VERIFY -o $@ $(GAMEPLAY_DRAW_LIST_TEST_SOURCES)
 test-amiga-gameplay-draw-list: build/amiga-gameplay-draw-list-test build/amiga-gameplay-draw-list-replay-test
 	./build/amiga-gameplay-draw-list-test
 	./build/amiga-gameplay-draw-list-replay-test
@@ -3402,7 +3378,7 @@ test: test-amiga-landing-index
 .PHONY: test-amiga-terrain-raster
 build/amiga-terrain-raster-test: tests/platform/amiga/AmigaTerrainRasterTest.cpp tests/platform/amiga/SelectionBitmapStub.cpp src/platform/amiga/AmigaTerrainRaster.cpp src/platform/amiga/AmigaGameplayRows.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 test-amiga-terrain-raster: build/amiga-terrain-raster-test
 	./build/amiga-terrain-raster-test
 test: test-amiga-terrain-raster
@@ -3410,7 +3386,7 @@ test: test-amiga-terrain-raster
 .PHONY: test-amiga-style-retained
 build/amiga-style-retained-test: tests/platform/amiga/AmigaStyleRetainedTest.cpp tests/platform/amiga/SelectionBitmapStub.cpp src/platform/amiga/AmigaSelectionLayer.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/PlayerMotion.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
 test-amiga-style-retained: generate-amiga-game build/amiga-style-retained-test
 	./build/amiga-style-retained-test generated/amiga-front.dwap
 test: test-amiga-style-retained
@@ -3418,20 +3394,20 @@ test: test-amiga-style-retained
 .PHONY: test-amiga-clear-oracle-buffers
 build/amiga-clear-oracle-buffers-test: tests/platform/amiga/AmigaClearOracleBuffersTest.cpp src/platform/amiga/AmigaClearOracleBuffers.h src/platform/amiga/AmigaRenderer.h tests/platform/amiga/allocation-compat/exec/memory.h tests/platform/amiga/allocation-compat/proto/exec.h
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/allocation-compat -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ $<
+	$(CXX_LINK) -Isrc -Itests/platform/amiga/allocation-compat -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $<
 test-amiga-clear-oracle-buffers: build/amiga-clear-oracle-buffers-test
 	./build/amiga-clear-oracle-buffers-test
 test: test-amiga-clear-oracle-buffers
 
 build/amiga-clear-overlay-test: tests/platform/amiga/AmigaClearOverlayTest.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaClearOverlayTest.cpp src/platform/amiga/AmigaRenderer.c
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaClearOverlayTest.cpp src/platform/amiga/AmigaRenderer.c
 test-amiga-clear-overlay: generate-amiga-clear build/amiga-clear-overlay-test
 	./build/amiga-clear-overlay-test generated/amiga-clear.dwap
 .PHONY: test-amiga-clear-border-cache
 build/amiga-clear-border-cache-test: tests/platform/amiga/AmigaClearBorderCacheTest.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc -Itests/platform/amiga/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaClearBorderCacheTest.cpp src/platform/amiga/AmigaRenderer.c
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaClearBorderCacheTest.cpp src/platform/amiga/AmigaRenderer.c
 test-amiga-clear-border-cache: generate-amiga-clear build/amiga-clear-border-cache-test
 	./build/amiga-clear-border-cache-test generated/amiga-clear.dwap
 
@@ -3572,66 +3548,43 @@ verify-amiga-garden-frames: $(AMIGA_MENU_TEST_TARGET)
 	{ python3 tools/decode-amiga-menu-frame.py amiga/.run/menu-title-frame.bin build/amiga-menu-title-frame.png ; } && \
 	{ python3 tools/verify-amiga-entry-continuity.py ; }
 
-verify-amiga-gameplay-frame: build/capture-sdl-game
+verify-amiga-gameplay-frame:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga SCENE_VERIFY=1 SKIP_TO_GAME=1' ; } && \
 	{ bash -c '. amiga/env.sh && MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_gameplay_frame.gdb READY_MARKER=DOWNWELL_GAMEPLAY_FRAME_READY READY_DESCRIPTION="first grounded gameplay raster" amiga/verify_startup.sh' ; } && \
 	{ printf '%s  %s\n' '$(AMIGA_GAMEPLAY_FRAME_SHA256)' 'amiga/.run/gameplay-frame.bin' | shasum -a 256 -c - ; } && \
 	{ python3 tools/decode-amiga-gameplay-frame.py amiga/.run/gameplay-frame.bin build/amiga-gameplay-frame.png ; } && \
-	{ capture_dir=$$(mktemp -d build/landing-XXXXXX); \
-	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software ./build/capture-sdl-game "$$capture_dir" && \
-	python3 tools/compare-gameplay-captures.py "$$capture_dir" build/amiga-gameplay-frame.png ; } && \
 	{ bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga' ; }
 
 .PHONY: verify-amiga-gameplay-ammo-frame
 .PHONY: verify-amiga-gameplay-laser-frame
-verify-amiga-gameplay-laser-frame: build/capture-sdl-game
+verify-amiga-gameplay-laser-frame:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga LASER_VERIFY=1 SKIP_TO_GAME=1' ; } && \
 	{ bash -c '. amiga/env.sh && MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_gameplay_ammo_frame.gdb READY_MARKER=DOWNWELL_GAMEPLAY_AMMO_FRAME_READY READY_DESCRIPTION="Laser Sight gameplay frame" VERIFY_TIMEOUT_SECONDS=45 amiga/verify_startup.sh' ; } && \
 	{ python3 tools/decode-amiga-gameplay-frame.py amiga/.run/gameplay-ammo-frame.bin build/amiga-laser-frame.png ; } && \
-	{ capture_tick=$$(sed -n 's/^CAPTURE_STATE tick=\([0-9]*\).*/\1/p' amiga/.run/gdb-startup.log); \
-	capture_dir=$$(mktemp -d build/laser-XXXXXX); \
-	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software DOWNWELL_CAPTURE_LASER=1 ./build/capture-sdl-game "$$capture_dir" "$$capture_tick" && \
-	python3 tools/compare-gameplay-captures.py "$$capture_dir" build/amiga-laser-frame.png ; } && \
 	{ bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga' ; }
 
 .PHONY: verify-amiga-gameplay-recharge-frame
-verify-amiga-gameplay-recharge-frame: build/capture-sdl-game
+verify-amiga-gameplay-recharge-frame:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga SCENE_VERIFY=1 SKIP_TO_GAME=1' ; } && \
 	{ bash -c '. amiga/env.sh && MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_gameplay_recharge_frame.gdb READY_MARKER=DOWNWELL_GAMEPLAY_RECHARGE_FRAME_READY READY_DESCRIPTION="gameplay gauge during recharge" amiga/verify_startup.sh' ; } && \
 	{ python3 tools/decode-amiga-gameplay-frame.py amiga/.run/gameplay-recharge-frame.bin build/amiga-gameplay-recharge-frame.png ; } && \
-	{ capture_tick=$$(sed -n 's/^CAPTURE_STATE tick=\([0-9]*\).*/\1/p' amiga/.run/gdb-startup.log); \
-	capture_dir=$$(mktemp -d build/recharge-XXXXXX); \
-	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software ./build/capture-sdl-game "$$capture_dir" "$$capture_tick" && \
-	python3 tools/compare-gameplay-captures.py "$$capture_dir" build/amiga-gameplay-recharge-frame.png ; } && \
 	{ bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga' ; }
 
-verify-amiga-gameplay-ammo-frame: build/capture-sdl-game
+verify-amiga-gameplay-ammo-frame:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga SCENE_VERIFY=1 SKIP_TO_GAME=1' ; } && \
 	{ bash -c '. amiga/env.sh && MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_gameplay_ammo_frame.gdb READY_MARKER=DOWNWELL_GAMEPLAY_AMMO_FRAME_READY READY_DESCRIPTION="gameplay gauge during a shot" amiga/verify_startup.sh' ; } && \
 	{ python3 tools/decode-amiga-gameplay-frame.py amiga/.run/gameplay-ammo-frame.bin build/amiga-gameplay-ammo-frame.png ; } && \
-	{ capture_tick=$$(sed -n 's/^CAPTURE_STATE tick=\([0-9]*\).*/\1/p' amiga/.run/gdb-startup.log); \
-	capture_dir=$$(mktemp -d build/ammo-XXXXXX); \
-	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software ./build/capture-sdl-game "$$capture_dir" "$$capture_tick" && \
-	python3 tools/compare-gameplay-captures.py "$$capture_dir" build/amiga-gameplay-ammo-frame.png ; } && \
 	{ bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga' ; }
 
-verify-amiga-gameplay-active-frame: build/capture-sdl-game
+verify-amiga-gameplay-active-frame:
 	$(AMIGA_SERIAL) { bash -c 'set -e; . amiga/env.sh; trap "$(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga -j4" EXIT; $(AMIGA_MAKE) -C amiga clean; $(AMIGA_MAKE) -C amiga -j4 SCENE_DESCENT_VERIFY=1 SKIP_TO_GAME=1; MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_gameplay_active_frame.gdb READY_MARKER=DOWNWELL_GAMEPLAY_ACTIVE_FRAME_READY READY_DESCRIPTION="scrolled gameplay raster with an awake enemy" VERIFY_TIMEOUT_SECONDS=$${VERIFY_TIMEOUT_SECONDS:-120} amiga/verify_startup.sh' ; } && \
-	{ python3 tools/decode-amiga-gameplay-frame.py amiga/.run/gameplay-active-frame.bin build/amiga-gameplay-active-frame.png ; } && \
-	{ capture_tick=$$(sed -n 's/^CAPTURE_STATE tick=\([0-9]*\).*/\1/p' amiga/.run/gdb-startup.log); \
-	capture_dir=$$(mktemp -d build/active-XXXXXX); \
-	DOWNWELL_CAPTURE_DESCENT=1 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software ./build/capture-sdl-game "$$capture_dir" "$$capture_tick" && \
-	python3 tools/compare-gameplay-captures.py "$$capture_dir" build/amiga-gameplay-active-frame.png ; }
+	{ python3 tools/decode-amiga-gameplay-frame.py amiga/.run/gameplay-active-frame.bin build/amiga-gameplay-active-frame.png ; }
 
 .PHONY: verify-amiga-gameplay-gemhigh-frame
-verify-amiga-gameplay-gemhigh-frame: build/capture-sdl-game
+verify-amiga-gameplay-gemhigh-frame:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga SCENE_VERIFY=1 GEMHIGH_VERIFY=1 SKIP_TO_GAME=1' ; } && \
 	{ bash -c '. amiga/env.sh && MACHINE=$${MACHINE:-a1200-fast} VERIFY_TIMEOUT_SECONDS=$${VERIFY_TIMEOUT_SECONDS:-45} GDB_SOURCE=verify_gameplay_gemhigh_frame.gdb READY_MARKER=DOWNWELL_GAMEPLAY_GEMHIGH_FRAME_READY READY_DESCRIPTION="visible gem-high projectile" amiga/verify_startup.sh' ; } && \
 	{ python3 tools/decode-amiga-gameplay-frame.py amiga/.run/gameplay-gemhigh-frame.bin build/amiga-gameplay-gemhigh-frame.png ; } && \
-	{ capture_tick=$$(sed -n 's/^CAPTURE_STATE tick=\([0-9]*\).*/\1/p' amiga/.run/gdb-startup.log); \
-	capture_dir=$$(mktemp -d build/gemhigh-XXXXXX); \
-	DOWNWELL_CAPTURE_GEM_HIGH=1 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software ./build/capture-sdl-game "$$capture_dir" "$$capture_tick" && \
-	python3 tools/compare-gameplay-captures.py "$$capture_dir" build/amiga-gameplay-gemhigh-frame.png ; } && \
 	{ bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga' ; }
 
 verify-amiga-style-frame:
@@ -3718,28 +3671,9 @@ clean:
 	$(AMIGA_SERIAL) { $(RM) -r build ; } && \
 	{ $(AMIGA_MAKE) -C amiga clean ; }
 
-build/capture-sdl-landing: tools/capture-sdl-landing.cpp $(filter-out src/main.cpp,$(SOURCES)) $(HOST_CHECK_HEADERS) src/platform/sdl/PlatformSDL.h
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(SDL_CFLAGS) $(CXXFLAGS) -o $@ $(filter %.cpp,$^) $(SDL_LDFLAGS)
-
-build/capture-sdl-game: tools/capture-sdl-landing.cpp $(filter-out src/main.cpp,$(SOURCES)) $(HOST_CHECK_HEADERS) src/platform/sdl/PlatformSDL.h
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(SDL_CFLAGS) $(CXXFLAGS) -DDOWNWELL_SKIP_TO_GAME -o $@ $(filter %.cpp,$^) $(SDL_LDFLAGS)
-
-build/profile-sdl-game: tools/profile-sdl-game.cpp $(filter-out src/main.cpp,$(SOURCES)) $(HOST_CHECK_HEADERS) src/platform/sdl/PlatformSDL.h src/platform/sdl/SpriteVisibility.h
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(SDL_CFLAGS) $(CXXFLAGS) -DDOWNWELL_SKIP_TO_GAME -o $@ $(filter %.cpp,$^) $(SDL_LDFLAGS)
-
 .PHONY: verify-runner-camera-view
 verify-runner-camera-view:
 	python3 tools/verify-runner-camera-view.py
-
-.PHONY: verify-sdl-sprite-visibility
-test: verify-sdl-sprite-visibility
-verify-sdl-sprite-visibility:
-	@mkdir -p build
-	$(CXX) -Isrc $(CXXFLAGS) -o build/sdl-sprite-visibility-test tests/platform/SDLSpriteVisibilityTest.cpp
-	./build/sdl-sprite-visibility-test
 
 build/live-collision-lifecycle-test: tests/core/LiveCollisionLifecycleTest.cpp $(filter-out tests/core/StartupRuntimeTest.cpp,$(STARTUP_TEST_SOURCES)) $(HOST_CHECK_HEADERS) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
@@ -3755,18 +3689,10 @@ test: verify-source-shot-owners
 verify-source-shot-owners: generate-room-pack generate-object-pack generate-sprite-pack generate-collision-masks generate-builder-pattern-pack build/live-collision-lifecycle-test build/gameplay-collision-owner-test
 	python3 tools/verify-source-shot-owners.py
 
-build/capture-projectile-art: tools/capture-projectile-art.cpp src/platform/sdl/PlatformSDL.cpp src/core/SpritePack.cpp src/core/FontPack.cpp $(HOST_CHECK_HEADERS)
-	@mkdir -p build
-	$(CXX_LINK) -Isrc $(SDL_CFLAGS) $(CXXFLAGS) -o $@ $(filter %.cpp,$^) $(SDL_LDFLAGS)
-
 .PHONY: verify-projectile-art
 test: verify-projectile-art
-verify-projectile-art: generate-sprite-pack build/capture-projectile-art
+verify-projectile-art: generate-sprite-pack
 	python3 tests/projectile-art-test.py
-	@mkdir -p captures
-	@capture_dir=$$(mktemp -d captures/projectile-art-XXXXXX); \
-	SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy SDL_RENDER_DRIVER=software ./build/capture-projectile-art "$$capture_dir" && \
-	python3 tests/projectile-raster-test.py "$$capture_dir"
 
 .PHONY: verify-runner-mask-point
 test: verify-runner-mask-point
