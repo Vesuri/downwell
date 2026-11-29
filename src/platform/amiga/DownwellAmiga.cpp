@@ -1,6 +1,6 @@
 #include <proto/exec.h>
 #ifdef DOWNWELL_FIELD_VERIFY
-#include "core/GameplayFieldReentryVerification.h"
+#include "verify/GameplayFieldReentryVerification.h"
 extern "C" {
 volatile unsigned gPreparedObjects, gPreparedAlarms, gPreparedSprites;
 volatile unsigned gDownwellFieldChecks, gDownwellFieldStage, gDownwellFieldGameSteps,
@@ -61,7 +61,7 @@ __attribute__((noinline, used)) void downwellGamePlanesReady(){ __asm__ volatile
 extern "C" int amigaBlitterVerifyGamePlanes(const UBYTE*,UBYTE*);
 #endif
 #include "AmigaHealthHud.h"
-#include "core/SceneDescentVerification.h"
+#include "verify/SceneDescentVerification.h"
 #include "AmigaProfile.h"
 #include "AmigaTerrainProfile.h"
 #include "DownwellCopperLists.h"

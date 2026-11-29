@@ -1,5 +1,5 @@
 #include "core/CurrencySpawnScript.h"
-#include "core/CurrencySpawnVerification.h"
+#include "verify/CurrencySpawnVerification.h"
 #include "core/CurrencyCreate.h"
 #include "core/GameMakerRandom.h"
 #include <cassert>

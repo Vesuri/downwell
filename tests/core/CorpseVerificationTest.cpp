@@ -1,4 +1,4 @@
-#include "core/CorpseVerification.h"
+#include "verify/CorpseVerification.h"
 #include <cassert>
 #include <cstdio>
 int main(){

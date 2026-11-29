@@ -1,5 +1,5 @@
 #include "core/MotionBinary64.h"
-#include "core/MotionBinary64Verification.h"
+#include "verify/MotionBinary64Verification.h"
 #include "core/GameMakerRounding.h"
 #include <cstring>
 #include <cstdio>

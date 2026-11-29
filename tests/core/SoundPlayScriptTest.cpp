@@ -1,5 +1,5 @@
 #include "core/SoundPlayScript.h"
-#include "core/SoundPlayVerification.h"
+#include "verify/SoundPlayVerification.h"
 #include <cassert>
 #include <cstdio>
 #include <vector>

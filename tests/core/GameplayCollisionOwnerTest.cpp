@@ -32,8 +32,8 @@
 #ifdef DOWNWELL_LOCAL_DRAW_CAPTURE
 namespace downwell { volatile unsigned localDrawCaptureMode=DOWNWELL_LOCAL_DRAW_CAPTURE; }
 #endif
-#include "core/RunnerBindingRevisionVerification.h"
-#include "core/ActorDrawOrderVerification.h"
+#include "verify/RunnerBindingRevisionVerification.h"
+#include "verify/ActorDrawOrderVerification.h"
 #include "core/MachineGunSourceStep.h"
 #include "core/NativeSourceBulletStep.h"
 #include "core/CurrencyHomingMath.h"
@@ -723,7 +723,7 @@ bool nativeCollisionQueries(downwell::GameplayCollisionOwner& owner,
 }
 #else
 #include "BoxBurstWorldCheck.h"
-#include "core/GameplayFieldReentryVerification.h"
+#include "verify/GameplayFieldReentryVerification.h"
 #include "core/ProjectilePublication.h"
 #include "core/WallPresentation.h"
 #include "platform/amiga/AmigaWallDamage.h"

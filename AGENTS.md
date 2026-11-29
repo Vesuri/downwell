@@ -39,7 +39,9 @@ Downwell.
 - Preserve behavior before simplifying GameMaker semantics.
 - Shared game logic belongs in `src/core`; host integration belongs in
   `src/platform/sdl`; target-only code belongs in `src/platform/amiga`.
-- Keep platform dependencies out of `src/core`.
+  Platform-independent verification code that only verify builds and tests
+  reach belongs in `src/verify`.
+- Keep platform dependencies out of `src/core` and `src/verify`.
 - The SDL build is a development reference, not an independent authority.
   Validate uncertain behavior against the Windows build and VM bytecode.
 - Prefer deterministic input/RNG replays and state checks over visual judgment.

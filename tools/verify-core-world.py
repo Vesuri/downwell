@@ -25,6 +25,7 @@ def allowed(source, dependency):
     if path.name == "SDKSettings.json" and path.parent.suffix == ".sdk":
         return True
     return (path == root / source or root / "src/core" in path.parents or
+            root / "src/verify" in path.parents or
             path in core_generated)
 
 

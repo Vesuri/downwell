@@ -38,6 +38,7 @@ def main():
         "tests/platform/amiga/AmigaCurrencyPromotionTest.cpp",
         "tests/platform/amiga/AmigaSceneRuntimeTest.cpp", "build/amiga-currency-promotion-test")]
     inputs += sorted((ROOT / "src/core").glob("*.[ch]*"))
+    inputs += sorted((ROOT / "src/verify").glob("*.[ch]*"))
     inputs += sorted((ROOT / "src/platform/amiga").glob("*.[ch]*"))
     sha = lambda path: hashlib.sha256(path.read_bytes()).hexdigest()
     manifest = {"tool": Path(__file__).name, "version": 2, "schema": 1,

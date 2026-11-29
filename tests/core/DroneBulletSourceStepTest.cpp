@@ -1,7 +1,7 @@
-#include "core/DroneBulletVerification.h"
-#include "core/DroneBulletSolidVerification.h"
-#include "core/DroneBulletInstancesVerification.h"
-#include "core/ProjectileViewRetirementVerification.h"
+#include "verify/DroneBulletVerification.h"
+#include "verify/DroneBulletSolidVerification.h"
+#include "verify/DroneBulletInstancesVerification.h"
+#include "verify/ProjectileViewRetirementVerification.h"
 #include "core/ProjectileViewInterior.h"
 #include "core/GameMakerRandom.h"
 #include <cassert>

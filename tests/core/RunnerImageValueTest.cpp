@@ -1,5 +1,5 @@
 #include "core/RunnerImageValue.h"
-#include "core/RunnerIntegerValueVerification.h"
+#include "verify/RunnerIntegerValueVerification.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

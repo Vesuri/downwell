@@ -1,7 +1,7 @@
 #ifndef DOWNWELL_AMIGA_OVERFLOW_WITNESS_H
 #define DOWNWELL_AMIGA_OVERFLOW_WITNESS_H
 #include "core/GameplayWorld.h"
-#include "core/VerificationDigest.h"
+#include "verify/VerificationDigest.h"
 
 // Verification only. Explicit endian/word-size independent observations, not
 // a hash of struct padding and not a claim to cover all runner-owned state.

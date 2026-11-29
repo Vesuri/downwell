@@ -20,7 +20,7 @@ AMIGA_SERIAL = mkdir -p tmp && exec 9>>tmp/amiga.lock && python3 tools/hold-lock
 # Define this before any prerequisite list expands it. Several host checks
 # compile multiple sources in one invocation; their .d file covers only the
 # final source and cannot replace these explicit header dependencies.
-HOST_CHECK_HEADERS := $(wildcard src/core/*.h src/platform/amiga/*.h) generated/clear-motion.inc generated/sound-durations.inc generated/sound-gains.inc generated/downwell-rising-texts.h
+HOST_CHECK_HEADERS := $(wildcard src/core/*.h src/verify/*.h src/platform/amiga/*.h) generated/clear-motion.inc generated/sound-durations.inc generated/sound-gains.inc generated/downwell-rising-texts.h
 SKIP_INTRO ?= 0
 SKIP_TO_GAME ?= 0
 SKIP_LEVEL ?= 0
@@ -141,21 +141,21 @@ test: test-moving-fx-instances test-moving-fx test-red-ball-birth
 .PHONY: test-moving-fx-instances
 test-moving-fx-instances: build/moving-fx-instances-test
 	./build/moving-fx-instances-test
-build/moving-fx-instances-test: tests/core/MovingFxInstancesTest.cpp $(wildcard src/core/*.h)
+build/moving-fx-instances-test: tests/core/MovingFxInstancesTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 .PHONY: test-moving-fx
 test-moving-fx: build/moving-fx-test
 	./build/moving-fx-test
 	python3 tools/verify-red-ball-events.py
-build/moving-fx-test: tests/core/MovingFxTest.cpp $(wildcard src/core/*.h)
+build/moving-fx-test: tests/core/MovingFxTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 test: test-compact-scenery test-compact-guns verify-gun-table
 .PHONY: test-compact-guns verify-gun-table
 test-compact-guns: build/compact-guns-test
 	./build/compact-guns-test
-build/compact-guns-test: tests/core/CompactGunsTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/compact-guns-test: tests/core/CompactGunsTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/CompactGunsTest.cpp src/core/GameMakerRandom.cpp
 # W1.7 gem streak block: every view's art stays inside its HUD stage.
@@ -173,13 +173,13 @@ verify-gun-table:
 test: test-compact-time-stop
 test-compact-time-stop: build/compact-time-stop-test
 	./build/compact-time-stop-test
-build/compact-time-stop-test: tests/core/CompactTimeStopTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/compact-time-stop-test: tests/core/CompactTimeStopTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/CompactTimeStopTest.cpp src/core/GameMakerRandom.cpp
 .PHONY: test-compact-scenery
 test-compact-scenery: build/compact-scenery-test
 	./build/compact-scenery-test
-build/compact-scenery-test: tests/core/CompactSceneryTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/compact-scenery-test: tests/core/CompactSceneryTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/CompactSceneryTest.cpp src/core/GameMakerRandom.cpp
 test: test-red-ball-step
@@ -189,28 +189,28 @@ test: test-red-ball-draw
 test-red-ball-draw: build/red-ball-draw-test
 	./build/red-ball-draw-test
 	python3 tools/verify-red-ball-events.py
-build/red-ball-draw-test: tests/core/RedBallDrawTest.cpp $(wildcard src/core/*.h)
+build/red-ball-draw-test: tests/core/RedBallDrawTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/RedBallDrawTest.cpp
 .PHONY: test-red-ball-events
 test-red-ball-events: build/red-ball-events-test
 	./build/red-ball-events-test
 	python3 tools/verify-red-ball-events.py
-build/red-ball-events-test: tests/core/RedBallEventsTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/red-ball-events-test: tests/core/RedBallEventsTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/RedBallEventsTest.cpp src/core/GameMakerRandom.cpp
 .PHONY: test-red-ball-step
 test-red-ball-step: build/red-ball-step-test
 	./build/red-ball-step-test
 	python3 tools/verify-red-ball-events.py
-build/red-ball-step-test: tests/core/RedBallStepTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/red-ball-step-test: tests/core/RedBallStepTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/RedBallStepTest.cpp src/core/GameMakerRandom.cpp
 .PHONY: test-red-ball-birth
 test-red-ball-birth: build/red-ball-birth-test
 	./build/red-ball-birth-test
 	python3 tools/verify-enemy-create.py
-build/red-ball-birth-test: tests/core/RedBallBirthTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/red-ball-birth-test: tests/core/RedBallBirthTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/RedBallBirthTest.cpp src/core/GameMakerRandom.cpp
 build/white-jelly-birth-test build/white-jelly-step-test build/white-jelly-events-test build/gameplay-white-jellies-test: src/core/SteeringEnemyBirthState.h
@@ -328,7 +328,7 @@ test: verify-wall-draw-lookup verify-runner-collision-phase verify-runner-collis
 verify-runner-collision-motion: build/runner-collision-motion-test
 	./build/runner-collision-motion-test
 
-build/runner-collision-motion-test: tests/core/RunnerCollisionMotionTest.cpp $(wildcard src/core/*.h)
+build/runner-collision-motion-test: tests/core/RunnerCollisionMotionTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ $<
 
@@ -353,7 +353,7 @@ test: test-prepared-collision-events
 .PHONY: test-prepared-collision-events
 test-prepared-collision-events: build/prepared-collision-events-test
 	./build/prepared-collision-events-test
-build/prepared-collision-events-test: tests/core/PreparedCollisionEventsTest.cpp src/core/ObjectPack.cpp $(wildcard src/core/*.h)
+build/prepared-collision-events-test: tests/core/PreparedCollisionEventsTest.cpp src/core/ObjectPack.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 verify-runner-collision-pairs: build/runner-collision-pairs-test
@@ -417,23 +417,23 @@ verify-currency-create: build/currency-create-test build/currency-spawn-script-t
 	./build/currency-create-test
 	./build/currency-spawn-script-test
 
-build/currency-gain-test: tests/core/CurrencyGainTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/currency-gain-test: tests/core/CurrencyGainTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-build/currency-free-motion-test: tests/core/CurrencyFreeMotionTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/currency-free-motion-test: tests/core/CurrencyFreeMotionTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-build/currency-homing-test: tests/core/CurrencyHomingTest.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/currency-homing-test: tests/core/CurrencyHomingTest.cpp $(wildcard src/core/*.h src/verify/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-build/currency-spawn-script-test: tests/core/CurrencySpawnScriptTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/currency-spawn-script-test: tests/core/CurrencySpawnScriptTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-build/currency-create-test: tests/core/CurrencyCreateTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/currency-create-test: tests/core/CurrencyCreateTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 test: verify-corpse-lifecycle
@@ -455,7 +455,7 @@ test: verify-corpse-expiry-owner
 verify-corpse-expiry-owner: build/corpse-expiry-owner-test
 	./build/corpse-expiry-owner-test
 
-build/corpse-expiry-owner-test: tests/core/CorpseExpiryEffectsTest.cpp $(wildcard src/core/*.h)
+build/corpse-expiry-owner-test: tests/core/CorpseExpiryEffectsTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
@@ -465,7 +465,7 @@ verify-corpse-expiry: build/corpse-expiry-test
 	python3 tools/verify-animation-metadata.py
 	./build/corpse-expiry-test
 
-build/corpse-expiry-test: tests/core/CorpseExpiryEffectTest.cpp $(wildcard src/core/*.h)
+build/corpse-expiry-test: tests/core/CorpseExpiryEffectTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -ffp-contract=off -o $@ $<
 
@@ -473,7 +473,7 @@ build/corpse-expiry-test: tests/core/CorpseExpiryEffectTest.cpp $(wildcard src/c
 verify-corpse-replay: build/corpse-verification-test
 	./build/corpse-verification-test
 
-build/corpse-verification-test: tests/core/CorpseVerificationTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/corpse-verification-test: tests/core/CorpseVerificationTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/CorpseVerificationTest.cpp src/core/GameMakerRandom.cpp
 
@@ -481,7 +481,7 @@ build/corpse-verification-test: tests/core/CorpseVerificationTest.cpp $(wildcard
 verify-corpse-effects: build/corpse-effects-test
 	./build/corpse-effects-test
 
-build/corpse-effects-test: tests/core/CorpseEffectsTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/corpse-effects-test: tests/core/CorpseEffectsTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/CorpseEffectsTest.cpp src/core/GameMakerRandom.cpp
 
@@ -494,7 +494,7 @@ verify-currency-animation: build/currency-animation-contract-test
 	python3 tools/verify-runner-image-fields.py
 	./build/currency-animation-contract-test
 
-build/currency-animation-contract-test: tests/core/CurrencyAnimationContractTest.cpp $(wildcard src/core/*.h)
+build/currency-animation-contract-test: tests/core/CurrencyAnimationContractTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -ffp-contract=off -o $@ tests/core/CurrencyAnimationContractTest.cpp
 
@@ -502,7 +502,7 @@ verify-corpse-animation: build/corpse-animation-test
 	python3 tools/verify-animation-metadata.py
 	./build/corpse-animation-test
 
-build/corpse-animation-test: tests/core/CorpseAnimationTest.cpp $(wildcard src/core/*.h)
+build/corpse-animation-test: tests/core/CorpseAnimationTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -ffp-contract=off -o $@ tests/core/CorpseAnimationTest.cpp
 
@@ -512,7 +512,7 @@ verify-corpse-creation-integration: build/corpse-creation-integration-test
 	python3 tools/verify-debris-create.py
 	./build/corpse-creation-integration-test
 
-build/corpse-creation-integration-test: tests/core/CorpseCreationIntegrationTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp
+build/corpse-creation-integration-test: tests/core/CorpseCreationIntegrationTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -ffp-contract=off -o $@ tests/core/CorpseCreationIntegrationTest.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp
 
@@ -522,7 +522,7 @@ verify-out-of-view-lifetime: build/out-of-view-lifetime-test
 	python3 tools/verify-main-room-lifetime.py
 	./build/out-of-view-lifetime-test
 
-build/out-of-view-lifetime-test: tests/core/OutOfViewLifetimeTest.cpp $(wildcard src/core/*.h)
+build/out-of-view-lifetime-test: tests/core/OutOfViewLifetimeTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/OutOfViewLifetimeTest.cpp
 
@@ -531,7 +531,7 @@ verify-corpse-motion: build/corpse-motion-test
 	python3 tools/verify-dead-body-creation.py
 	./build/corpse-motion-test
 
-build/corpse-motion-test: tests/core/CorpseMotionTest.cpp $(wildcard src/core/*.h)
+build/corpse-motion-test: tests/core/CorpseMotionTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -ffp-contract=off -o $@ tests/core/CorpseMotionTest.cpp
 
@@ -542,7 +542,7 @@ verify-consumption-blood: build/consumption-blood-test
 	python3 tools/verify-consumption-blood.py
 	./build/consumption-blood-test
 
-build/consumption-blood-test: tests/core/ConsumptionBloodEffectTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h)
+build/consumption-blood-test: tests/core/ConsumptionBloodEffectTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -ffp-contract=off -o $@ tests/core/ConsumptionBloodEffectTest.cpp src/core/GameMakerRandom.cpp
 
@@ -550,7 +550,7 @@ verify-corpse-lifecycle: build/corpse-lifecycle-test
 	python3 tools/verify-dead-body-creation.py
 	./build/corpse-lifecycle-test
 
-build/corpse-lifecycle-test: tests/core/CorpseLifecycleTest.cpp $(wildcard src/core/*.h)
+build/corpse-lifecycle-test: tests/core/CorpseLifecycleTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/CorpseLifecycleTest.cpp
 
@@ -560,7 +560,7 @@ verify-corpse-birth: build/corpse-birth-test
 	python3 tools/verify-runner-move-snap.py
 	./build/corpse-birth-test
 
-build/corpse-birth-test: tests/core/CorpseBirthTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/corpse-birth-test: tests/core/CorpseBirthTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -ffp-contract=off -o $@ tests/core/CorpseBirthTest.cpp src/core/GameMakerRandom.cpp
 
@@ -569,7 +569,7 @@ verify-dead-body-creation: build/dead-body-creation-test
 	python3 tools/verify-dead-body-creation.py
 	./build/dead-body-creation-test
 
-build/dead-body-creation-test: tests/core/DeadBodyCreationTest.cpp $(wildcard src/core/*.h)
+build/dead-body-creation-test: tests/core/DeadBodyCreationTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -ffp-contract=off -o $@ tests/core/DeadBodyCreationTest.cpp
 
@@ -592,11 +592,11 @@ build/runner-layers-test: tests/core/RunnerLayersTest.cpp src/core/RunnerLayers.
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
-build/runner-depth-changes-test: tests/core/RunnerDepthChangesTest.cpp $(wildcard src/core/*.h)
+build/runner-depth-changes-test: tests/core/RunnerDepthChangesTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
-build/runner-layer-draw-test: tests/core/RunnerLayerDrawTest.cpp $(wildcard src/core/*.h)
+build/runner-layer-draw-test: tests/core/RunnerLayerDrawTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
@@ -609,7 +609,7 @@ build/amiga-memory-copy-test: tests/platform/amiga/AmigaMemoryCopyTest.cpp src/p
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
-build/runner-layer-instances-test: tests/core/RunnerLayerInstancesTest.cpp $(wildcard src/core/*.h)
+build/runner-layer-instances-test: tests/core/RunnerLayerInstancesTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
@@ -619,7 +619,7 @@ verify-debris-draw: build/debris-draw-test
 	python3 tools/verify-effect-depths.py
 	./build/debris-draw-test
 
-build/debris-draw-test: tests/core/DebrisDrawTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/debris-draw-test: tests/core/DebrisDrawTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/DebrisDrawTest.cpp src/core/GameMakerRandom.cpp
 
@@ -628,14 +628,14 @@ verify-debris-effects: build/debris-effects-test build/debris-registered-test bu
 	./build/debris-effects-test
 	./build/debris-registered-test
 	./build/debris-registry-test
-build/debris-registry-test: tests/core/GameplayDebrisInstancesTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/debris-registry-test: tests/core/GameplayDebrisInstancesTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/GameplayDebrisInstancesTest.cpp src/core/GameMakerRandom.cpp
-build/debris-registered-test: tests/core/DebrisRegisteredLifecycleTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/debris-registered-test: tests/core/DebrisRegisteredLifecycleTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/DebrisRegisteredLifecycleTest.cpp src/core/GameMakerRandom.cpp
 
-build/debris-effects-test: tests/core/DebrisEffectsTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/debris-effects-test: tests/core/DebrisEffectsTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/DebrisEffectsTest.cpp src/core/GameMakerRandom.cpp
 
@@ -645,7 +645,7 @@ verify-debris-animation: build/debris-animation-test
 	python3 tools/verify-animation-metadata.py
 	./build/debris-animation-test
 
-build/debris-animation-test: tests/core/DebrisAnimationTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/debris-animation-test: tests/core/DebrisAnimationTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -ffp-contract=off -o $@ tests/core/DebrisAnimationTest.cpp src/core/GameMakerRandom.cpp
 
@@ -655,7 +655,7 @@ verify-debris-motion: build/debris-motion-test
 	python3 tools/verify-runner-integer-range.py
 	./build/debris-motion-test
 
-build/debris-motion-test: tests/core/DebrisMotionTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/debris-motion-test: tests/core/DebrisMotionTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -ffp-contract=off -o $@ tests/core/DebrisMotionTest.cpp src/core/GameMakerRandom.cpp
 
@@ -664,7 +664,7 @@ verify-debris-birth: build/debris-birth-test
 	python3 tools/verify-debris-create.py
 	./build/debris-birth-test
 
-build/debris-birth-test: tests/core/DebrisBirthTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/debris-birth-test: tests/core/DebrisBirthTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/DebrisBirthTest.cpp src/core/GameMakerRandom.cpp
 test: verify-smoke-motion
@@ -693,11 +693,11 @@ generated/downwell-shop-text.h: tools/generate-shop-text.py data/language.ini
 generated/downwell-shop-speech.h: generated/downwell-shop-text.h
 build/amiga-scene-runtime-test: generated/downwell-shop-speech.h
 build/gameplay-collision-owner-test: generated/downwell-shop-text.h
-build/shop-text-test: tests/core/ShopTextTest.cpp $(wildcard src/core/*.h) generated/downwell-shop-text.h
+build/shop-text-test: tests/core/ShopTextTest.cpp $(wildcard src/core/*.h src/verify/*.h) generated/downwell-shop-text.h
 	@mkdir -p build
 	$(CXX_LINK) -Isrc -Igenerated $(CXXFLAGS) -o $@ $<
 .PHONY: test-shop-text
-build/shop-parent-draw-test: tests/core/ShopParentDrawTest.cpp tests/core/ShopParentDrawChecks.h $(wildcard src/core/*.h)
+build/shop-parent-draw-test: tests/core/ShopParentDrawTest.cpp tests/core/ShopParentDrawChecks.h $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) $(CPPFLAGS) $(CXXFLAGS) -o $@ $<
 .PHONY: test-shop-parent-draw
@@ -792,14 +792,14 @@ generated/downwell-menu-text.h: tools/generate-menu-text.py data/language.ini
 	python3 tools/generate-menu-text.py
 generated/downwell-palettes.h: tools/generate-palettes.py data/data.win
 	python3 tools/generate-palettes.py
-build/pause-menu-test: tests/core/PauseMenuTest.cpp $(wildcard src/core/*.h) generated/downwell-menu-text.h generated/downwell-palettes.h
+build/pause-menu-test: tests/core/PauseMenuTest.cpp $(wildcard src/core/*.h src/verify/*.h) generated/downwell-menu-text.h generated/downwell-palettes.h
 	@mkdir -p build
 	$(CXX_LINK) -Isrc -Igenerated $(CXXFLAGS) -o $@ $<
 .PHONY: test-pause-menu
 test-pause-menu: build/pause-menu-test
 	./build/pause-menu-test
 test: test-pause-menu
-build/level-number-test: tests/core/LevelNumberTest.cpp src/core/FontPack.cpp generated/downwell-area-titles.h generated/downwell-title-glyphs.h generated/downwell-fonts.dwfn $(wildcard src/core/*.h)
+build/level-number-test: tests/core/LevelNumberTest.cpp src/core/FontPack.cpp generated/downwell-area-titles.h generated/downwell-title-glyphs.h generated/downwell-fonts.dwfn $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) $(CPPFLAGS) $(CXXFLAGS) -o $@ $< src/core/FontPack.cpp
 build/amiga-gameplay-draw-list-test build/amiga-gameplay-draw-list-replay-test: generated/downwell-title-glyphs.h
@@ -808,25 +808,25 @@ test: verify-run-controller-instances
 .PHONY: verify-run-controller-instances
 verify-run-controller-instances: build/run-controller-instances-test
 	./build/run-controller-instances-test
-build/run-controller-instances-test: tests/core/RunControllerInstancesTest.cpp $(wildcard src/core/*.h)
+build/run-controller-instances-test: tests/core/RunControllerInstancesTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) $(CPPFLAGS) $(CXXFLAGS) -o $@ $<
 verify-enemy-death-worlds: build/enemy-death-worlds-test generate-room-pack generate-object-pack generate-sprite-pack generate-precise-masks
 	python3 tools/verify-enemy-death.py
 	./build/enemy-death-worlds-test
-build/enemy-death-worlds-test: tests/core/EnemyDeathWorldsTest.cpp $(HOST_WORLD_SOURCES) src/core/GameplayWorld.cpp src/core/Replay.cpp src/core/FontPack.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc generated/downwell-area-titles.h generated/downwell-fonts.dwfn
+build/enemy-death-worlds-test: tests/core/EnemyDeathWorldsTest.cpp $(HOST_WORLD_SOURCES) src/core/GameplayWorld.cpp src/core/Replay.cpp src/core/FontPack.cpp $(wildcard src/core/*.h src/verify/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc generated/downwell-area-titles.h generated/downwell-fonts.dwfn
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ $(filter %.cpp,$^)
 verify-damage-number-worlds: build/damage-number-worlds-test generate-room-pack generate-object-pack generate-builder-pattern-pack
 	./build/damage-number-worlds-test
-build/damage-number-worlds-test: tests/core/DamageNumberWorldsTest.cpp $(HOST_WORLD_SOURCES) src/core/GameplayWorld.cpp src/core/Replay.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/damage-number-worlds-test: tests/core/DamageNumberWorldsTest.cpp $(HOST_WORLD_SOURCES) src/core/GameplayWorld.cpp src/core/Replay.cpp $(wildcard src/core/*.h src/verify/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ $(filter %.cpp,$^)
 
 .PHONY: verify-smoke-world
 verify-smoke-world: build/smoke-world-test generate-room-pack generate-object-pack generate-builder-pattern-pack
 	./build/smoke-world-test
-build/smoke-world-test: tests/core/SmokeWorldTest.cpp $(HOST_WORLD_SOURCES) src/core/GameplayWorld.cpp src/core/Replay.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/smoke-world-test: tests/core/SmokeWorldTest.cpp $(HOST_WORLD_SOURCES) src/core/GameplayWorld.cpp src/core/Replay.cpp $(wildcard src/core/*.h src/verify/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -ffp-contract=off -Isrc -o $@ $(filter %.cpp,$^)
 test: verify-effect-placement
@@ -845,11 +845,11 @@ verify-palette-effects: build/palette-effects-test build/palette-effects-backend
 	./build/palette-effects-test generated/amiga-game.dwap interleaved
 test: verify-palette-effects
 
-build/smoke-composition-test: tests/core/SmokeCompositionTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/smoke-composition-test: tests/core/SmokeCompositionTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h src/verify/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ $(filter %.cpp,$^)
 .PHONY: verify-smoke-composition
-build/smoke-composition-probes-test: tests/core/SmokeCompositionTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/smoke-composition-probes-test: tests/core/SmokeCompositionTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h src/verify/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -DDOWNWELL_PROBES -Isrc -o $@ $(filter %.cpp,$^)
 verify-smoke-composition: build/smoke-composition-test build/smoke-composition-probes-test generate-amiga-game
@@ -860,7 +860,7 @@ test: verify-smoke-composition
 verify-binary-effects: build/binary-effects-test generate-amiga-game
 	./build/binary-effects-test generated/amiga-game.dwap
 
-build/binary-effects-test: tests/core/BinaryEffectSurfaceTest.cpp $(wildcard src/core/*.h)
+build/binary-effects-test: tests/core/BinaryEffectSurfaceTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ $<
 
@@ -868,7 +868,7 @@ build/binary-effects-test: tests/core/BinaryEffectSurfaceTest.cpp $(wildcard src
 verify-effect-placement: build/effect-placement-test
 	./build/effect-placement-test
 
-build/effect-placement-test: tests/core/EffectSurfacePlacementTest.cpp $(wildcard src/core/*.h)
+build/effect-placement-test: tests/core/EffectSurfacePlacementTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ $<
 
@@ -886,28 +886,28 @@ verify-smoke-owner: build/smoke-owner-test
 test: verify-corpse-particle
 verify-corpse-particle: build/corpse-particle-test
 	./build/corpse-particle-test
-build/corpse-particle-test: tests/core/CorpseParticleTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/corpse-particle-test: tests/core/CorpseParticleTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/CorpseParticleTest.cpp src/core/GameMakerRandom.cpp
 .PHONY: verify-debris-particle
 test: verify-debris-particle
 verify-debris-particle: build/debris-particle-test
 	./build/debris-particle-test
-build/debris-particle-test: tests/core/DebrisParticleTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/debris-particle-test: tests/core/DebrisParticleTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/DebrisParticleTest.cpp src/core/GameMakerRandom.cpp
 .PHONY: verify-time-shard-particle
 test: verify-time-shard-particle
 verify-time-shard-particle: build/time-shard-particle-test
 	./build/time-shard-particle-test
-build/time-shard-particle-test: tests/core/TimeShardParticleTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc
+build/time-shard-particle-test: tests/core/TimeShardParticleTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/TimeShardParticleTest.cpp src/core/GameMakerRandom.cpp
 .PHONY: verify-eyefish-motion
 test: verify-eyefish-motion
 verify-eyefish-motion: build/eyefish-motion-test
 	./build/eyefish-motion-test
-build/eyefish-motion-test: tests/core/EyefishMotionTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/eyefish-motion-test: tests/core/EyefishMotionTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/EyefishMotionTest.cpp src/core/GameMakerRandom.cpp
 
@@ -915,28 +915,28 @@ build/eyefish-motion-test: tests/core/EyefishMotionTest.cpp $(wildcard src/core/
 test: verify-interaction-prompt
 verify-interaction-prompt: build/interaction-prompt-test
 	./build/interaction-prompt-test
-build/interaction-prompt-test: tests/core/InteractionPromptTest.cpp $(wildcard src/core/*.h)
+build/interaction-prompt-test: tests/core/InteractionPromptTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/InteractionPromptTest.cpp
 .PHONY: verify-player-box-coordinate
 test: verify-player-box-coordinate
 verify-player-box-coordinate: build/player-box-coordinate-test
 	./build/player-box-coordinate-test
-build/player-box-coordinate-test: tests/core/PlayerBoxCoordinateTest.cpp $(wildcard src/core/*.h)
+build/player-box-coordinate-test: tests/core/PlayerBoxCoordinateTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/PlayerBoxCoordinateTest.cpp
 .PHONY: verify-projectile-angle
 test: verify-projectile-angle
 verify-projectile-angle: build/projectile-angle-test
 	./build/projectile-angle-test
-build/projectile-angle-test: tests/core/ProjectileAngleTest.cpp $(wildcard src/core/*.h)
+build/projectile-angle-test: tests/core/ProjectileAngleTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/ProjectileAngleTest.cpp
 .PHONY: verify-effect-sequence-inverse
 test: verify-effect-sequence-inverse
 verify-effect-sequence-inverse: build/effect-sequence-inverse-test
 	./build/effect-sequence-inverse-test
-build/effect-sequence-inverse-test: tests/core/EffectSequenceInverseTest.cpp $(wildcard src/core/*.h)
+build/effect-sequence-inverse-test: tests/core/EffectSequenceInverseTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/EffectSequenceInverseTest.cpp
 
@@ -944,7 +944,7 @@ build/effect-sequence-inverse-test: tests/core/EffectSequenceInverseTest.cpp $(w
 test: verify-random-range-binary32
 verify-random-range-binary32: build/random-range-binary32-test
 	./build/random-range-binary32-test
-build/random-range-binary32-test: tests/core/RandomRangeBinary32Test.cpp $(wildcard src/core/*.h)
+build/random-range-binary32-test: tests/core/RandomRangeBinary32Test.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/RandomRangeBinary32Test.cpp
 
@@ -952,7 +952,7 @@ build/random-range-binary32-test: tests/core/RandomRangeBinary32Test.cpp $(wildc
 test: verify-compact-blood
 verify-compact-blood: build/compact-blood-test
 	./build/compact-blood-test
-build/compact-blood-test: tests/core/CompactBloodTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/compact-blood-test: tests/core/CompactBloodTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/CompactBloodTest.cpp src/core/GameMakerRandom.cpp
 
@@ -960,7 +960,7 @@ build/compact-blood-test: tests/core/CompactBloodTest.cpp $(wildcard src/core/*.
 test: verify-compact-balloon
 verify-compact-balloon: build/compact-balloon-test
 	./build/compact-balloon-test
-build/compact-balloon-test: tests/core/CompactBalloonTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/compact-balloon-test: tests/core/CompactBalloonTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/CompactBalloonTest.cpp src/core/GameMakerRandom.cpp
 
@@ -968,7 +968,7 @@ build/compact-balloon-test: tests/core/CompactBalloonTest.cpp $(wildcard src/cor
 test: verify-spawner-fixed
 verify-spawner-fixed: build/spawner-fixed-test
 	./build/spawner-fixed-test
-build/spawner-fixed-test: tests/core/SpawnerFixedStepTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/spawner-fixed-test: tests/core/SpawnerFixedStepTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/SpawnerFixedStepTest.cpp src/core/GameMakerRandom.cpp
 
@@ -976,7 +976,7 @@ build/spawner-fixed-test: tests/core/SpawnerFixedStepTest.cpp $(wildcard src/cor
 test: verify-red-ball-fixed
 verify-red-ball-fixed: build/red-ball-fixed-test
 	./build/red-ball-fixed-test
-build/red-ball-fixed-test: tests/core/RedBallFixedStepTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/red-ball-fixed-test: tests/core/RedBallFixedStepTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/RedBallFixedStepTest.cpp src/core/GameMakerRandom.cpp
 
@@ -984,7 +984,7 @@ build/red-ball-fixed-test: tests/core/RedBallFixedStepTest.cpp $(wildcard src/co
 test: verify-white-jelly-fixed
 verify-white-jelly-fixed: build/white-jelly-fixed-test
 	./build/white-jelly-fixed-test
-build/white-jelly-fixed-test: tests/core/WhiteJellyFixedStepTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/white-jelly-fixed-test: tests/core/WhiteJellyFixedStepTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/WhiteJellyFixedStepTest.cpp src/core/GameMakerRandom.cpp
 
@@ -992,11 +992,11 @@ build/white-jelly-fixed-test: tests/core/WhiteJellyFixedStepTest.cpp $(wildcard 
 verify-effect-birth-sequences: build/effect-birth-sequences-test
 	./build/effect-birth-sequences-test
 test: verify-effect-birth-sequences
-build/effect-birth-sequences-test: tests/core/EffectBirthSequenceTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/effect-birth-sequences-test: tests/core/EffectBirthSequenceTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/core/EffectBirthSequenceTest.cpp src/core/GameMakerRandom.cpp
 
-build/smoke-owner-test: tests/core/SmokeEffectsTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/smoke-owner-test: tests/core/SmokeEffectsTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/SmokeEffectsTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1032,7 +1032,7 @@ build/generate-clear-motion: tools/generate-clear-motion.cpp src/core/LevelClear
 generated/clear-motion.inc: build/generate-clear-motion tools/generate-clear-motion.py data/data.win data/Downwell.exe extracted/utmt-0.9.2.0/manifest.json
 	python3 tools/generate-clear-motion.py
 
-build/contact-coordinates-test: tests/core/ContactCoordinatesTest.cpp $(wildcard src/core/*.h)
+build/contact-coordinates-test: tests/core/ContactCoordinatesTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -Isrc -o $@ $<
 .PHONY: verify-contact-coordinates
@@ -1043,7 +1043,7 @@ test: verify-contact-coordinates
 generated/smoke-trig.inc: tools/export-smoke-trig.py data/Downwell.exe
 	python3 tools/export-smoke-trig.py
 
-build/smoke-trig-test: tests/core/SmokeTrigTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/smoke-trig-test: tests/core/SmokeTrigTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/SmokeTrigTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1059,10 +1059,10 @@ verify-effect-spawn: build/effect-spawn-script-test build/script-spawn-effects-t
 	python3 tools/verify-effect-spawn.py
 	./build/effect-spawn-script-test
 	./build/script-spawn-effects-test
-build/script-spawn-effects-test: tests/core/ScriptSpawnEffectsTest.cpp $(wildcard src/core/*.h)
+build/script-spawn-effects-test: tests/core/ScriptSpawnEffectsTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
-build/effect-spawn-script-test: tests/core/EffectSpawnScriptTest.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/effect-spawn-script-test: tests/core/EffectSpawnScriptTest.cpp $(wildcard src/core/*.h src/verify/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 .PHONY: verify-machine-gun-source-motion verify-bullet-solid-script verify-machine-gun-source-step
@@ -1077,10 +1077,10 @@ verify-box-destruction: build/box-destruction-test build/box-destruction-integra
 	python3 tools/verify-box-destruction.py
 	./build/box-destruction-test
 	./build/box-destruction-integration-test
-build/box-destruction-integration-test: tests/core/BoxDestructionIntegrationTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/box-destruction-integration-test: tests/core/BoxDestructionIntegrationTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/BoxDestructionIntegrationTest.cpp src/core/GameMakerRandom.cpp
-build/box-destruction-test: tests/core/BoxDestructionScriptTest.cpp $(wildcard src/core/*.h)
+build/box-destruction-test: tests/core/BoxDestructionScriptTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 verify-machine-gun-source-step: build/machine-gun-source-step-test
@@ -1094,10 +1094,10 @@ verify-drone-bullet: build/drone-bullet-source-step-test
 	python3 tools/verify-runner-alarms.py
 	python3 tools/verify-runner-image-fields.py
 	./build/drone-bullet-source-step-test
-build/drone-bullet-source-step-test: tests/core/DroneBulletSourceStepTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/drone-bullet-source-step-test: tests/core/DroneBulletSourceStepTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h src/verify/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $< src/core/GameMakerRandom.cpp
-build/machine-gun-source-step-test: tests/core/MachineGunSourceStepTest.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/machine-gun-source-step-test: tests/core/MachineGunSourceStepTest.cpp $(wildcard src/core/*.h src/verify/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 verify-bullet-solid-script: build/bullet-solid-script-test
@@ -1110,13 +1110,13 @@ verify-bullet-wall-sound: build/bullet-wall-sound-test
 	python3 tools/verify-bullet-wall-sound.py
 	./build/bullet-wall-sound-test
 
-build/bullet-wall-sound-test: tests/core/BulletWallSoundTest.cpp tests/core/BulletWallSoundChecks.h $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/bullet-wall-sound-test: tests/core/BulletWallSoundTest.cpp tests/core/BulletWallSoundChecks.h $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ tests/core/BulletWallSoundTest.cpp src/core/GameMakerRandom.cpp
 
 build/gameplay-collision-owner-test build/gameplay-collision-owner-scalar-test build/gameplay-collision-owner-snapshot-test: tests/core/BulletWallSoundChecks.h tests/core/SourceBulletSchedulingChecks.h
 
-build/bullet-solid-script-test: tests/core/BulletSolidScriptTest.cpp $(wildcard src/core/*.h)
+build/bullet-solid-script-test: tests/core/BulletSolidScriptTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 test: verify-runner-spatial-line
@@ -1125,7 +1125,7 @@ verify-runner-spatial-line: build/runner-spatial-line-test
 	python3 tools/verify-runner-line-point.py
 	./build/runner-spatial-line-test
 
-build/runner-spatial-line-test: tests/core/RunnerSpatialLineTest.cpp $(wildcard src/core/*.h)
+build/runner-spatial-line-test: tests/core/RunnerSpatialLineTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ $<
 
@@ -1136,14 +1136,14 @@ verify-machine-gun-source-motion: build/machine-gun-source-motion-test
 	python3 tools/verify-runner-effect-ranges.py
 	./build/machine-gun-source-motion-test
 
-build/machine-gun-source-motion-test: tests/core/MachineGunSourceMotionTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/machine-gun-source-motion-test: tests/core/MachineGunSourceMotionTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/MachineGunSourceMotionTest.cpp src/core/GameMakerRandom.cpp
 
 verify-smoke-direction: build/smoke-direction-test
 	./build/smoke-direction-test
 
-build/smoke-direction-test: tests/core/SmokeDirectionTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/smoke-direction-test: tests/core/SmokeDirectionTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/SmokeDirectionTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1151,7 +1151,7 @@ build/smoke-direction-test: tests/core/SmokeDirectionTest.cpp $(wildcard src/cor
 verify-smoke-distance: build/smoke-distance-test
 	./build/smoke-distance-test
 
-build/smoke-distance-test: tests/core/SmokeDistanceTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/smoke-distance-test: tests/core/SmokeDistanceTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/SmokeDistanceTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1162,7 +1162,7 @@ test: verify-time-stop-goal-contact
 verify-time-stop-goal-contact: build/time-stop-goal-contact-test
 	./build/time-stop-goal-contact-test
 
-build/time-stop-goal-contact-test: tests/core/TimeStopGoalContactTest.cpp $(wildcard src/core/*.h) generated/downwell-goal-mask.h generated/downwell-goal-mask.mask generated/downwell-time-field-mask.h generated/downwell-time-field-mask.mask
+build/time-stop-goal-contact-test: tests/core/TimeStopGoalContactTest.cpp $(wildcard src/core/*.h src/verify/*.h) generated/downwell-goal-mask.h generated/downwell-goal-mask.mask generated/downwell-time-field-mask.h generated/downwell-time-field-mask.mask
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/TimeStopGoalContactTest.cpp
 
@@ -1171,7 +1171,7 @@ test: verify-blood-goal-contact
 verify-blood-goal-contact: build/blood-goal-contact-test
 	./build/blood-goal-contact-test
 
-build/blood-goal-contact-test: tests/core/BloodGoalContactTest.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc generated/downwell-goal-mask.h generated/downwell-goal-mask.mask generated/downwell-time-field-mask.h generated/downwell-time-field-mask.mask
+build/blood-goal-contact-test: tests/core/BloodGoalContactTest.cpp $(wildcard src/core/*.h src/verify/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc generated/downwell-goal-mask.h generated/downwell-goal-mask.mask generated/downwell-time-field-mask.h generated/downwell-time-field-mask.mask
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/BloodGoalContactTest.cpp
 
@@ -1180,7 +1180,7 @@ test: verify-blood-bounds
 verify-blood-bounds: build/blood-bounds-test
 	./build/blood-bounds-test
 
-build/blood-bounds-test: tests/core/BloodCollisionBoundsTest.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/blood-bounds-test: tests/core/BloodCollisionBoundsTest.cpp $(wildcard src/core/*.h src/verify/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/BloodCollisionBoundsTest.cpp
 
@@ -1228,7 +1228,7 @@ generate-shop-profile: $(AMIGA_SCENE_TEST_TARGET) verify-shop-profile-input
 verify-random-replay: build/random-replay-test
 	DOWNWELL_VERIFY_CONTACT_PROFILE=1 ./build/random-replay-test generated/downwell-rooms.dwrm generated/downwell-objects.dwob generated/downwell-builder-patterns.dwbp
 
-build/random-replay-test: $(AMIGA_SCENE_TEST_SOURCES) $(wildcard src/core/*.h)
+build/random-replay-test: $(AMIGA_SCENE_TEST_SOURCES) $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -UNDEBUG -DDOWNWELL_AUDIT_RANDOM -o $@ $(AMIGA_SCENE_TEST_SOURCES)
 
@@ -1242,19 +1242,19 @@ verify-runner-spatial-split: build/runner-spatial-split-test build/runner-spatia
 	python3 tools/verify-runner-field-lookup.py
 	python3 tools/verify-runner-collision-bounds.py
 
-build/runner-spatial-instances-test: tests/core/RunnerSpatialInstancesTest.cpp $(wildcard src/core/*.h)
+build/runner-spatial-instances-test: tests/core/RunnerSpatialInstancesTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/core/RunnerSpatialInstancesTest.cpp
 
-build/runner-sprite-bounds-test: tests/core/RunnerSpriteBoundsTest.cpp $(wildcard src/core/*.h)
+build/runner-sprite-bounds-test: tests/core/RunnerSpriteBoundsTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/RunnerSpriteBoundsTest.cpp
 
-build/runner-place-query-test: tests/core/RunnerPlaceQueryTest.cpp $(wildcard src/core/*.h)
+build/runner-place-query-test: tests/core/RunnerPlaceQueryTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/core/RunnerPlaceQueryTest.cpp
 
-build/runner-spatial-journal-test: tests/core/RunnerSpatialJournalTest.cpp $(wildcard src/core/*.h)
+build/runner-spatial-journal-test: tests/core/RunnerSpatialJournalTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 .PHONY: test-spatial-journal
@@ -1266,11 +1266,11 @@ test: test-spatial-journal
 test: test-spatial-capacity
 test-spatial-capacity: build/runner-spatial-capacity-test
 	./build/runner-spatial-capacity-test
-build/runner-spatial-capacity-test: tests/core/RunnerSpatialCapacityTest.cpp $(wildcard src/core/*.h)
+build/runner-spatial-capacity-test: tests/core/RunnerSpatialCapacityTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
-build/terrain-row-selection-test: tests/core/TerrainRowSelectionTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h)
+build/terrain-row-selection-test: tests/core/TerrainRowSelectionTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 .PHONY: test-terrain-row-selection
@@ -1278,7 +1278,7 @@ test-terrain-row-selection: build/terrain-row-selection-test
 	./build/terrain-row-selection-test
 test: test-terrain-row-selection
 
-build/runner-spatial-split-test: tests/core/RunnerSpatialSplitTest.cpp $(wildcard src/core/*.h)
+build/runner-spatial-split-test: tests/core/RunnerSpatialSplitTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/RunnerSpatialSplitTest.cpp
 
@@ -1286,7 +1286,7 @@ build/runner-object-membership-test: tests/core/RunnerObjectMembershipTest.cpp s
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/core/RunnerObjectMembershipTest.cpp
 
-build/runner-spatial-dirty-test: tests/core/RunnerSpatialDirtyQueueTest.cpp $(wildcard src/core/*.h)
+build/runner-spatial-dirty-test: tests/core/RunnerSpatialDirtyQueueTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/core/RunnerSpatialDirtyQueueTest.cpp
 
@@ -1302,7 +1302,7 @@ generated/downwell-time-field-mask.h: generated/time-stop-masks.json tools/verif
 generated/downwell-time-field-mask.mask: generated/downwell-time-field-mask.h
 	@test -f $@ || python3 tools/verify-time-stop-masks.py --generate
 
-build/ordinary-time-field-test: tests/core/OrdinaryTimeFieldTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/downwell-time-field-mask.h generated/downwell-time-field-mask.mask generated/downwell-goal-mask.h
+build/ordinary-time-field-test: tests/core/OrdinaryTimeFieldTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/downwell-time-field-mask.h generated/downwell-time-field-mask.mask generated/downwell-goal-mask.h
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/OrdinaryTimeFieldTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1319,11 +1319,11 @@ verify-collision-masks: generate-collision-masks generate-sprite-pack build/spri
 	./build/sprite-mask-pack-test generated/downwell-sprite-masks.dwsm generated/downwell-sprites.dwsc
 	./build/runner-mask-pair-test generated/downwell-sprite-masks.dwsm generated/downwell-sprites.dwsc
 
-build/runner-mask-pair-test: tests/core/RunnerMaskPairTest.cpp $(wildcard src/core/*.h)
+build/runner-mask-pair-test: tests/core/RunnerMaskPairTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/RunnerMaskPairTest.cpp
 
-build/sprite-mask-pack-test: tests/core/SpriteMaskPackTest.cpp $(wildcard src/core/*.h)
+build/sprite-mask-pack-test: tests/core/SpriteMaskPackTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/SpriteMaskPackTest.cpp
 
@@ -1349,7 +1349,7 @@ test: verify-gameplay-time-change-registration
 verify-gameplay-time-change-registration: build/gameplay-time-change-registration-test
 	./build/gameplay-time-change-registration-test
 
-build/gameplay-time-change-registration-test: tests/core/GameplayTimeChangeRegistrationTest.cpp $(wildcard src/core/*.h)
+build/gameplay-time-change-registration-test: tests/core/GameplayTimeChangeRegistrationTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/core/GameplayTimeChangeRegistrationTest.cpp
 
@@ -1358,14 +1358,14 @@ test: verify-gameplay-time-shard-registration
 verify-gameplay-time-shard-registration: build/gameplay-time-shard-registration-test
 	./build/gameplay-time-shard-registration-test
 
-build/gameplay-time-shard-registration-test: tests/core/GameplayTimeShardRegistrationTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/gameplay-time-shard-registration-test: tests/core/GameplayTimeShardRegistrationTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/GameplayTimeShardRegistrationTest.cpp src/core/GameMakerRandom.cpp
 
 verify-time-change-effects: build/time-change-effects-test
 	./build/time-change-effects-test
 
-build/time-change-effects-test: tests/core/TimeChangeEffectsTest.cpp $(wildcard src/core/*.h)
+build/time-change-effects-test: tests/core/TimeChangeEffectsTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/core/TimeChangeEffectsTest.cpp
 
@@ -1393,7 +1393,7 @@ verify-damage-profile: generated/smoke-trig.inc generated/narrow-atan-q64.inc ge
 .PHONY: verify-forced-player-jump
 verify-forced-player-jump: build/forced-player-jump-test
 	./build/forced-player-jump-test
-build/forced-player-jump-test: tests/core/ForcedPlayerJumpTest.cpp $(wildcard src/core/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/forced-player-jump-test: tests/core/ForcedPlayerJumpTest.cpp $(wildcard src/core/*.h src/verify/*.h) generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/core/ForcedPlayerJumpTest.cpp src/core/GameMakerRandom.cpp
 test: verify-player-damage-number
@@ -1401,7 +1401,7 @@ test: verify-damage-number-text
 .PHONY: verify-damage-number-text
 verify-damage-number-text: build/damage-number-text-test
 	./build/damage-number-text-test
-build/damage-number-text-test: tests/core/DamageNumberTextTest.cpp $(wildcard src/core/*.h)
+build/damage-number-text-test: tests/core/DamageNumberTextTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/core/DamageNumberTextTest.cpp
 test: verify-player-damage-numbers
@@ -1411,7 +1411,7 @@ verify-foreground-effect-order: build/foreground-effect-order-test
 	python3 tools/verify-effect-depths.py
 	python3 tools/verify-runner-field-draw.py
 	./build/foreground-effect-order-test
-build/foreground-effect-order-test: tests/core/ForegroundEffectOrderTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/downwell-goal-mask.h generated/downwell-time-field-mask.h
+build/foreground-effect-order-test: tests/core/ForegroundEffectOrderTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/downwell-goal-mask.h generated/downwell-time-field-mask.h
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/ForegroundEffectOrderTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1419,7 +1419,7 @@ build/foreground-effect-order-test: tests/core/ForegroundEffectOrderTest.cpp $(w
 verify-player-damage-numbers: build/player-damage-numbers-test
 	./build/player-damage-numbers-test
 
-build/player-damage-numbers-test: tests/core/PlayerDamageNumbersTest.cpp $(wildcard src/core/*.h)
+build/player-damage-numbers-test: tests/core/PlayerDamageNumbersTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/PlayerDamageNumbersTest.cpp
 
@@ -1429,7 +1429,7 @@ verify-player-damage-number: build/player-damage-number-test
 	python3 tools/verify-effect-depths.py
 	./build/player-damage-number-test
 
-build/player-damage-number-test: tests/core/PlayerDamageNumberTest.cpp $(wildcard src/core/*.h)
+build/player-damage-number-test: tests/core/PlayerDamageNumberTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/PlayerDamageNumberTest.cpp
 
@@ -1438,7 +1438,7 @@ verify-player-damage: build/player-damage-test
 	python3 tools/verify-typical-player-damage.py
 	./build/player-damage-test
 
-build/player-damage-test: tests/core/PlayerDamageTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/downwell-goal-mask.h generated/downwell-time-field-mask.h
+build/player-damage-test: tests/core/PlayerDamageTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/downwell-goal-mask.h generated/downwell-time-field-mask.h
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/PlayerDamageTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1447,7 +1447,7 @@ verify-typical-player-damage: build/typical-player-damage-test
 	python3 tools/verify-typical-player-damage.py
 	./build/typical-player-damage-test
 
-build/typical-player-damage-test: tests/core/TypicalPlayerDamageTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/downwell-goal-mask.h generated/downwell-time-field-mask.h
+build/typical-player-damage-test: tests/core/TypicalPlayerDamageTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/downwell-goal-mask.h generated/downwell-time-field-mask.h
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/TypicalPlayerDamageTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1455,7 +1455,7 @@ build/typical-player-damage-test: tests/core/TypicalPlayerDamageTest.cpp $(wildc
 verify-time-stop-effects: build/time-stop-effects-test
 	./build/time-stop-effects-test
 
-build/time-stop-effects-test: tests/core/TimeStopEffectsTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/time-stop-effects-test: tests/core/TimeStopEffectsTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/TimeStopEffectsTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1463,7 +1463,7 @@ build/time-stop-effects-test: tests/core/TimeStopEffectsTest.cpp $(wildcard src/
 verify-portable-atan: build/portable-atan-test
 	./build/portable-atan-test
 
-build/portable-atan-test: tests/core/PortableAtanTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/portable-atan-test: tests/core/PortableAtanTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/PortableAtanTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1490,11 +1490,11 @@ verify-direction-value: build/direction-value-test
 	python3 tools/verify-runner-direction-value.py
 	./build/direction-value-test
 
-build/direction-value-test: tests/core/RunnerDirectionValueTest.cpp $(wildcard src/core/*.h)
+build/direction-value-test: tests/core/RunnerDirectionValueTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ $<
 
-build/point-direction-test: tests/core/RunnerPointDirectionTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/point-direction-test: tests/core/RunnerPointDirectionTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/RunnerPointDirectionTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1502,7 +1502,7 @@ build/point-direction-test: tests/core/RunnerPointDirectionTest.cpp $(wildcard s
 verify-time-shard-burst: build/time-shard-burst-test
 	./build/time-shard-burst-test
 
-build/time-shard-burst-test: tests/core/TimeShardBurstTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/time-shard-burst-test: tests/core/TimeShardBurstTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/TimeShardBurstTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1512,7 +1512,7 @@ verify-limbo-shard: build/limbo-shard-test
 	python3 tools/verify-limbo-shard.py
 	./build/limbo-shard-test
 
-build/limbo-shard-test: tests/core/LimboShardTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/limbo-shard-test: tests/core/LimboShardTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/LimboShardTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1520,7 +1520,7 @@ build/limbo-shard-test: tests/core/LimboShardTest.cpp $(wildcard src/core/*.h) s
 verify-time-shard-effects: build/time-shard-effects-test
 	./build/time-shard-effects-test
 
-build/time-shard-effects-test: tests/core/TimeShardEffectsTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/time-shard-effects-test: tests/core/TimeShardEffectsTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/TimeShardEffectsTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1530,7 +1530,7 @@ verify-time-shard-animation: build/time-shard-animation-test
 	python3 tools/verify-animation-metadata.py
 	./build/time-shard-animation-test
 
-build/time-shard-animation-test: tests/core/TimeShardAnimationTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/time-shard-animation-test: tests/core/TimeShardAnimationTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/TimeShardAnimationTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1539,7 +1539,7 @@ verify-time-shard-motion: build/time-shard-motion-test
 	python3 tools/verify-runner-integer-range.py
 	./build/time-shard-motion-test
 
-build/time-shard-motion-test: tests/core/TimeShardMotionTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/time-shard-motion-test: tests/core/TimeShardMotionTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/TimeShardMotionTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1577,7 +1577,7 @@ build/native-enemy-alarm-roster-test: tests/core/NativeEnemyAlarmRosterTest.cpp 
 verify-native-enemy-alarm-roster: build/native-enemy-alarm-roster-test
 	./build/native-enemy-alarm-roster-test
 test: verify-native-enemy-alarm-roster
-build/terrain-ownership-runs-test: tests/core/TerrainOwnershipRunsTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h)
+build/terrain-ownership-runs-test: tests/core/TerrainOwnershipRunsTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -1585,16 +1585,16 @@ verify-terrain-ownership-runs: build/terrain-ownership-runs-test
 	./build/terrain-ownership-runs-test
 .PHONY: verify-terrain-ownership-runs
 .PHONY: verify-terrain-source-records
-build/terrain-publication-clock-test: tests/core/TerrainPublicationClockTest.cpp $(wildcard src/core/*.h)
+build/terrain-publication-clock-test: tests/core/TerrainPublicationClockTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
-build/terrain-birth-records-test: tests/core/TerrainBirthRecordsTest.cpp $(wildcard src/core/*.h)
+build/terrain-birth-records-test: tests/core/TerrainBirthRecordsTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
-build/native-terrain-source-records-test: tests/core/NativeTerrainSourceRecordsTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h)
+build/native-terrain-source-records-test: tests/core/NativeTerrainSourceRecordsTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
-build/native-terrain-unbound-span-test: tests/core/NativeTerrainUnboundSpanTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h)
+build/native-terrain-unbound-span-test: tests/core/NativeTerrainUnboundSpanTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 verify-terrain-source-records: build/terrain-publication-clock-test build/terrain-birth-records-test build/native-terrain-source-records-test build/native-terrain-unbound-span-test
@@ -1603,10 +1603,10 @@ verify-terrain-source-records: build/terrain-publication-clock-test build/terrai
 	./build/native-terrain-source-records-test
 	./build/native-terrain-unbound-span-test
 .PHONY: verify-terrain-read-census
-build/terrain-read-census-off: tests/core/TerrainReadCensusTest.cpp $(wildcard src/core/*.h)
+build/terrain-read-census-off: tests/core/TerrainReadCensusTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
-build/terrain-read-census-on: tests/core/TerrainReadCensusTest.cpp $(wildcard src/core/*.h)
+build/terrain-read-census-on: tests/core/TerrainReadCensusTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_TERRAIN_READ_CENSUS -o $@ $<
 verify-terrain-read-census: build/terrain-read-census-off build/terrain-read-census-on
@@ -1615,7 +1615,7 @@ verify-terrain-read-census: build/terrain-read-census-off build/terrain-read-cen
 	python3 -B tests/test_terrain_read_census.py
 test: verify-terrain-ownership-runs
 
-build/runner-logical-layer-order-test: tests/core/RunnerLogicalLayerOrderTest.cpp $(wildcard src/core/*.h)
+build/runner-logical-layer-order-test: tests/core/RunnerLogicalLayerOrderTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
@@ -1638,12 +1638,12 @@ verify-gameplay-collision-owner: build/gameplay-collision-owner-test build/gamep
 
 build/gameplay-collision-owner-test build/gameplay-collision-owner-scalar-test build/gameplay-collision-owner-snapshot-test: tests/core/RegisteredSkeletonThrowChecks.h
 
-build/gameplay-collision-owner-test: tests/core/GameplayCollisionOwnerTest.cpp tests/core/ScheduledBoxEffectsCheck.h tests/core/GeneratedSourceBirthChecks.h src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h)
+build/gameplay-collision-owner-test: tests/core/GameplayCollisionOwnerTest.cpp tests/core/ScheduledBoxEffectsCheck.h tests/core/GeneratedSourceBirthChecks.h src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
 FRAME_WORK_TEST_SOURCES = tests/core/GameplayCollisionOwnerTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp
-build/frame-work-test: $(FRAME_WORK_TEST_SOURCES) $(wildcard src/core/*.h tests/core/*.h)
+build/frame-work-test: $(FRAME_WORK_TEST_SOURCES) $(wildcard src/core/*.h src/verify/*.h tests/core/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_FRAME_WORK_TEST -o $@ $(FRAME_WORK_TEST_SOURCES)
 .PHONY: test-frame-work
@@ -1662,16 +1662,16 @@ test: test-gameplay-frame
 # Native enemy updates cross-checked against the walks they replace, and
 # the reference enemy updates they replace.
 build/gameplay-collision-owner-reference-enemies-test: CXXFLAGS += -DDOWNWELL_REFERENCE_ENEMY_UPDATES
-build/gameplay-collision-owner-reference-enemies-test: tests/core/GameplayCollisionOwnerTest.cpp tests/core/ScheduledBoxEffectsCheck.h tests/core/GeneratedSourceBirthChecks.h tests/core/RegisteredSkeletonThrowChecks.h src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h)
+build/gameplay-collision-owner-reference-enemies-test: tests/core/GameplayCollisionOwnerTest.cpp tests/core/ScheduledBoxEffectsCheck.h tests/core/GeneratedSourceBirthChecks.h tests/core/RegisteredSkeletonThrowChecks.h src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 build/gameplay-collision-owner-audit-test: CXXFLAGS += -DDOWNWELL_AUDIT_ENEMY_UPDATES
-build/gameplay-collision-owner-audit-test: tests/core/GameplayCollisionOwnerTest.cpp tests/core/ScheduledBoxEffectsCheck.h tests/core/GeneratedSourceBirthChecks.h tests/core/RegisteredSkeletonThrowChecks.h src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h)
+build/gameplay-collision-owner-audit-test: tests/core/GameplayCollisionOwnerTest.cpp tests/core/ScheduledBoxEffectsCheck.h tests/core/GeneratedSourceBirthChecks.h tests/core/RegisteredSkeletonThrowChecks.h src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
 build/gameplay-external-collision-contract-test: CXXFLAGS += -DDOWNWELL_EXTERNAL_COLLISION_BACKEND
-build/gameplay-external-collision-contract-test build/gameplay-full-collision-contract-test: tests/core/GameplayCollisionContractTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h)
+build/gameplay-external-collision-contract-test build/gameplay-full-collision-contract-test: tests/core/GameplayCollisionContractTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 .PHONY: test-gameplay-collision-contract
@@ -1693,7 +1693,7 @@ test-native-collision-source-span: build/native-collision-source-span-test
 	./build/native-collision-source-span-test
 test: test-native-collision-source-span
 
-build/gameplay-room-views-reference-test: tests/core/GameplayCollisionOwnerTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h)
+build/gameplay-room-views-reference-test: tests/core/GameplayCollisionOwnerTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_REFERENCE_ROOM_VIEWS -o $@ $(filter %.cpp,$^)
 .PHONY: verify-room-views
@@ -1703,7 +1703,7 @@ verify-room-views: build/gameplay-collision-owner-test build/gameplay-room-views
 	cmp build/room-views-default.txt build/room-views-reference.txt
 test: verify-room-views
 
-build/gameplay-local-draw-capture-test: tests/core/GameplayCollisionOwnerTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h)
+build/gameplay-local-draw-capture-test: tests/core/GameplayCollisionOwnerTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_LOCAL_DRAW_CAPTURE=2 -o $@ $(filter %.cpp,$^)
 build/native-draw-capture-test: tests/core/NativeDrawCaptureTest.cpp src/core/NativeInstanceTable.h
@@ -1714,11 +1714,11 @@ verify-local-draw-capture: build/native-draw-capture-test build/gameplay-local-d
 	./build/native-draw-capture-test
 	./build/gameplay-local-draw-capture-test
 
-build/gameplay-collision-owner-scalar-test: tests/core/GameplayCollisionOwnerTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h)
+build/gameplay-collision-owner-scalar-test: tests/core/GameplayCollisionOwnerTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_SCALAR_TERRAIN_OWNERSHIP=1 -o $@ $(filter %.cpp,$^)
 
-build/gameplay-collision-owner-snapshot-test: tests/core/GameplayCollisionOwnerTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h)
+build/gameplay-collision-owner-snapshot-test: tests/core/GameplayCollisionOwnerTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -DDOWNWELL_TERRAIN_SNAPSHOT_CALLBACKS=1 -o $@ $(filter %.cpp,$^)
 
@@ -1731,18 +1731,18 @@ verify-sound-play: build/sound-play-script-test
 	python3 tools/verify-sound-play.py
 	./build/sound-play-script-test
 
-build/sound-play-script-test: tests/core/SoundPlayScriptTest.cpp $(wildcard src/core/*.h)
+build/sound-play-script-test: tests/core/SoundPlayScriptTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
-build/time-field-wind-test: tests/core/TimeFieldWindTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/time-field-wind-test: tests/core/TimeFieldWindTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
 verify-time-shard-lifecycle: build/time-shard-lifecycle-test
 	./build/time-shard-lifecycle-test
 
-build/time-shard-lifecycle-test: tests/core/TimeShardLifecycleTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/time-shard-lifecycle-test: tests/core/TimeShardLifecycleTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/TimeShardLifecycleTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1750,7 +1750,7 @@ build/time-shard-lifecycle-test: tests/core/TimeShardLifecycleTest.cpp $(wildcar
 verify-time-shard-birth: build/time-shard-birth-test
 	./build/time-shard-birth-test
 
-build/time-shard-birth-test: tests/core/TimeShardBirthTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/time-shard-birth-test: tests/core/TimeShardBirthTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/TimeShardBirthTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1762,7 +1762,7 @@ verify-dither-above: build/dither-above-step-test
 	python3 tools/verify-runner-instance-ids.py
 	./build/dither-above-step-test
 
-build/dither-above-step-test: tests/core/DitherAboveStepTest.cpp $(wildcard src/core/*.h)
+build/dither-above-step-test: tests/core/DitherAboveStepTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/DitherAboveStepTest.cpp
 
@@ -1783,7 +1783,7 @@ build/amiga-entry-mask-test: tests/platform/amiga/AmigaEntryMaskTest.cpp src/pla
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/platform/amiga/AmigaEntryMaskTest.cpp
 
-build/entry-dither-test: tests/core/EntryDitherTest.cpp $(wildcard src/core/*.h)
+build/entry-dither-test: tests/core/EntryDitherTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/EntryDitherTest.cpp
 
@@ -1825,7 +1825,7 @@ test: verify-player-wall-response-binary64
 verify-player-wall-response-binary64: build/player-wall-response-binary64-test
 	./build/player-wall-response-binary64-test
 
-build/player-wall-response-binary64-test: tests/core/PlayerWallResponseBinary64Test.cpp $(wildcard src/core/*.h)
+build/player-wall-response-binary64-test: tests/core/PlayerWallResponseBinary64Test.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/PlayerWallResponseBinary64Test.cpp
 
@@ -1834,7 +1834,7 @@ test: verify-player-gravity-binary64
 verify-player-gravity-binary64: build/player-gravity-binary64-test
 	./build/player-gravity-binary64-test
 
-build/player-gravity-binary64-test: tests/core/PlayerGravityBinary64Test.cpp $(wildcard src/core/*.h)
+build/player-gravity-binary64-test: tests/core/PlayerGravityBinary64Test.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/PlayerGravityBinary64Test.cpp
 
@@ -1843,7 +1843,7 @@ test: verify-goal-field-bounds
 verify-goal-field-bounds: build/goal-field-bounds-test
 	./build/goal-field-bounds-test
 
-build/goal-field-bounds-test: tests/core/GoalFieldBoundsTest.cpp $(wildcard src/core/*.h) generated/downwell-goal-mask.h generated/downwell-goal-mask.mask
+build/goal-field-bounds-test: tests/core/GoalFieldBoundsTest.cpp $(wildcard src/core/*.h src/verify/*.h) generated/downwell-goal-mask.h generated/downwell-goal-mask.mask
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/core/GoalFieldBoundsTest.cpp
 
@@ -1860,7 +1860,7 @@ test: verify-blood-owner
 verify-blood-owner: build/blood-owner-test
 	./build/blood-owner-test
 
-build/blood-owner-test: tests/core/BloodEffectsTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/blood-owner-test: tests/core/BloodEffectsTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/BloodEffectsTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1870,14 +1870,14 @@ verify-blood-effect: build/blood-effect-test
 	python3 tests/blood-angle-art-test.py
 	./build/blood-effect-test
 
-build/blood-effect-test: tests/core/BloodEffectTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/blood-effect-test: tests/core/BloodEffectTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/BloodEffectTest.cpp src/core/GameMakerRandom.cpp
 
 verify-smoke-effect: build/smoke-effect-test
 	./build/smoke-effect-test
 
-build/smoke-effect-test: tests/core/SmokeEffectTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/smoke-effect-test: tests/core/SmokeEffectTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/SmokeEffectTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1885,7 +1885,7 @@ build/smoke-effect-test: tests/core/SmokeEffectTest.cpp $(wildcard src/core/*.h)
 verify-smoke-motion: build/smoke-motion-test
 	./build/smoke-motion-test
 
-build/smoke-motion-test: tests/core/SmokeMotionTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
+build/smoke-motion-test: tests/core/SmokeMotionTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp generated/smoke-trig.inc generated/narrow-atan-q64.inc generated/narrow-trig-q64.inc
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/SmokeMotionTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1893,7 +1893,7 @@ build/smoke-motion-test: tests/core/SmokeMotionTest.cpp $(wildcard src/core/*.h)
 verify-smoke-birth: build/smoke-birth-test
 	./build/smoke-birth-test
 
-build/smoke-birth-test: tests/core/SmokeBirthTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/smoke-birth-test: tests/core/SmokeBirthTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/SmokeBirthTest.cpp src/core/GameMakerRandom.cpp
 
@@ -1901,7 +1901,7 @@ build/smoke-birth-test: tests/core/SmokeBirthTest.cpp $(wildcard src/core/*.h) s
 verify-flash-effects: build/flash-effects-test
 	./build/flash-effects-test
 
-build/flash-effects-test: tests/core/FlashBallEffectsTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/flash-effects-test: tests/core/FlashBallEffectsTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ $< src/core/GameMakerRandom.cpp
 
@@ -1910,7 +1910,7 @@ test: verify-skeleton-effect-bursts
 verify-skeleton-effect-bursts: build/skeleton-effect-bursts-test
 	./build/skeleton-effect-bursts-test
 
-build/skeleton-effect-bursts-test: tests/core/SkeletonEffectBurstsTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/skeleton-effect-bursts-test: tests/core/SkeletonEffectBurstsTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ $< src/core/GameMakerRandom.cpp
 
@@ -1919,7 +1919,7 @@ test: verify-skeleton-encounter
 verify-skeleton-encounter: build/skeleton-encounter-test
 	./build/skeleton-encounter-test
 
-build/skeleton-encounter-test: tests/core/SkeletonEncounterTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/skeleton-encounter-test: tests/core/SkeletonEncounterTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ $< src/core/GameMakerRandom.cpp
 
@@ -1932,13 +1932,13 @@ verify-skeleton-publication: build/skeleton-publication-test
 	python3 tools/verify-bone-events.py
 	./build/skeleton-publication-test
 
-build/skeleton-publication-test: tests/core/SkeletonPublicationTest.cpp $(wildcard src/core/*.h)
+build/skeleton-publication-test: tests/core/SkeletonPublicationTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ $<
 
 build/gameplay-collision-owner-test build/gameplay-collision-owner-scalar-test build/gameplay-collision-owner-snapshot-test: tests/core/QuietSkeletonEffects.h tests/core/ScheduledBoxEffectsCheck.h tests/core/SkeletonSoundChecks.h
 
-build/skeleton-actor-test: tests/core/SkeletonActorTest.cpp tests/core/SkeletonSoundChecks.h $(wildcard src/core/*.h) src/core/PlayerMotion.cpp
+build/skeleton-actor-test: tests/core/SkeletonActorTest.cpp tests/core/SkeletonSoundChecks.h $(wildcard src/core/*.h src/verify/*.h) src/core/PlayerMotion.cpp
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ $< src/core/PlayerMotion.cpp
 
@@ -1948,7 +1948,7 @@ verify-blast-actor: build/blast-actor-test
 	python3 tools/verify-blast-actor.py
 	./build/blast-actor-test
 
-build/blast-actor-test: tests/core/BlastActorTest.cpp $(wildcard src/core/*.h)
+build/blast-actor-test: tests/core/BlastActorTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ $<
 
@@ -1990,7 +1990,7 @@ test: verify-runner-image-value
 verify-runner-image-value: build/runner-image-value-test
 	./build/runner-image-value-test
 
-build/runner-image-value-test: tests/core/RunnerImageValueTest.cpp src/core/RunnerImageValue.h src/core/RunnerIntegerValueVerification.h src/core/MotionBinary64.h
+build/runner-image-value-test: tests/core/RunnerImageValueTest.cpp src/core/RunnerImageValue.h src/verify/RunnerIntegerValueVerification.h src/core/MotionBinary64.h
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -Isrc -o $@ tests/core/RunnerImageValueTest.cpp
 
@@ -2011,7 +2011,7 @@ verify-bone-publication: build/bone-publication-test
 	python3 tools/verify-bone-events.py
 	./build/bone-publication-test
 
-build/bone-publication-test: tests/core/BonePublicationTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/bone-publication-test: tests/core/BonePublicationTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ tests/core/BonePublicationTest.cpp src/core/GameMakerRandom.cpp
 
@@ -2027,21 +2027,21 @@ build/random-binary64-test: tests/core/RandomBinary64Test.cpp src/core/RandomBin
 verify-bone-projectile: build/bone-projectile-test
 	./build/bone-projectile-test
 
-build/bone-projectile-test: tests/core/BoneProjectileTest.cpp src/core/BoneProjectile.h src/core/BoneMotion.h src/core/RandomBinary64.h src/core/MotionBinary64.h src/core/MotionBinary64Verification.h src/core/BoneProjectileReference.h src/core/GameMakerRounding.h src/core/GameMakerRandom.cpp
+build/bone-projectile-test: tests/core/BoneProjectileTest.cpp src/core/BoneProjectile.h src/core/BoneMotion.h src/core/RandomBinary64.h src/core/MotionBinary64.h src/verify/MotionBinary64Verification.h src/core/BoneProjectileReference.h src/core/GameMakerRounding.h src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ tests/core/BoneProjectileTest.cpp src/core/GameMakerRandom.cpp
 
 verify-bone-motion: build/bone-motion-test
 	./build/bone-motion-test
 
-build/bone-motion-test: tests/core/BoneMotionTest.cpp src/core/BoneMotion.h src/core/MotionBinary64.h src/core/MotionBinary64Verification.h src/core/BoneProjectileReference.h src/core/GameMakerRounding.h
+build/bone-motion-test: tests/core/BoneMotionTest.cpp src/core/BoneMotion.h src/core/MotionBinary64.h src/verify/MotionBinary64Verification.h src/core/BoneProjectileReference.h src/core/GameMakerRounding.h
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ tests/core/BoneMotionTest.cpp
 
 verify-motion-binary64: build/motion-binary64-test
 	./build/motion-binary64-test
 
-build/motion-binary64-test: tests/core/MotionBinary64Test.cpp src/core/MotionBinary64.h src/core/MotionBinary64Verification.h src/core/GameMakerRounding.h
+build/motion-binary64-test: tests/core/MotionBinary64Test.cpp src/core/MotionBinary64.h src/verify/MotionBinary64Verification.h src/core/GameMakerRounding.h
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -ffp-contract=off -Isrc -o $@ tests/core/MotionBinary64Test.cpp
 
@@ -2064,7 +2064,7 @@ verify-catacomb-symbols: build/catacomb-symbols-test build/builder-common-dispat
 	./build/builder-common-dispatch-test
 	./build/box-create-script-test
 
-build/box-create-script-test: tests/core/BoxCreateScriptTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h)
+build/box-create-script-test: tests/core/BoxCreateScriptTest.cpp src/core/GameMakerRandom.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -2165,7 +2165,7 @@ build/enemy-motion-math-test: tests/core/EnemyMotionMathTest.cpp src/core/PixelC
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/EnemyMotionMathTest.cpp
 
-build/standard-bullet-test: tests/core/StandardBulletStepTest.cpp $(wildcard src/core/*.h)
+build/standard-bullet-test: tests/core/StandardBulletStepTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/StandardBulletStepTest.cpp
 
@@ -2455,7 +2455,7 @@ build/consumables-test: tests/core/ConsumablesTest.cpp src/core/PlayerMotion.cpp
 test-consumables: build/consumables-test
 	./build/consumables-test
 .PHONY: test-shop-inventory
-build/shop-inventory-test: tests/core/ShopInventoryTest.cpp tests/core/ShopPurchaseChecks.h $(wildcard src/core/*.h)
+build/shop-inventory-test: tests/core/ShopInventoryTest.cpp tests/core/ShopPurchaseChecks.h $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 test-shop-inventory: build/shop-inventory-test
@@ -2477,7 +2477,7 @@ build/startup-options: FORCE_STARTUP_OPTIONS
 
 $(OBJECTS): build/startup-options
 
-build/generate-field-spans: tools/generate-field-spans.cpp $(wildcard src/core/*.h)
+build/generate-field-spans: tools/generate-field-spans.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Isrc -Wall -Wextra -Wpedantic $< -o $@
 
@@ -2485,7 +2485,7 @@ generated/downwell-field-spans.h: build/generate-field-spans
 	@mkdir -p generated
 	./build/generate-field-spans $@
 
-build/generate-field-images: tools/generate-field-images.cpp generated/downwell-field-spans.h $(wildcard src/core/*.h)
+build/generate-field-images: tools/generate-field-images.cpp generated/downwell-field-spans.h $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc -std=c++17 -O2 -ffp-contract=off -o $@ $<
 
@@ -2493,7 +2493,7 @@ generated/amiga-field-images.bin: build/generate-field-images tools/generate-fie
 	python3 tools/generate-field-images.py
 
 .PHONY: verify-prepared-time-fields
-build/generate-field-columns: tools/generate-field-columns.cpp $(wildcard src/core/*.h)
+build/generate-field-columns: tools/generate-field-columns.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc -std=c++17 -O2 -ffp-contract=off -o $@ $<
 
@@ -2525,11 +2525,11 @@ build/bitmap-copy-plan-test: tests/platform/amiga/BitmapCopyPlanTest.cpp src/pla
 .PHONY: verify-bitmap-copy-plan
 verify-bitmap-copy-plan: build/bitmap-copy-plan-test
 	./build/bitmap-copy-plan-test
-build/field-columns-test: tests/platform/amiga/AmigaFieldColumnsTest.cpp $(wildcard src/core/*.h) $(wildcard src/platform/amiga/*.h) generated/downwell-field-columns.h
+build/field-columns-test: tests/platform/amiga/AmigaFieldColumnsTest.cpp $(wildcard src/core/*.h src/verify/*.h) $(wildcard src/platform/amiga/*.h) generated/downwell-field-columns.h
 	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $<
 verify-field-columns: build/field-columns-test generated/amiga-field-columns.bin
 	./build/field-columns-test generated/amiga-field-columns.bin
-build/field-composite-test: tests/platform/amiga/AmigaFieldCompositeTest.cpp $(wildcard src/core/*.h) $(wildcard src/platform/amiga/*.h) generated/downwell-field-columns.h
+build/field-composite-test: tests/platform/amiga/AmigaFieldCompositeTest.cpp $(wildcard src/core/*.h src/verify/*.h) $(wildcard src/platform/amiga/*.h) generated/downwell-field-columns.h
 	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $<
 .PHONY: verify-field-composite
 verify-field-composite: build/field-composite-test
@@ -2541,7 +2541,7 @@ build/analyze-field-layouts: tools/analyze-field-layouts.cpp generated/downwell-
 analyze-field-layouts: build/analyze-field-layouts
 	./build/analyze-field-layouts
 
-build/prepared-time-fields-test: tests/platform/amiga/AmigaPreparedTimeFieldsTest.cpp $(wildcard src/core/*.h) $(wildcard src/platform/amiga/*.h) generated/amiga-field-images.bin generated/downwell-field-columns.h
+build/prepared-time-fields-test: tests/platform/amiga/AmigaPreparedTimeFieldsTest.cpp $(wildcard src/core/*.h src/verify/*.h) $(wildcard src/platform/amiga/*.h) generated/amiga-field-images.bin generated/downwell-field-columns.h
 	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $<
 verify-prepared-time-fields: build/prepared-time-fields-test
 	./build/prepared-time-fields-test
@@ -2573,7 +2573,7 @@ run: generate-room-pack generate-object-pack generate-sprite-pack generate-colli
 
 
 .PHONY: verify-room-layer-catalog
-build/prepared-empty-room-test: tests/core/PreparedEmptyRoomLayersTest.cpp src/core/RoomPack.cpp $(wildcard src/core/*.h)
+build/prepared-empty-room-test: tests/core/PreparedEmptyRoomLayersTest.cpp src/core/RoomPack.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 .PHONY: verify-prepared-empty-room
@@ -2605,7 +2605,7 @@ $(ROOM_TEST_TARGET): $(ROOM_TEST_SOURCES)
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(ROOM_TEST_SOURCES)
 
-$(ROOM_PACK_TEST_TARGET): $(ROOM_PACK_TEST_SOURCES) $(wildcard src/core/*.h)
+$(ROOM_PACK_TEST_TARGET): $(ROOM_PACK_TEST_SOURCES) $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(ROOM_PACK_TEST_SOURCES)
 
@@ -2613,7 +2613,7 @@ $(OBJECT_PACK_TEST_TARGET): $(OBJECT_PACK_TEST_SOURCES)
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(OBJECT_PACK_TEST_SOURCES)
 
-$(SPRITE_PACK_TEST_TARGET): $(SPRITE_PACK_TEST_SOURCES) $(wildcard src/core/*.h)
+$(SPRITE_PACK_TEST_TARGET): $(SPRITE_PACK_TEST_SOURCES) $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(SPRITE_PACK_TEST_SOURCES)
 
@@ -2659,7 +2659,7 @@ $(PLAYER_CONTROLS_TEST_TARGET): tests/core/PlayerControlsTest.cpp src/core/Playe
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/PlayerControlsTest.cpp
 
-build/gameplay-player-step-test: tests/core/GameplayPlayerStepTest.cpp $(wildcard src/core/*.h) src/core/PlayerMotion.cpp src/core/GameMakerRandom.cpp generated/downwell-goal-mask.mask
+build/gameplay-player-step-test: tests/core/GameplayPlayerStepTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/PlayerMotion.cpp src/core/GameMakerRandom.cpp generated/downwell-goal-mask.mask
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/GameplayPlayerStepTest.cpp src/core/PlayerMotion.cpp src/core/GameMakerRandom.cpp
 
@@ -2773,7 +2773,7 @@ build/amiga-coverage-word-test: tests/platform/amiga/AmigaCoverageWordTest.cpp s
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaCoverageWordTest.cpp src/platform/amiga/AmigaRenderer.c
 
-$(PORT_REPLAY_REFERENCE_TARGET): $(PORT_REPLAY_REFERENCE_SOURCES) $(wildcard src/core/*.h)
+$(PORT_REPLAY_REFERENCE_TARGET): $(PORT_REPLAY_REFERENCE_SOURCES) $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(PORT_REPLAY_REFERENCE_SOURCES)
 
@@ -2894,7 +2894,7 @@ generated/amiga-hud.dwap: tools/generate-amiga-hud.py
 	tools/generate-amiga-hud.py
 
 .PHONY: verify-prepared-ammo-dividers
-build/prepared-ammo-renderer-test: $(AMIGA_RENDERER_TEST_SOURCES) $(wildcard src/platform/amiga/*.h) $(wildcard src/core/*.h) generated/amiga-ammo-dividers.h generated/downwell-field-spans.h
+build/prepared-ammo-renderer-test: $(AMIGA_RENDERER_TEST_SOURCES) $(wildcard src/platform/amiga/*.h) $(wildcard src/core/*.h src/verify/*.h) generated/amiga-ammo-dividers.h generated/downwell-field-spans.h
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_AMMO_DAMAGE_RANGE -DDOWNWELL_PREPARED_AMMO_DIVIDERS -o $@ $(AMIGA_RENDERER_TEST_SOURCES)
 verify-prepared-ammo-dividers: build/prepared-ammo-renderer-test generate-amiga-game
@@ -2923,7 +2923,7 @@ verify-ammo-complete-probe: build/ammo-complete-witness generated/amiga-ammo-com
 
 generated/amiga-ammo-factored.h: tools/probe-ammo-complete.py generated/amiga-hud.dwap
 	python3 tools/probe-ammo-complete.py --factored
-build/factored-ammo-renderer-test: $(AMIGA_RENDERER_TEST_SOURCES) $(wildcard src/platform/amiga/*.h) $(wildcard src/core/*.h) generated/amiga-ammo-dividers.h generated/downwell-field-spans.h generated/amiga-ammo-factored.h
+build/factored-ammo-renderer-test: $(AMIGA_RENDERER_TEST_SOURCES) $(wildcard src/platform/amiga/*.h) $(wildcard src/core/*.h src/verify/*.h) generated/amiga-ammo-dividers.h generated/downwell-field-spans.h generated/amiga-ammo-factored.h
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_AMMO_DAMAGE_RANGE -DDOWNWELL_PREPARED_AMMO_DIVIDERS -DDOWNWELL_AMMO_FACTORED=2 -o $@ $(AMIGA_RENDERER_TEST_SOURCES)
 .PHONY: verify-factored-ammo-hud
@@ -3595,7 +3595,7 @@ verify-wall-background:
 test: verify-spatial-publication-counters
 verify-spatial-publication-counters: build/spatial-publication-counters-test
 	./build/spatial-publication-counters-test
-build/spatial-publication-counters-test: tests/core/SpatialPublicationCountersTest.cpp $(wildcard src/core/*.h)
+build/spatial-publication-counters-test: tests/core/SpatialPublicationCountersTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
@@ -3652,7 +3652,7 @@ build/phase-sampling-test: tests/core/PhaseSamplingTest.cpp src/core/Profile.h
 test: test-compact-membership
 test-compact-membership: build/compact-membership-test
 	./build/compact-membership-test
-build/compact-membership-test: tests/core/CompactMembershipTest.cpp $(wildcard src/core/*.h)
+build/compact-membership-test: tests/core/CompactMembershipTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
@@ -3660,7 +3660,7 @@ build/compact-membership-test: tests/core/CompactMembershipTest.cpp $(wildcard s
 test: test-direct-layer-identity
 test-direct-layer-identity: build/direct-layer-identity-test
 	./build/direct-layer-identity-test
-build/direct-layer-identity-test: tests/core/DirectLayerIdentityTest.cpp $(wildcard src/core/*.h)
+build/direct-layer-identity-test: tests/core/DirectLayerIdentityTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $<
 
@@ -3698,7 +3698,7 @@ SOUND_COVERAGE_ROUTES := world-one-v185-tour hard-mode-death-v76-tour hard-mode-
 # tests/data/sound-routes/<route>.summary (DOWNWELL_WRITE_SOUND_ROUTES=1
 # rewrites them; tools/sound-inventory.py reads them).
 .PHONY: test-sound-routes
-build/amiga-front-end-sound-test: tests/platform/amiga/AmigaFrontEndSoundTest.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/PlayerMotion.cpp src/platform/amiga/AmigaSceneRuntime.h tests/core/SoundRequestLog.h $(wildcard src/core/*.h) generated/sound-durations.inc generated/sound-gains.inc
+build/amiga-front-end-sound-test: tests/platform/amiga/AmigaFrontEndSoundTest.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/PlayerMotion.cpp src/platform/amiga/AmigaSceneRuntime.h tests/core/SoundRequestLog.h $(wildcard src/core/*.h src/verify/*.h) generated/sound-durations.inc generated/sound-gains.inc
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaFrontEndSoundTest.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/PlayerMotion.cpp
 test-sound-routes: build/amiga-front-end-sound-test generate-room-pack generate-object-pack generate-builder-pattern-pack $(AMIGA_SCENE_TEST_TARGET)
@@ -3732,7 +3732,7 @@ install-data-converter:
 generated/amiga-sfx.bin: tools/pack-amiga-sfx.py build/install-data/DownwellInstallData docs/sound-inventory.md tools/sfx-bank-policy.json
 	python3 tools/pack-amiga-sfx.py
 generated/amiga-sfx.h generated/amiga-sfx.json: generated/amiga-sfx.bin
-build/paula-mixer-test: tests/platform/amiga/PaulaMixerTest.cpp tests/platform/amiga/PaulaModel.h tests/platform/amiga/PaulaProbeSchedule.h src/platform/amiga/PaulaMixer.h $(wildcard src/core/*.h)
+build/paula-mixer-test: tests/platform/amiga/PaulaMixerTest.cpp tests/platform/amiga/PaulaModel.h tests/platform/amiga/PaulaProbeSchedule.h src/platform/amiga/PaulaMixer.h $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p $(@D)
 	$(CXX_LINK) -Isrc -Itests/platform/amiga $(CXXFLAGS) -o $@ tests/platform/amiga/PaulaMixerTest.cpp
 .PHONY: test-paula-mixer verify-amiga-paula-mixer
@@ -3753,7 +3753,7 @@ verify-amiga-paula-mixer: build/paula-mixer-test generated/amiga-sfx.bin
 test: verify-compact-room-effects
 verify-compact-room-effects: build/compact-room-effects-test
 	./build/compact-room-effects-test
-build/compact-room-effects-test: tests/core/CompactRoomEffectsTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+build/compact-room-effects-test: tests/core/CompactRoomEffectsTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/CompactRoomEffectsTest.cpp src/core/GameMakerRandom.cpp
 
@@ -3761,6 +3761,6 @@ build/compact-room-effects-test: tests/core/CompactRoomEffectsTest.cpp $(wildcar
 test: verify-binary32-timeline
 verify-binary32-timeline: build/binary32-timeline-test
 	./build/binary32-timeline-test
-build/binary32-timeline-test: tests/core/Binary32TimelineTest.cpp $(wildcard src/core/*.h)
+build/binary32-timeline-test: tests/core/Binary32TimelineTest.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/Binary32TimelineTest.cpp

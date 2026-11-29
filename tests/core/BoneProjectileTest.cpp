@@ -1,7 +1,7 @@
 #include "core/BoneProjectile.h"
 #include "core/BoneProjectileReference.h"
 #include "core/GameMakerRandom.h"
-#include "core/MotionBinary64Verification.h"
+#include "verify/MotionBinary64Verification.h"
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>

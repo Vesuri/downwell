@@ -1,4 +1,4 @@
-#include "core/PlayerDeathVerification.h"
+#include "verify/PlayerDeathVerification.h"
 #include <cstdio>
 int main() {
     const auto first = downwell::verifyPlayerDeath();

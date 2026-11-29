@@ -15,7 +15,7 @@
 #include "core/TimeShardDraw.h"
 #include "core/PackedMaskIntersection.h"
 #if defined(DOWNWELL_BOB_VERIFY) || defined(DOWNWELL_DRAW_ORDER_AUDIT)
-#include "core/ActorDrawOrderVerification.h"
+#include "verify/ActorDrawOrderVerification.h"
 extern "C" { volatile unsigned gDownwellActorOrderChecks,gDownwellActorOrderFailures; }
 #endif
 

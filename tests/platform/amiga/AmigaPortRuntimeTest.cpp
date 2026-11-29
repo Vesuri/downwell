@@ -1,6 +1,6 @@
 #include "platform/amiga/AmigaPortRuntime.h"
-#include "core/GemVerification.h"
-#include "core/MachineGunVerification.h"
+#include "verify/GemVerification.h"
+#include "verify/MachineGunVerification.h"
 #include "platform/amiga/AmigaActorChannels.h"
 #include "core/PortReplay.h"
 #include "core/Replay.h"

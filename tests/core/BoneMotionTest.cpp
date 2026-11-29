@@ -1,6 +1,6 @@
 #include "core/BoneMotion.h"
 #include "core/BoneProjectileReference.h"
-#include "core/MotionBinary64Verification.h"
+#include "verify/MotionBinary64Verification.h"
 #include <cstring>
 #include <cstdlib>
 #include <cstdio>

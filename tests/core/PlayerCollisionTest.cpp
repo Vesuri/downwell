@@ -1,6 +1,6 @@
 #include "core/PlayerCollision.h"
 #include "core/SolidCollision.h"
-#include "core/FixedCollisionRoundingVerification.h"
+#include "verify/FixedCollisionRoundingVerification.h"
 #include "core/PreparedUnitSpriteBounds.h"
 #include "core/PlayerBoxContact.h"
 #include <cmath>

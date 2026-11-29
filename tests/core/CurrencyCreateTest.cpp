@@ -1,5 +1,5 @@
 #include "core/CurrencyCreate.h"
-#include "core/CurrencyCreateVerification.h"
+#include "verify/CurrencyCreateVerification.h"
 #include "core/GameMakerRandom.h"
 #include <cassert>
 #include <cstring>
