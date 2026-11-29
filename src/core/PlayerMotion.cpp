@@ -400,8 +400,14 @@ PlayerMotionDelta PlayerMotion::step(const downwell::Input& rawInput, bool contr
             ammo_ -= gunConsumption_;
             shotDelay_ = static_cast<unsigned>(gunRof_ < 0 ? -gunRof_ : gunRof_);
             if (gunRof_ < 0) nonAuto_ = true;
-            // stammo <= 0 after the shot: stammo = 0 and nonAuto = 1.
-            if (ammo_ <= 0) { ammo_ = 0; nonAuto_ = true; }
+            // stammo <= 0 after the shot: scrRisingText(plx, ply, emptyText),
+            // stammo = 0, noChargeMsg = 1 and nonAuto = 1. The later empty
+            // clicks of this flight raise no second "EMPTY!".
+            if (ammo_ <= 0) {
+                ammo_ = 0; nonAuto_ = true;
+                if (!noChargeMessage_) ++emptyMessages_;
+                noChargeMessage_ = true;
+            }
         } else {
             if (speedY_ > 0 || (speedY_ == 0 && gravityRemainder_ > 0)) {
                 speedY_ = 0;

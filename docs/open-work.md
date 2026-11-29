@@ -148,9 +148,22 @@ route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
     press that is neither a wall kick nor the hard-landing re-jump fires
     the gun in the original. The port holds such a press back until fire is
     released (`GardenMotion`). Confirmed on the Windows build (29.11.2026):
-    the gun fires in the garden. Bring the garden bullets, the gunshot
-    sounds, the recharge on landing and the grass reaction into the front
-    end.
+    the gun fires in the garden, and the HUD (health, gems, the ammo gauge
+    and count) is drawn there too (persistent `objControlerN`, no room
+    check in `scrDrawHud`). The machine gun at level 0 is in force:
+    `bulletRanged` 261 with the 603 muzzle, sound 18 (low-ammo blip 90),
+    `scrSShake(2, 3)` on `camMain`, a `bulletCasing` that is itself a
+    bullet (`scrBulCheckSolid`: it dies on a floor or live grass), the
+    emptying shot's smoke, "EMPTY!" and sound 26, and the landing
+    recharge (111 effect, sound 27, `scrSShake(1, 2)`). Bullets hit
+    `objWall_n` (foliage, 29) and the well's `objInvisWall`s (rock, 34/35);
+    one bullet lays an `objGrass` down (`objHp` 1, `sprGrassLay` 634, no
+    mask); the bench, trees and well ignore bullets. Plan: a core garden
+    gun on a private RNG (the front end draws no game RNG), then a wide
+    garden display like gameplay's: the HUD-format overlay (HUD in the
+    side panels, effects in the aperture, pen 3 masking the edges), the
+    foreground on the scrolled plane and the sky redrawn per frame on the
+    other odd plane (three moving layers, two scroll registers).
 17. **Disappearing gems leave white outlines.** A gem about to vanish skips
     its Draw every other update (`dflash`, `objCurrency` Step and Draw). On
     those updates the Amiga shows the gems as white outlines with black
@@ -219,6 +232,11 @@ Seen on the Windows build (29.11.2026):
     backdrop owner `objBgNightsky` only follows the view (its Step), so
     find the draw that alternates (the moon's object or its room layer)
     before changing the front end.
+31. **The emptying shot's smoke.** On the shot that spends the last
+    charge `scrPlayerShootN` also emits two `fxSmoke` puffs (315 and 225,
+    speed 4) at the player; the compact world only plays sound 26 there.
+    Their RNG draws change every route that empties the gun, so add them
+    together with a route re-search.
 
 ### WM. Music (deferred)
 
