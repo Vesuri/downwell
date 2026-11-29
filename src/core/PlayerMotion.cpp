@@ -330,11 +330,11 @@ PlayerMotionDelta PlayerMotion::step(const downwell::Input& rawInput, bool contr
             if (movement < -fixedOne) movement = -fixedOne;
             if (movement > fixedOne) movement = fixedOne;
             const long nextX = x_ + movement;
-            // place_meeting rounds the moved mask like the upward probe below
-            // (opt-in; the gameplay adapter still truncates).
-            const int nextPixelX = roundedHorizontal_
-                ? static_cast<int>(downwell::roundGameMakerQ8(nextX + collisionOriginX_ * 256L) - collisionOriginX_)
-                : fixedToPixel(nextX);
+            // scrWallCol's place_meeting rounds the moved mask like the upward
+            // probe below. Truncating let x creep to .5-.9 of the last free
+            // pixel, where the rounded jump probe met the wall (W1.15).
+            const int nextPixelX = static_cast<int>(
+                downwell::roundGameMakerQ8(nextX + collisionOriginX_ * 256L) - collisionOriginX_);
             if (solidMaskAt(nextPixelX, pixelY_)) {
                 speedX_ = 0;
                 horizontalCollision = true;

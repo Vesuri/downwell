@@ -93,7 +93,10 @@ int main(int argc,char** argv){
     downwell::BuilderPatternPack patterns(pb.data(),pb.size());downwell::PackedRoom room;
     require(rooms.findRoom(11,room),"main room");
     downwell::OwnedTerrainFixture terrain;
-    if(overflowTape)std::printf("OVERFLOW_CONFIG seed=%u route=%u\n",amigaOverflowSeed,amigaOverflowRoute);
+    // DOWNWELL_OVERFLOW_ROUTE re-searches the pinned route after a motion change.
+    const unsigned overflowRoute=std::getenv("DOWNWELL_OVERFLOW_ROUTE")?
+        unsigned(std::atoi(std::getenv("DOWNWELL_OVERFLOW_ROUTE"))):amigaOverflowRoute;
+    if(overflowTape)std::printf("OVERFLOW_CONFIG seed=%u route=%u\n",amigaOverflowSeed,overflowRoute);
     AmigaPortRuntime game(300,false,1201-176,true,{},{},{},&terrain);game.initializeEntryInput(false);
     LiveSceneWorld live(patterns,objects);live.bind(game,rooms,room,false,nativeEntryCheckpoint(overflowTape?amigaOverflowSeed:2));
     downwell::EffectMaskAssets assets;require(assets.bind(ab.data(),ab.size()),"effect assets");
@@ -156,7 +159,7 @@ int main(int argc,char** argv){
     }
     AmigaGameplayDrawList list;downwell::CurrencySmokeComposition oracle,remainder;
     downwell::PaletteEffectSurface<> projected;unsigned promoted=0;
-    unsigned empty=0,raster=0,mixed=0,overflow=0,covered=0,shaded=0,maxSmoke=0,maxDebris=0;
+    unsigned maxParts=0,empty=0,raster=0,mixed=0,overflow=0,covered=0,shaded=0,maxSmoke=0,maxDebris=0;
     unsigned partial=0,shadePartial=0,overlapChecks=0;
     if(census)std::puts("frame,visible_gems,smoke,debris,entry,promoted,parts,shade_pixels_changed,dead");
     for(unsigned tick=1;tick<=1800;++tick){
@@ -164,7 +167,7 @@ int main(int argc,char** argv){
         auto input=downwell::gameplayContactProfileInput(game.tick(),240+game.player().offsetX(),
             176+game.player().offsetY(),downwell::gameplayContactProfilePhase);
         if(overflowTape)require(downwell::gameplayEncounterProfileInput(game.tick(),240+game.player().offsetX(),
-            176+game.player().offsetY(),amigaOverflowRoute,input),"ordinary pinned overflow inputs");
+            176+game.player().offsetY(),overflowRoute,input),"ordinary pinned overflow inputs");
         game.step(downwell::packReplayInput(input));parityFrame=tick-1;
         if(generation)for(unsigned i=fragmentsBefore;i<live.builder.fragmentCount();++i)
             generationCensus(tick,patterns,live.fragments[i]);
@@ -275,6 +278,7 @@ int main(int argc,char** argv){
                 tick,hidden,clipped,untouched,before,after);
         }
         if(parts>8)++overflow;
+        if(parts>maxParts)maxParts=parts;
         if(census)std::printf("%u,%u,%u,%u,%u,%u,%u,%u,%u\n",tick,visible,smoke,debris,
             unsigned(list.entryCoverVisible),unsigned(hardware),parts,unsigned(shadeChanged),unsigned(game.dead()));
         if(!hardware){
@@ -336,6 +340,7 @@ int main(int argc,char** argv){
         list.count=0;list.entryCoverVisible=true;
         require(!list.promoteCurrency(game,vx,vy,assets,frames)&&!list.count,"entry-cover fallback");
     }
+    if(overflowTape)std::printf("OVERFLOW_PARTS max=%u frames=%u\n",maxParts,overflow);
     if(overflowTape){
         require(overflow>0,"natural pinned tape exercises sprite-channel overflow");
         require(overlapChecks==1,"nine-gem overlap pixel fixture executed");

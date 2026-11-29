@@ -748,10 +748,10 @@ void testWorldOneSlice(const char* roomPath, const char* objectPath, const char*
     // period (variant/40). Shots draw RNG, so every policy change reshuffles
     // the whole route; DOWNWELL_SLICE_VARIANT sweeps them (and
     // DOWNWELL_SLICE_OUTPUT redirects the tape) when re-searching.
-    // Default autopilot variants: the plain world-one route (re-searched
-    // when frog and shard motion changed), hard-mode-death and the spray
-    // profile route.
-    const unsigned defaultVariant=hardRoute||std::getenv("DOWNWELL_SLICE_SPRAY")?119u:9u;
+    // Default autopilot variants: the plain world-one route and
+    // hard-mode-death (both re-searched when the wall test started rounding,
+    // W1.15), and the spray profile route.
+    const unsigned defaultVariant=std::getenv("DOWNWELL_SLICE_SPRAY")?119u:hardRoute?102u:332u;
     const unsigned variant=std::getenv("DOWNWELL_SLICE_VARIANT")?unsigned(std::atoi(std::getenv("DOWNWELL_SLICE_VARIANT"))):defaultVariant;
     const bool hover=!std::getenv("DOWNWELL_SLICE_NO_HOVER");
     const bool shopTour=std::getenv("DOWNWELL_SLICE_SHOP_TOUR")!=nullptr;

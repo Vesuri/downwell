@@ -100,7 +100,6 @@ private:
             return GardenGround::landing(x + self.originX_, minimumY + self.originY_) - self.originY_;
         }, this);
         motion_.configureCollisionOrigin(originX_, originY_);
-        motion_.configureRoundedHorizontal(true);
     }
 
     PlayerMotion motion_{true, 0};

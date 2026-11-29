@@ -8,9 +8,9 @@ out=tmp/ownership
 mkdir -p "$out"
 packs="generated/downwell-rooms.dwrm generated/downwell-objects.dwob generated/downwell-builder-patterns.dwbp"
 fail=0
-for route in world-one world-one-v185-tour hard-mode-death hard-mode-death-v76-tour hard-mode-death-v30 \
-    hard-mode-death-v114 hard-mode-death-v101-tour hard-mode-death-v17-tour \
-    upgrade-0-18-v13 upgrade-5-9-v73 upgrade-3-v9 upgrade-11-v5 upgrade-8-v9 upgrade-15-v2 upgrade-1-v5-shot upgrade-17-v9 upgrade-22-v94 upgrade-12-v0; do
+for route in world-one world-one-v258-tour world-one-v173-tour world-one-v39-tour hard-mode-death \
+    hard-mode-death-v52-tour hard-mode-death-v115 hard-mode-death-v17 \
+    upgrade-0-18-v2 upgrade-5-9-v184 upgrade-3-v2 upgrade-11-v2 upgrade-8-v2 upgrade-15-v2 upgrade-1-v2-shot upgrade-17-v2 upgrade-22-v2 upgrade-12-v2; do
   hard=; case $route in hard*) hard=1;; esac
   for mode in owned unowned; do
     unowned=; [ $mode = unowned ] && unowned=1

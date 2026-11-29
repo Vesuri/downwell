@@ -2400,6 +2400,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
             },
             [this](unsigned i) { return retireBreakable(i); });
         if(!boxesRetired){run_.effectsSucceeded=false;return {};}
+        if(!retireNewBulletsOutsideView(viewTop,bulletStepLastLifetime)){run_.effectsSucceeded=false;return {};}
     }
     if(registeredActorEndStep_&&!registeredActorEndStep_(registeredActorEndStepContext_,viewTop)){run_.effectsSucceeded=false;return {};}
     if(!guns_.empty()&&(!retireCompactGuns(viewTop)||!drawCompactGunTexts()))return {};
@@ -3612,6 +3613,22 @@ bool GameplayWorld::burstFire(){
     if(int(burstCount_)<gun.burstAmount){burstAlarm_=gun.burstRate;++burstCount_;}
     else burstCount_=0;
     return run_.effectsSucceeded;
+}
+
+// Every bullet's End Step runs scrOutofview and scrBulletOov. A bullet stepped
+// this update already took the same test after its move; one born during this
+// Step (a shot from the player's Step) takes it here, or it would survive to
+// draw its Step's random_range next update.
+bool GameplayWorld::retireNewBulletsOutsideView(long viewTopQ12,std::uint32_t lastSteppedLifetime){
+    for(unsigned i=0;i<bulletSlotEnd_;++i){auto& bullet=bullets_[i];
+        if(!bullet.active||bullet.destroyRequested||bullet.lifetimeId<=lastSteppedLifetime)continue;
+        const auto& y=bullet.kind==BulletState::legacy?bullet.trajectory.y:bullet.shot.y;
+        if(!downwell::fractionalBulletOutsideView(y,176,viewTopQ12,284))continue;
+        const bool retired=bulletLifecycle_.hasOwner()?markBulletDestroyed({bullet.identitySlot,bullet.lifetimeId}):
+            retireBulletOwnership(bullet);
+        if(!retired)return false;
+    }
+    return true;
 }
 
 bool GameplayWorld::advanceBulletAnimation(BulletState& bullet){

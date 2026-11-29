@@ -3044,6 +3044,7 @@ private:
     bool retireEnemyOwnership(EnemyState& enemy);
     bool clearEnemyOwnership();
     bool retireBulletOwnership(BulletState& bullet);
+    bool retireNewBulletsOutsideView(long viewTopQ12,std::uint32_t lastSteppedLifetime);
     bool stepBulletEffect(BulletState& bullet,long generationCameraY,bool& bulletChanged);
     bool clearBulletOwnership();
     // Normal gameplay reads camMain's published pixel position. Preserve the

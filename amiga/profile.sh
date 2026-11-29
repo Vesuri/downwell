@@ -165,7 +165,9 @@ case "$mode" in
       mkdir -p .run
       printf '[stats]\nhardUnlocked="1.000000"\n[option]\nhardMode="1.000000"\n' > .run/route-save.ini
       export DOWNWELL_ROUTE_DEATH=1 VERIFY_SAVE="$PWD/.run/route-save.ini"
-      ready_marker=DOWNWELL_WORLD_ONE_RESULTS_READY
+      # The results end at the bar's completion sound, or at the unlock
+      # notice when the run's gems reach a goal.
+      ready_marker='DOWNWELL_WORLD_ONE_\(RESULTS\|UNLOCK\)_READY'
     fi
     if [[ -n ${ROUTE_END_TICK:-} ]]; then
       [[ $ROUTE_END_TICK =~ ^[1-9][0-9]*$ ]] || { echo "ROUTE_END_TICK must be a tick" >&2; exit 1; }

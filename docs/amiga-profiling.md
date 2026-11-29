@@ -718,10 +718,10 @@ this selector as well: host composition alone does not prove sprite DMA.
 
 For a natural channel-overflow and shade-subtraction workload, run
 `./build/amiga-currency-promotion-test --overflow --census`. This uses ordinary
-startup seed 87 and encounter input route 34, not injected currency or changed
+startup seed 87 and encounter input route 344, not injected currency or changed
 RNG state. `make test-amiga-currency-promotion` runs both tapes. Reproduce its
 source replay independently with
-`DOWNWELL_ENCOUNTER_PROFILE_SEARCH=1 DOWNWELL_ENCOUNTER_CASE=87:34 make verify-contact-profile`.
+`DOWNWELL_ENCOUNTER_PROFILE_SEARCH=1 DOWNWELL_ENCOUNTER_CASE=87:344 make verify-contact-profile`.
 The shared route helper is checked against the search's original button
 formula, including entrance boundaries. CSV rows include required sprite parts,
 death state and actual shade pixel changes: the latter compares the unshaded

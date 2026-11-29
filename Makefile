@@ -3686,13 +3686,13 @@ test: verify-terrain-ownership
 # W1.9 upgrade routes: upgrade-<ids>-v<variant> picks the first offered ID of
 # the list at each clear (DOWNWELL_SLICE_PICK) and checks those upgrades'
 # effects instead of the default route's coverage.
-UPGRADE_ROUTES := upgrade-0-18-v13 upgrade-5-9-v73 upgrade-3-v9 upgrade-11-v5 upgrade-8-v9 upgrade-15-v2 upgrade-1-v5-shot upgrade-17-v9 upgrade-22-v94 upgrade-12-v0
+UPGRADE_ROUTES := upgrade-0-18-v2 upgrade-5-9-v184 upgrade-3-v2 upgrade-11-v2 upgrade-8-v2 upgrade-15-v2 upgrade-1-v2-shot upgrade-17-v2 upgrade-22-v2 upgrade-12-v2
 # W2.6 coverage routes: other slice variants (DOWNWELL_SLICE_VARIANT; -tour
 # adds DOWNWELL_SLICE_SHOP_TOUR, a climb onto the shop's cases after the
 # visit; -shot adds DOWNWELL_SLICE_MODULE_SHOT, shooting a resting gun
 # module down with Reverse Engineering), picked so that every world-1 sound the core requests plays on some
 # route. The pause menu's sounds are on the native menus route.
-SOUND_COVERAGE_ROUTES := world-one-v185-tour hard-mode-death-v76-tour hard-mode-death-v30 hard-mode-death-v114 hard-mode-death-v101-tour hard-mode-death-v17-tour \
+SOUND_COVERAGE_ROUTES := world-one-v258-tour world-one-v173-tour world-one-v39-tour hard-mode-death-v52-tour hard-mode-death-v115 hard-mode-death-v17 \
 	$(UPGRADE_ROUTES)
 # W2.3 sound routes: each route's SoundRequests summary against
 # tests/data/sound-routes/<route>.summary (DOWNWELL_WRITE_SOUND_ROUTES=1

@@ -143,17 +143,6 @@ RNG, and the host reference keeps the pre-W1.14 walk straight into the well
 Every world-1 upgrade works in play, each on an `upgrade-<ids>-v<variant>`
 route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 
-15. **Jumping against a wall can be cancelled.** `PlayerMotion` tests a
-    horizontal move at the truncated pixel, so pushing into a wall lets x
-    creep to .5-.9 of the last free pixel. The upward probe rounds as
-    `place_meeting` does, meets the wall, and the jump's `ysp` becomes the
-    ceiling response (zero) in the same Step. In the original, `scrWallCol`'s
-    rounded test stops x below .5, so the jump goes ahead. W1.14 gives the
-    garden the rounded horizontal test (`configureRoundedHorizontal`);
-    gameplay keeps truncation, because changing it moves every gameplay
-    route. Confirmed on the Windows build (29.11.2026): the player never
-    sticks to a wall, and jumping while pushing into one always succeeds.
-    Switch gameplay to the rounded test and search the routes again.
 16. **Garden gun.** No room check stops `scrPlayerShootN` in `rmMenu`, and
     the garden's `objGrass` is a `parentShootableThing`, so an airborne
     press that is neither a wall kick nor the hard-landing re-jump fires
@@ -204,11 +193,13 @@ Reported from a play session on the Amiga (27.11.2026; the user's screen
 recording `Screen Recording 2026-11-27 at 15.05.49.mov`, times in it):
 
 23. **Stuck inside a wall without a jump (1:56).** The player can end up
-    inside a wall and then cannot jump. Probably item 15's truncated
-    horizontal test; check that first.
+    inside a wall and then cannot jump. The original never sticks to a wall
+    (checked 29.11.2026). The truncated horizontal test that let x creep
+    into the last free pixel now rounds like `scrWallCol`; check on the
+    Amiga whether this is gone.
 24. **The laser sight may cost too much (2:19).** Play felt slower with the
     laser sight, though the host was under load. Measure the laser route
-    (`upgrade-12-v155`, W3.14) before changing anything.
+    (`upgrade-12-v2`, W3.14) before changing anything.
 25. **The shop selector gem is cut off at the top (2:44).**
 26. **Garbage or torn frames over the shop's item preview (2:47).** Either
     stale data is drawn over the preview or it takes long enough to show
@@ -421,9 +412,9 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     - hard mode (`ROUTE=hard-mode-death`, to its death in 1-3 and the
       results), last measured before the fixed-point work; re-measure;
     - the upgrade routes that add per-update work (`UPGRADE_ROUTES`: Hot
-      Casing `upgrade-8-v17`, Heart Balloon `upgrade-15-v2`, Gunpowder and
-      Drone `upgrade-5-9-v53`, Rocket Jump `upgrade-0-18-v58`, the laser
-      `upgrade-12-v155`);
+      Casing `upgrade-8-v2`, Heart Balloon `upgrade-15-v2`, Gunpowder and
+      Drone `upgrade-5-9-v184`, Rocket Jump `upgrade-0-18-v2`, the laser
+      `upgrade-12-v2`);
     - side rooms: the spray route reaches the first side room's time-stop
       field (875–1009); still to cover are a torch room and gem high with a
       `gemChunk`'s gems on screen. Room speed 30 makes 25 updates per second
