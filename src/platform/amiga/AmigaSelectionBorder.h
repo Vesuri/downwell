@@ -36,17 +36,8 @@ public:
         pixels = 0;
         if (!target || frame.borderRow < 0 || frame.borderRow > 36) return false;
         if (matches(target, pack, end, frame)) return true;
-#ifndef DOWNWELL_REFERENCE_SELECTION_STRIPS
         if(!AmigaSelectionBorderPrepared::render(target,pack,end,frame.area,frame.borderRow))return false;
         pixels=AmigaSelectionLayer::width*AmigaSelectionLayer::height;
-#else
-        unsigned count = 0;
-        frame.borders([&](int area, int image, int x, int y) {
-            commands_[count++] = {downwell::levelBorderSprite(area), unsigned(image),
-                                 x, y - frame.tileY, -1};
-        });
-        if (!layer_.render(target, pack, end, commands_, count, pixels)) return false;
-#endif
         target_ = target; pack_ = pack; end_ = end;
         area_ = frame.area; row_ = frame.borderRow; ready_ = true;
         return true;
@@ -79,16 +70,12 @@ public:
         if (back >= 2 || !first || !second || first == second ||
             frame.borderRow < 0 || frame.borderRow > 36) return false;
         UBYTE* targets[] = {first, second};
-#ifdef DOWNWELL_REFERENCE_SELECTION_BORDER_OWNERSHIP
-        const unsigned next = back;
-#else
         for (unsigned i = 0; i < 2; ++i)
             if (borders_[i].matches(targets[i], pack, end, frame)) {
                 selected_ = i;
                 return true;
             }
         const unsigned next = selected_ < 2 ? selected_ ^ 1 : 0;
-#endif
         if (!borders_[next].render(targets[next], pack, end, frame, pixels)) return false;
         selected_ = next;
         return true;

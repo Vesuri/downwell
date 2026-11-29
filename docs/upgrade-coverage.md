@@ -64,10 +64,9 @@ or an easing-state change. The 38-pixel spacing leaves at most one option
 inside the open, 24-pixel-wide potentially unclamped interval. Arbitrary samples outside
 the sine domain use the original arithmetic.
 
-The retained `levelClearOptionHeightReference` is the coordinate oracle;
-`REFERENCE_CLEAR_OPTION_HEIGHT=1` selects it for native comparisons. Tests
-compare normalized binary64 coordinates, including adjacent values at the
-12-pixel boundary, interrupted cursor movement, all four possible options,
+The retained `levelClearOptionHeightReference` is the coordinate oracle.
+Tests compare normalized binary64 coordinates, including adjacent values at
+the 12-pixel boundary, interrupted cursor movement, all four possible options,
 and samples outside the admitted domain. Native composition tests remain
 necessary for the complete presentation, rather than just this arithmetic.
 

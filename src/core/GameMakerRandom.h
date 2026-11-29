@@ -45,12 +45,8 @@ public:
         refill(1);return true;
     }
     void prepareLookahead(Lookahead& storage) {
-#ifndef DOWNWELL_REFERENCE_RANDOM
         bindLookahead(storage);
         refill(Lookahead::aheadCapacity);
-#else
-        (void)storage; // Retained per-step oracle, including native profiles.
-#endif
     }
     struct FrameRefill {
         GameMakerRandom& random;

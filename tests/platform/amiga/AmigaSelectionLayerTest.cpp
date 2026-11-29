@@ -191,7 +191,6 @@ int main(int argc,char** argv) {
                 const auto* selected = pair.view(0);
                 assert(selected);
                 assert(std::equal(fresh.begin(),fresh.end(),selected));
-#ifndef DOWNWELL_REFERENCE_SELECTION_BORDER_OWNERSHIP
                 if (repeat) {
                     assert(!paint && calls == selectionBitmapMaskedCalls);
                     assert(pairFirst == oldFirst && pairSecond == oldSecond);
@@ -200,9 +199,6 @@ int main(int argc,char** argv) {
                     assert(selected != displayed);
                     assert(displayed == pairFirst.data() ? pairFirst == oldFirst : pairSecond == oldSecond);
                 }
-#else
-                (void)calls;
-#endif
                 displayed = selected;
                 assert(pair.view(324) == selected + 324*AmigaSelectionLayer::stride);
                 assert(!pair.view(325));

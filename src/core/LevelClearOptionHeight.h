@@ -11,7 +11,6 @@ inline HudReal levelClearOptionHeightReference(HudReal displacement, HudReal abs
     return y;
 }
 inline HudReal levelClearOptionHeight(HudReal displacement, HudReal absoluteSine) {
-#ifndef DOWNWELL_REFERENCE_CLEAR_OPTION_HEIGHT
     // For a normal sine sample in [0,1], displacement >=12 gives distance
     // >=6 and bob <=6. Each rounded source operation is monotonic, so the
     // result cannot be below 354. The source clamp makes it exactly 354.
@@ -20,7 +19,6 @@ inline HudReal levelClearOptionHeight(HudReal displacement, HudReal absoluteSine
     // Non-sine/custom samples retain the general arithmetic fallback.
     if (!HudReal::integer(1).less(absoluteSine) &&
         !displacement.less(HudReal::integer(12))) return HudReal::integer(354);
-#endif
     return levelClearOptionHeightReference(displacement, absoluteSine);
 }
 }

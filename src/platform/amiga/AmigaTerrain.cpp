@@ -383,7 +383,6 @@ bool indexActive(const AmigaTerrainCollisionContext& context, unsigned cell,
 
 bool amigaBuildTerrainIndex(const AmigaTerrainCollisionContext& context,
                            AmigaTerrainIndex& index) {
-#ifndef DOWNWELL_REFERENCE_EMPTY_TERRAIN
     if(!context.fragmentCount && !(context.rooms && context.room)){
         // Empty-world entry has no candidates to reconstruct. Reset the two
         // owners directly; room Creates will publish their candidates later.
@@ -394,7 +393,6 @@ bool amigaBuildTerrainIndex(const AmigaTerrainCollisionContext& context,
         index.nextLanding.clear();
         return true;
     }
-#endif
     return amigaReconstructTerrainIndex(context,index);
 }
 
@@ -474,7 +472,6 @@ bool amigaResolveTerrainWallContacts(void* opaque,const downwell::ContactBounds&
     };
     if(!limit||query.left>=query.right || query.top>=query.bottom || query.right<=-521 ||
        query.left>=1546 || query.bottom<=-8 || query.top>=8201)return true;
-#ifndef DOWNWELL_REFERENCE_WALL_CONTACT_SCAN
     // The cells whose 16x16 contact box (mask 585: -8..8 about the cell
     // origin) overlaps, exactly: no per-cell bounds test. A cell at column c
     // spans [minX+16c-8, minX+16c+8), so it overlaps when
@@ -496,25 +493,6 @@ bool amigaResolveTerrainWallContacts(void* opaque,const downwell::ContactBounds&
             if(count>=limit)return true;
         }
     }
-#else
-    // Superset of the cells whose 16x16 contact box can overlap; each is tested exactly.
-    const int firstRow=query.top<=9?0:(query.top-9)/16;
-    const int lastRow=query.bottom>=8184?AmigaTerrainIndex::rows-1:(query.bottom+8)/16;
-    const int firstColumn=query.left<=-520?0:(query.left+504)/16;
-    int lastColumn=query.right>=1544?AmigaTerrainIndex::columns-1:(query.right+519)/16;
-    if(lastColumn>=AmigaTerrainIndex::columns)lastColumn=AmigaTerrainIndex::columns-1;
-    const auto local=downwell::contactSpriteBounds(585);
-    for(int row=firstRow;row<=lastRow&&row<AmigaTerrainIndex::rows;++row)
-        for(int column=firstColumn;column<=lastColumn;++column){
-            const unsigned flags=index.cells[row*AmigaTerrainIndex::columns+column];
-            if(!(flags&(wallContactMask|breakableCell)))continue;
-            const int x=AmigaTerrainIndex::minX+column*16,y=row*16;
-            if(!downwell::contactBoundsOverlap(query,{x+local.left,x+local.right,y+local.top,y+local.bottom}))continue;
-            count+=flags/wallContactUnit;
-            if((flags&breakableCell) && active(92,x,y))++count;
-            if(count>=limit)return true;
-        }
-#endif
     if(!index.extraContacts.size())return true;
     bool full=false;
     return index.extraContacts.visit(query,active,[&](){full=++count>=limit;return !full;})||full;
@@ -535,7 +513,6 @@ bool amigaResolveTerrainPlatformContact(void* opaque,const downwell::ContactBoun
     bool found=false;
     if(query.left<query.right&&query.top<query.bottom&&query.right>-521&&
         query.left<1546&&query.bottom>-8&&query.top<8201){
-#ifndef DOWNWELL_REFERENCE_WALL_CONTACT_SCAN
         // Exactly the cells whose thin platform box (sprThinPlatform mask 49:
         // origin 12,12; margins 4,4..19,5, so x-8..x+8, y-8..y-6 about the
         // cell origin) overlaps. Columns as for walls; a row at y = 16r
@@ -551,19 +528,6 @@ bool amigaResolveTerrainPlatformContact(void* opaque,const downwell::ContactBoun
             for(int column=firstColumn;column<=lastColumn;++column,++cell)
                 if(*cell&platformCell){found=true;break;}
         }
-#else
-        const int firstRow=query.top<=9?0:(query.top-9)/16;
-        const int lastRow=query.bottom>=8184?AmigaTerrainIndex::rows-1:(query.bottom+8)/16;
-        const int firstColumn=query.left<=-520?0:(query.left+504)/16;
-        int lastColumn=query.right>=1544?AmigaTerrainIndex::columns-1:(query.right+519)/16;
-        if(lastColumn>=AmigaTerrainIndex::columns)lastColumn=AmigaTerrainIndex::columns-1;
-        for(int row=firstRow;row<=lastRow&&row<AmigaTerrainIndex::rows&&!found;++row)
-            for(int column=firstColumn;column<=lastColumn;++column){
-                if(!(index.cells[row*AmigaTerrainIndex::columns+column]&platformCell))continue;
-                const int x=AmigaTerrainIndex::minX+column*16,y=row*16;
-                if(downwell::contactBoundsOverlap(query,{x-8,x+8,y-8,y-6})){found=true;break;}
-            }
-#endif
     }
     hit=found;return true;
 }

@@ -82,14 +82,10 @@ constexpr ContactSpriteTable makeContactSpriteTable() {
 inline constexpr ContactSpriteTable contactSpriteTable = makeContactSpriteTable();
 }
 inline ContactBounds contactSpriteBounds(int sprite) {
-#ifndef DOWNWELL_REFERENCE_CONTACT_SPRITE_BOUNDS
     using Table = detail::ContactSpriteTable;
     if (static_cast<unsigned>(sprite) >= static_cast<unsigned>(Table::sprites)) return {0, 0, 0, 0};
     const signed char* e = detail::contactSpriteTable.edges[detail::contactSpriteTable.entry[sprite]];
     return {e[0], e[1], e[2], e[3]};
-#else
-    return contactSpriteBoundsReference(sprite);
-#endif
 }
 
 inline int enemyContactMask(int object, int sprite,int explicitMask=-1) {

@@ -100,11 +100,10 @@ an unrecognized room uses the scalar backend throughout. Object 99 remains
 a backend no-op, not an inherited wall Create. The source and index must
 outlive the plan and must be explicitly rebound if replaced.
 
-`REFERENCE_ROOM_INDEX=1` retains scalar backend publication. The plan is not
-a new terrain owner, does not accelerate generated terrain, and does not
-authorize skipping wall events or collision queries. Prefix tests compare
-the complete occupancy and landing arrays after every callback; the native
-shop oracle checks initial/reentry terrain pixels and source-state/RNG.
+The plan is not a new terrain owner, does not accelerate generated terrain,
+and does not authorize skipping wall events or collision queries. Prefix tests
+compare the complete occupancy and landing arrays after every callback; the
+native shop oracle checks initial/reentry terrain pixels and source-state/RNG.
 
 ## Retained wall row selection
 
@@ -221,9 +220,7 @@ at that same prefix; no later box is admitted or replayed. The family's unused
 pool slot supplies all other defaults. Registered terrain retains the complete
 deferred-command route, and installing a custom builder observer clears the
 direct publisher. Additional record-lifecycle observers retain the ordinary
-allocation callback. The Amiga selector
-`REFERENCE_GENERATED_BOXES=1` retains that route for paired profiling;
-`REFERENCE_BREAKABLES=1` independently retains the allocation oracle below.
+allocation callback.
 
 For native scenery, `NativeFamilyBirth` borrows chronology/revision counters
 from `NativeInstanceTable` and a population lease from `GameplayRoomLayers`.
@@ -241,7 +238,6 @@ reused. All borrowed owners outlive the world, and only the authoritative
 allocator may use the descriptor. Registration queries, alarms and cleanup
 continue to merge native records using their original chronology stamps.
 
-`REFERENCE_BREAKABLES=1` retains per-birth initialization and generic ownership.
 Fresh grid-aligned box births may use shape 3 of the existing prepared
 birth-geometry table (object 92). The table shares the terrain coordinate
 offsets; its key owns immutable geometry, never a live box pointer. Preparation

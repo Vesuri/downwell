@@ -81,9 +81,7 @@ public:
     UWORD* writeRows(unsigned column,unsigned y,unsigned height){
         if(height>contiguousRows(y))return nullptr;
         for(unsigned i=y;i<y+height;++i){
-#ifndef DOWNWELL_REFERENCE_INITIAL_RASTER_STORAGE
             dirty_[column][i]&=1;
-#endif
             claim(column,i);
         }
         return at(column,y);
@@ -160,13 +158,9 @@ public:
     // Caller has verified the live index and all additional paint producers.
     // This only publishes pixels, never terrain instances or future geometry.
     bool borrowCorridor(unsigned first,unsigned height){
-#ifdef DOWNWELL_REFERENCE_INITIAL_RASTER_STORAGE
-        (void)first;(void)height;return false;
-#else
         if(!initial_||!initial_->hasCorridor()||first>=rows||height>rows-first)return false;
         for(unsigned y=first;y<first+height;++y)dirty_[1][y]=4;
         return true;
-#endif
     }
     bool borrowInitial(const AmigaInitialTerrain& initial){
         if(!pixels_||!initial.rows()||initial.rows()>rows)return false;
@@ -235,11 +229,7 @@ public:
         return int(end-first);
     }
     void setDirty(unsigned column,unsigned y,bool value){
-#ifdef DOWNWELL_REFERENCE_INITIAL_RASTER_STORAGE
-        dirty_[column][y]=value;
-#else
         dirty_[column][y]=(dirty_[column][y]&62)|(value?1:0);
-#endif
     }
     // First row after the homogeneous clean/dirty run. Invalid/empty requests
     // do not advance. Query before repainting: the caller may clear dirty bits.

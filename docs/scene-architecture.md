@@ -523,7 +523,7 @@ Outside those borrows, assignment notifies the owner immediately; retiring a
 borrow latches its final failure. Component recovery cannot clear the owner's
 terminal failure. Bind observers before dispatch, and never retain an event's
 borrowed status reference after returning. No inactive-family list is walked.
-Reference ownership and `REFERENCE_VALIDATION=1` retain full status polling.
+Reference ownership retains full status polling.
 
 Activation setters and inactive births record their slot in
 `RunnerActivationChanges`. At the next phase boundary, room runs select only
@@ -639,11 +639,11 @@ and invokes callbacks as it fills, preserving successful failure prefixes.
 Layer depths use their mutation-time binary32 encoding. No source sorting by
 numeric resource ID, handle or depth alone substitutes for element order.
 
-The original cached layer traversal is retained by `REFERENCE_DRAW_LIST=1`;
-registered ownership also keeps that path, and scalar ownership always uses
-the live traversal. Saturated revision counters disable flat-array reuse.
-Visitors that mutate ownership must use the live path, not the read-only
-projection. Retry preserves both callback bindings and resets the projection.
+Registered ownership keeps the original cached layer traversal, and scalar
+ownership always uses the live traversal. Saturated revision counters disable
+flat-array reuse. Visitors that mutate ownership must use the live path, not
+the read-only projection. Retry preserves both callback bindings and resets
+the projection.
 
 The flat actor array occupies 3,376 bytes plus bookkeeping. Prepared links and
 identities add about 29 KiB in ordinary memory, with no Chip RAM allocation.

@@ -74,7 +74,7 @@ public:
     // immutable source is link-sealed; arbitrary packs still use matches().
     void bindLinkedCopy(const UBYTE* source,const UBYTE* sourceEnd,
                         const UBYTE* copy,const UBYTE* copyEnd) {
-#if defined(DOWNWELL_PLATFORM_AMIGA) && !defined(DOWNWELL_REFERENCE_AMMO_ADMISSION)
+#if defined(DOWNWELL_PLATFORM_AMIGA)
         const bool accepted=downwell_ammo_factored::linkedSource(source,sourceEnd)&&
             copy&&copyEnd&&copyEnd>=copy&&copyEnd-copy==sourceEnd-source;
         if(pack_==linkedCopy_||pack_==copy)pack_=nullptr;

@@ -98,10 +98,6 @@ template<class Position> struct BasicGemMotion {
     }
 };
 using ReferenceGemMotion=BasicGemMotion<long>;
-#ifdef DOWNWELL_REFERENCE_GEM_POSITION
-using GemMotion=ReferenceGemMotion;
-#else
 using GemMotion=BasicGemMotion<GemPosition>;
-#endif
 } // namespace downwell
 #endif

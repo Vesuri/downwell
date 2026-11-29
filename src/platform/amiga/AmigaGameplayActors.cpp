@@ -103,17 +103,13 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
             AmigaHardware::blitterDrain();
             AmigaRenderer textRenderer=renderer;textRenderer.blitterEnabled=0;
             downwell::DamageNumberText label;
-#if defined(DOWNWELL_REFERENCE_DAMAGE_TEXT) || defined(DOWNWELL_SCENE_VERIFY)
+#if defined(DOWNWELL_SCENE_VERIFY)
             label.formatInteger(bob.flip);
 #else
             if(!damageGlyphsReady)label.formatInteger(bob.flip);
 #endif
             if (damageGlyphsReady) {
-#ifdef DOWNWELL_REFERENCE_DAMAGE_TEXT
-                AmigaDamageText::draw(textRenderer,damageGlyphs,label,bob.x,bob.y);
-#else
                 damageText.draw(textRenderer,damageGlyphs,bob.flip,bob.x,bob.y);
-#endif
             }
             if (!damageGlyphsReady) label.draw(bob.x,bob.y,[&](unsigned glyph,int x,int y,unsigned pen){
                 amigaRendererDrawAssetPen(&textRenderer,pack,packEnd,glyph,0,x,y,0,pen);

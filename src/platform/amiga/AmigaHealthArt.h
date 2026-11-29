@@ -14,9 +14,6 @@ namespace AmigaHealthArt {
 // Immutable packs are admitted once on binding. Compare the exact source
 // directory records and payloads, not a collision-prone hash or resource IDs.
 inline bool matches(const UBYTE* pack,const UBYTE* end){
-#ifdef DOWNWELL_REFERENCE_HEALTH_ART
-    (void)pack;(void)end;return false;
-#else
     if(!pack||!end||end<pack||unsigned(end-pack)<minimumBytes)return false;
     for(unsigned s=0;s<DOWNWELL_TABLE_COUNT(spans);++s){
         const auto& span=spans[s];
@@ -24,7 +21,6 @@ inline bool matches(const UBYTE* pack,const UBYTE* end){
             if(pack[span.offset+i]!=span.bytes[i])return false;
     }
     return true;
-#endif
 }
 }
 #endif

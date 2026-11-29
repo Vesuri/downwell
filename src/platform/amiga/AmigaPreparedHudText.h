@@ -95,16 +95,6 @@ public:
         const unsigned dirty=first?31:affected(currency_,slots,count);
         for(unsigned w=0;w<5;++w){
             if(!(dirty&(1u<<w)))continue;
-#ifdef DOWNWELL_REFERENCE_HUD_COMPOSITION
-            const UWORD* parts[3][3]{};unsigned n=0;
-            for(unsigned i=0;i<count;++i)if(w>=slots[i].word&&w<slots[i].word+2u){
-                if(w!=slots[i].word&&slots[i].phase==1)continue;
-                if(n==3)return false;
-                for(unsigned p=0;p<3;++p)parts[n][p]=
-                    &downwellHudPrepared::currency[slots[i].digit][slots[i].phase][p][0][w-slots[i].word];
-                ++n;
-            }
-#else
             unsigned digits[3]={10,10,10};
             for(unsigned i=0;i<count;++i){
                 const auto& s=slots[i];
@@ -113,24 +103,14 @@ public:
             }
             const auto& left=downwellHudPrepared::currencyPairs[0][0][digits[0]][digits[1]];
             const auto& right=downwellHudPrepared::currencyPairs[0][1][digits[1]][digits[2]];
-#endif
             for(unsigned y=first?0:8;y<(first?30:18);++y){
                 UWORD low=downwellHudPrepared::currencyBackground[0][y][w];
                 UWORD high=downwellHudPrepared::currencyBackground[1][y][w];
                 UWORD mask=downwellHudPrepared::currencyBackground[2][y][w];
                 if(y>=8&&y<18){
-#ifdef DOWNWELL_REFERENCE_HUD_COMPOSITION
-                  for(unsigned i=0;i<n;++i){
-                    const unsigned row=(y-8)*2;
-                    const UWORD top=parts[i][2][row];
-                    low=UWORD((low&~top)|parts[i][0][row]);
-                    high=UWORD((high&~top)|parts[i][1][row]);mask|=top;
-                  }
-#else
                     const auto* a=left[y-8];const auto* b=right[y-8];
                     const UWORD top=a[2]|b[2];
                     low=UWORD((low&~top)|a[0]|b[0]);high=UWORD((high&~top)|a[1]|b[1]);mask|=top;
-#endif
                 }
                 publish(renderer->hud+(y+4)*downwellBytesPerPlaneLine+36+w*2,low,high,mask);
             }
@@ -168,16 +148,6 @@ public:
                 }
             }
             if(begin>=end)continue;
-#ifdef DOWNWELL_REFERENCE_HUD_COMPOSITION
-            const UWORD* parts[3][3]{};unsigned n=0;
-            for(unsigned i=0;i<count;++i)if(w>=slots[i].word&&w<slots[i].word+2u){
-                if(w!=slots[i].word&&slots[i].phase<2)continue;
-                if(n==3)return false;
-                for(unsigned p=0;p<3;++p)parts[n][p]=
-                    &downwellHudPrepared::streak[slots[i].digit][slots[i].phase][p][0][w-slots[i].word];
-                ++n;
-            }
-#else
             unsigned digits[3]={10,10,10};
             const unsigned phase=count?(slots[0].phase&1):0;
             for(unsigned i=0;i<count;++i){
@@ -187,21 +157,12 @@ public:
             }
             const auto& left=downwellHudPrepared::streakPairs[phase][0][digits[0]][digits[1]];
             const auto& right=downwellHudPrepared::streakPairs[phase][1][digits[1]][digits[2]];
-#endif
             for(unsigned y=begin;y<end;++y){
                 UWORD low=background[0][y][w],high=background[1][y][w],mask=background[2][y][w];
                 if(y>=11&&y<23){
-#ifdef DOWNWELL_REFERENCE_HUD_COMPOSITION
-                    UWORD white=0,black=0,red=0;const unsigned row=(y-11)*2;
-                    for(unsigned i=0;i<n;++i){white|=parts[i][0][row];black|=parts[i][1][row];red|=parts[i][2][row];}
-                    const UWORD top=UWORD(white|black|red);
-                    low=UWORD((low&~top)|white|black);
-                    high=UWORD((high&~top)|((black|red)&~white));mask|=top;
-#else
                     const auto* a=left[y-11];const auto* b=right[y-11];
                     const UWORD top=a[2]|b[2];
                     low=UWORD((low&~top)|a[0]|b[0]);high=UWORD((high&~top)|a[1]|b[1]);mask|=top;
-#endif
                 }
                 publish(renderer->hud+(int(y)+44+yOffset)*downwellBytesPerPlaneLine+18+w*2,low,high,mask);
             }

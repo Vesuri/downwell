@@ -824,73 +824,65 @@ separately from steady-state updates and distinguish waits from useful work.
 
 ## Pair timing with correctness
 
-`REFERENCE_HUD_COMPOSITION=1` retains runtime digit-column layer composition
-inside the prepared HUD renderer. The default reads offline pair columns;
-dirty digit identities, background ownership and framebuffer publication are
-unchanged. This is separate from `REFERENCE_HUD_WORDS=1` (the older staged
-compositor) and `REFERENCE_HUD_TEXT=1` (the layered renderer).
-The host generator proves that each word's left byte depends only on its
-tail/middle digits and its right byte on middle/head, for all 3,993
-digit/blank triples and alignment cases. It preserves per-digit currency
-layer order and whole-string streak precedence. `make test-amiga-prepared-hud`
-compares complete layers against source-ordered rendering, including resets,
-external-overlay invalidation and digit-count changes. Pair timing at frames
-488 and 660 with completed-DMA native dumps through 640–900 and require zero
-prepared HUD fallbacks. Profiling restoration unsets the reference selector.
+The prepared HUD renderer reads offline pair columns instead of composing
+digit-column layers at runtime; dirty digit identities, background ownership
+and framebuffer publication are unchanged. The host generator proves that each
+word's left byte depends only on its tail/middle digits and its right byte on
+middle/head, for all 3,993 digit/blank triples and alignment cases. It
+preserves per-digit currency layer order and whole-string streak precedence.
+`make test-amiga-prepared-hud` compares complete layers against source-ordered
+rendering, including resets, external-overlay invalidation and digit-count
+changes. Time frames 488 and 660, take completed-DMA native dumps through
+640–900 and require zero prepared HUD fallbacks.
 
 `bash amiga/profile.sh draw-cache` is a diagnostic, not a timing comparison.
 It starts directly in gameplay and defaults to the contact tape, counting
 cache hits, identical refills and changed actor lists. The default native path
 refills from a mutation-maintained Draw projection: its revision changes are
 reported as layer invalidations, with no generic capture invalidations.
-`REFERENCE_DRAW_LIST=1` retains the original live-layer refills and their
-capture/layer revision counters. Buckets cover the full tape, frames
-645/701/844, early gameplay and contact. Each refill compares its
-kind/handle/depth sequence with the preceding sequence before replacing it.
+Buckets cover the full tape, frames 645/701/844, early gameplay and contact.
+Each refill compares its kind/handle/depth sequence with the preceding
+sequence before replacing it.
 
 `bash amiga/profile.sh draw-order` runs the same bounded gameplay tape with
 the existing live-layer versus cached Draw-order oracle on every frame,
 without forcing actors into planar rendering. Both modes restore the normal
 build, and their instrumentation is absent from ordinary builds. Use the
 same build as the timing run. In builds with the registered owner
-(`COLLISION_OWNER=1` and the verify builds) and `REFERENCE_DRAW_LIST=1`,
-`LOCAL_DRAW_CAPTURE=1/2` selects global/local (default) invalidation; it does
-not select a different mutation-maintained implementation. Do not change
+(`COLLISION_OWNER=1` and the verify builds), `LOCAL_DRAW_CAPTURE=1/2` selects
+global/local (default) invalidation; it does not select a different
+mutation-maintained implementation. Do not change
 selectors during a run. `make verify-local-draw-capture` exercises host
 lifecycle and ordering tests, including the prepared projection's activation,
 depth service, retirement, reuse and interrupted callback cases.
 
-`REFERENCE_VALIDATION=1` retains recursive child validity polling and
-unconditional phase reconciliation/service for comparison with native
-mutation-propagated failure and pending-work checks. Pair the same contact
-tape and trace windows; charge mutation costs as well as phase costs. The
-ordinary typed identity checks and drone callback status remain live in both
-paths. Profiling restores the normal default after either success or failure.
+Native mutation-propagated failure and pending-work checks replace recursive
+child validity polling and unconditional phase reconciliation/service; the old
+path was removed on 2026-11-29 and the commit history holds it. When timing
+the contact tape and trace windows, charge mutation costs as well as phase
+costs. The ordinary typed identity checks and drone callback status remain
+live.
 
-`REFERENCE_ANIMATION=1` retains the generic per-actor snapshot/decode/lifetime
-adapter. The native default consumes consecutive enemy/bullet family runs
-directly from the active room links. Pair the contact tape, including births
-and generation frames; no additional room projection is prepared each frame.
-The selector does not alter animation arithmetic or room order.
+Native animation consumes consecutive enemy/bullet family runs directly from
+the active room links instead of a generic per-actor snapshot/decode/lifetime
+adapter. No additional room projection is prepared each frame, and animation
+arithmetic and room order are unchanged.
 
-`REFERENCE_GENERATED_BOXES=1` retains synchronous breakable creation through
-the deferred command and collection/world adapters. The native default emits
-only the selected Create values directly to terrain, tile and family owners.
-Pair generation frames on the contact tape; `REFERENCE_BREAKABLES=1` is the
-separate pool-allocation oracle. Both selectors are unset when profiling
-restores the normal build.
+Native breakable creation emits only the selected Create values directly to
+terrain, tile and family owners, without the deferred command and
+collection/world adapters. That synchronous route and the separate
+pool-allocation oracle were removed on 2026-11-29; the commit history holds
+them.
 
-`REFERENCE_INITIAL_TERRAIN=1` retains runtime composition of pristine room
-terrain. The default borrows a host-prepared row dictionary at a fresh
-room-load boundary, before generated terrain,
-decorations or shops exist. The bank owns pixels, not instances; source Create
-effects and RNG remain at entry. Invalid banks and non-pristine terrain use
-the retained painter. `make generate-initial-terrain` compares every generated
-row with the scalar compositor and records input/tool hashes in the ignored
-manifest. `bash amiga/profile.sh terrain-shop` checks native pixels on both
-entries of the source-checked natural shop tape. Pair `profile.sh shop` with
-the reference selector for uninstrumented timing, and `PROBES=1` for entry
-phase attribution. Restoration unsets the selector.
+Pristine room terrain borrows a host-prepared row dictionary at a fresh
+room-load boundary, before generated terrain, decorations or shops exist. The
+bank owns pixels, not instances; source Create effects and RNG remain at
+entry. Invalid banks and non-pristine terrain use the retained painter.
+`make generate-initial-terrain` compares every generated row with the scalar
+compositor and records input/tool hashes in the ignored manifest.
+`bash amiga/profile.sh terrain-shop` checks native pixels on both entries of
+the source-checked natural shop tape. Use `profile.sh shop` for uninstrumented
+timing, and `PROBES=1` for entry phase attribution.
 
 DWIT v2 additionally contains sixteen periodic corridor rows (704 bytes of
 ordinary-memory artwork, no Chip allocation). Dirty central-well spans may
@@ -906,25 +898,21 @@ The generator checks all sixteen phase offsets against scalar pixels and
 sabotages wall neighbours/platforms; `test-amiga-terrain-raster` covers mixed
 borrowed/modified rows, ring wrapping, publication debts and room re-entry.
 
-`REFERENCE_INITIAL_RASTER=1` retains initial terrain preparation through
-scratch Chip pixels followed by readback into the retained Fast raster. The
-default uses the prepared bank when eligible, otherwise the runtime
-direct-cache painter, with the same fallback for unsupported artwork.
-This selector bypasses both optimizations. Pair `profile.sh entry` to measure this cold work; the
-ordinary contact FPS tape excludes initialization. Check initial spans with
+Initial terrain preparation uses the prepared bank when eligible, otherwise
+the runtime direct-cache painter, with the same fallback for unsupported
+artwork; neither renders scratch Chip pixels for readback into the Fast
+raster. Use `profile.sh entry` to measure this cold work; the ordinary
+contact FPS tape excludes initialization. Check initial spans with
 `PROFILE_ENTRY=1 VERIFY_TIMEOUT_SECONDS=300 bash amiga/profile.sh terrain`:
 the input-only entry tape runs with exact terrain pixel comparisons enabled.
-The reference selector is unset when profiling restores the normal build.
 
-`REFERENCE_INITIAL_RASTER_STORAGE=1` keeps the prepared bank but expands it
-into mutable Fast raster storage at entry. The default borrows immutable
-dictionary rows until they are repainted. Compare both sides of the handoff
-with `profile.sh entry`, then early descent transfers with the contact tape;
-the entry saving must include the extra dictionary-gather cost in backing
-setup. `test-amiga-terrain-raster` covers borrowed-row replacement, re-entry,
-ring wrap and pipelined display copies. Native `terrain` and `terrain-shop`
-oracles compare the borrowed pixels with the retained painter. The selector
-is unset during normal-build restoration.
+The prepared bank is not expanded into mutable Fast raster storage at entry;
+the raster borrows immutable dictionary rows until they are repainted. Measure
+the handoff with `profile.sh entry` and early descent transfers with the
+contact tape; backing setup includes the dictionary-gather cost.
+`test-amiga-terrain-raster` covers borrowed-row replacement, re-entry, ring
+wrap and pipelined display copies. Native `terrain` and `terrain-shop` oracles
+compare the borrowed pixels with the retained painter.
 
 `REFERENCE_ROOM_PREPARE=1` retains repeated serialized room lookup and generic
 placeholder-to-lifetime binding at room entry. The default admits immutable
@@ -937,59 +925,53 @@ failure prefix. The room pack must remain immutable. Validate with
 `bash amiga/profile.sh shop` and `PROBES=1 bash amiga/profile.sh shop` with the
 reference selector for reentry timing. Profiling restoration unsets it.
 
-`REFERENCE_FIELD_BANK=1` forces field-image/arc uploads on every gameplay
-entry. The default retains those immutable Chip ranges across upgrade and
-level reentry, invalidating them before a boot/front bank load. Both paths
-retain synchronous completion for short/skipped menus; the default stages
-arc images during the garden and small images after garden retirement.
+Field images and arcs are not uploaded on every gameplay entry: their
+immutable Chip ranges stay resident across upgrade and level reentry and are
+invalidated before a boot/front bank load. Short/skipped menus complete the
+upload synchronously; otherwise arc images are staged during the garden and
+small images after garden retirement.
 `profile.sh entry` compares the resident small-image bank byte for byte with
 the offline pack after natural entry. Upload completion does not establish
-bound-bank residency or skip large-field plan initialization. Both paths
-discard per-ring overlays and rebind their underlays. Pair the natural shop
+bound-bank residency or skip large-field plan initialization. Entry still
+discards per-ring overlays and rebinds their underlays. Use the natural shop
 tape for field-binding phase and full-frame timings; `SHOP_FIELD_BANK`
 reports the two entries as uploads/reuses. Use `make verify-prepared-time-fields`
 and `bash amiga/profile.sh fields-clear` for image, overwrite-invalidation
-and reentry pixel checks. The selector is unset on profiling restoration.
+and reentry pixel checks.
 
-`REFERENCE_FIELD_ADMISSION=1` retains the repeated small-image source
-validation at bind, independently of staging and residency. Normally a
-successful staging admission certifies the immutable source pointer and exact
-byte count until `invalidateBank()`. Binding still checks destination capacity;
-an incomplete upload or changed destination still copies the complete bank.
+Binding does not repeat small-image source validation: a successful staging
+admission certifies the immutable source pointer and exact byte count until
+`invalidateBank()`. Binding still checks destination capacity; an
+incomplete upload or changed destination still copies the complete bank.
 A different source/extent is validated normally. Source bytes must not change
 while admitted. The host prepared-field test covers revoked admission and
 changed inputs; the native entry probe verifies all resident bank bytes.
-Profiling restoration unsets this reference selector too.
 
-The offline mirrored HUD border exposes its zero-filled DMA row padding as
-its logical width, without changing its anchor or stored pixels. This avoids
-the Bitmap class's partial-word edge preservation when drawing the tall right
-border. `REFERENCE_HUD_BORDER_EXTENT=1` restores the original logical width
-while retaining the same mirrored payload; compare `profile.sh entry` and
-native frame dumps with this selector. Profiling restoration unsets it.
-The renderer test compares both extents and the runtime-reflection oracle
-over clipped positions and existing pixels, including zero alpha in padding.
+The offline mirrored HUD border exposes its zero-filled DMA row padding as its
+logical width, without changing its anchor or stored pixels. This avoids the
+Bitmap class's partial-word edge preservation when drawing the tall right
+border. The renderer test compares both extents and the runtime-reflection
+oracle over clipped positions and existing pixels, including zero alpha in
+padding.
 
-`REFERENCE_EMPTY_TERRAIN=1` retains generic landing-index reconstruction for
-an empty world. The default resets occupancy, landing candidates, contact
-records and provenance directly when there are no room instances or pattern
-fragments to reconstruct. Later room Creates still publish in source order;
-populated-world reconstruction is unchanged. Compare `profile.sh shop` and
-its `PROBES=1` world-entry phase, not steady-state gameplay, for this change.
-`make verify-terrain-ownership` compares the reset with reconstruction after
-dirty state, every landing query and subsequent Creates. Profiling restoration
-unsets the selector.
+An empty world skips generic landing-index reconstruction: occupancy, landing
+candidates, contact records and provenance are reset directly when there are
+no room instances or pattern fragments to reconstruct. Later room Creates
+still publish in source order; populated-world reconstruction is unchanged.
+Measure it with `profile.sh shop` and its `PROBES=1` world-entry phase, not
+steady-state gameplay. `make verify-terrain-ownership` compares the reset with
+reconstruction after dirty state, every landing query and subsequent Creates.
 
-`REFERENCE_ROOM_TERRAIN=1` retains serialized room-instance decoding at each
-terrain handoff and raster-extent calculation. The default admits a bounded,
-source-ordered resource plan before display; source views, player identity,
-terrain Creates and their RNG effects are still published at the handoff.
+Terrain handoffs and raster-extent calculation do not decode serialized room
+instances each time. A bounded, source-ordered resource plan is admitted
+before display; source views, player identity, terrain Creates and their RNG
+effects are still published at the handoff.
 The immutable room pack must outlive the plan. Invalid or oversized admission
 falls back to the generic decoder, including partial failures and no-retry
 semantics. The plan has 256 record slots, uses ordinary RAM only, and owns no
-gameplay instances. Pair the natural shop tape and world/raster entry phases;
-`make verify-terrain-ownership` checks resource fields/order, capacity rejection,
-callback failure prefixes and full replay ownership. Restoration unsets it.
+gameplay instances. Time it with the natural shop tape and world/raster
+entry phases; `make verify-terrain-ownership` checks resource fields/order,
+capacity rejection, callback failure prefixes and full replay ownership.
 
 `bash amiga/profile.sh ammo` checks the factored gauge compositor on the
 bounded contact tape, starting directly in gameplay. Every HUD update is

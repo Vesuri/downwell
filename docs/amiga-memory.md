@@ -219,9 +219,9 @@ Startup/style do not load it. Level handoffs retain that region, while garden
 and fresh style ownership invalidate its binding before reuse. Read or format
 failure returns 20 before admission. Shipping linkage rejects `amiga_hud_pack`;
 verification builds retain independent linked bytes and compare the actual
-file-loaded region across re-entry. `REFERENCE_ENTRY_ASSETS=1` retains the
-old linked-copy oracle. Prepared HUD renderers still validate their source
-records on first binding; file loading alone does not certify their artwork.
+file-loaded region across re-entry. Prepared HUD renderers still validate
+their source records on first binding; file loading alone does not certify
+their artwork.
 
 A historical `STRIP=1` size audit with admitted room payloads, scene-loaded gameplay art
 and large-field pixels, and without reference-only collision masks is
@@ -504,8 +504,6 @@ They replace 8,160 bytes of individual digit-layer tables in the default
 renderer: the artwork increase is 41,208 bytes. No additional mutable cache,
 framebuffer or staging allocation is required. The generator certifies the
 two-byte decomposition rather than storing a 279,438-byte three-digit bank.
-`REFERENCE_HUD_COMPOSITION=1` links the retained individual-layer tables
-instead of the pair columns.
 
 ## Scalar reference storage admission
 
@@ -765,9 +763,8 @@ unfinished small-image upload (including skipped/short garden or style paths),
 loads the large-image file if absent, then binds the immutable plans; partially
 loaded images are never exposed to DMA. Upload completion and residency are separate:
 preloading small images must not skip first-entry large-field plan setup.
-`REFERENCE_FIELD_BANK=1` retains synchronous entry uploads without garden or
-style staging. Terrain scratch writes are confined to the prefix and
-do not invalidate the field banks. No extra Chip allocation is required.
+Terrain scratch writes are confined to the prefix and do not invalidate the
+field banks. No extra Chip allocation is required.
 The results, clear-scene and field-reentry fixtures cover that path. Small
 fields restore their masks from the pristine terrain ring
 (`AmigaMemory::game()`); a stationary resident-band circle composes with
@@ -808,8 +805,8 @@ remains resident through gameplay and upgrade screens, which reserve the same
 high-end region. Garden reuse and fresh style entry invalidate its certificate.
 Short/skipped selection without a resident bank uses the complete
 synchronous copy. No partial pack becomes active, and no extra Chip allocation
-is needed. `REFERENCE_ENTRY_ASSETS=1` retains the synchronous path;
-`profile.sh entry` compares the resident bytes with the offline pack.
+is needed. `profile.sh entry` compares the resident bytes with the offline
+pack.
 
 The results pack is linked as ordinary read-only executable data. Content-clean
 style updates stage at most 256 words into the middle gap after garden DMA has
@@ -966,6 +963,5 @@ borrowed rows into the existing Chip backing/display rings, retaining pipeline
 and wrap semantics. No Chip allocation or second bitmap is added. The decoder
 borrows the bank for the executable's lifetime and rejects malformed sizes,
 row references and unaligned native storage before publishing it.
-`REFERENCE_INITIAL_RASTER_STORAGE=1` retains full initial materialization.
 Audio will require an explicit additional budget; the current headroom must
 not be assumed sufficient for unmeasured additions.

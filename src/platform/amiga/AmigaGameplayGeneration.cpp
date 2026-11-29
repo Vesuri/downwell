@@ -52,13 +52,9 @@ void AmigaGameplayGeneration::bind(AmigaPortRuntime& runtime,bool terrainRuns) {
     runtime_ = &runtime;
     dirtyFirst = worldRows; dirtyEnd = 0;
     builder_.setCreateObserver(create, this);
-#ifndef DOWNWELL_REFERENCE_GENERATED_BOXES
     if(runtime.terrainCreatesBackendOnly())builder_.setBreakablePublisher(createBreakable);
-#endif
     if(terrainRuns)builder_.setTerrainRunObserver(createRun);
-#ifndef DOWNWELL_REFERENCE_PATTERNS
     if(terrainRuns)builder_.setPreparedTerrainPublisher(createPrepared);
-#endif
 }
 
 bool AmigaGameplayGeneration::createPrepared(void* opaque,const downwell::AreaOneBuilder::PreparedTerrain& batch,

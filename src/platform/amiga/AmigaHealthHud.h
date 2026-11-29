@@ -115,7 +115,6 @@ public:
     // certify arbitrary file contents, nor permit mutation of the resident copy.
     void bindLinkedCopy(const UBYTE* source,const UBYTE* sourceEnd,
                         const UBYTE* copy,const UBYTE* copyEnd){
-#if !defined(DOWNWELL_REFERENCE_HEALTH_ART) && !defined(DOWNWELL_REFERENCE_HEALTH_ADMISSION)
         if(AmigaHealthArt::linkedSource(source,sourceEnd)&&copy&&copyEnd&&
            copyEnd>=copy&&copyEnd-copy==sourceEnd-source){
             linkedCopy_=copy;linkedCopyEnd_=copyEnd;
@@ -124,9 +123,6 @@ public:
             if(pack_==linkedCopy_)pack_=nullptr;
             linkedCopy_=linkedCopyEnd_=nullptr;
         }
-#else
-        (void)source;(void)sourceEnd;(void)copy;(void)copyEnd;
-#endif
     }
 #endif
     static void reference(AmigaRenderer* r,const UBYTE* pack,const UBYTE* end,

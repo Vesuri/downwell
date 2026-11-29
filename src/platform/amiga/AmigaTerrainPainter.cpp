@@ -202,7 +202,6 @@ bool AmigaTerrainPainter::preparePatternPiece(AmigaTerrainRaster& raster,const A
             decorated=true;
         }
         plan.owner=&raster;plan.revision=raster.revision();plan.first=rowFirst;
-#ifndef DOWNWELL_REFERENCE_INITIAL_RASTER_STORAGE
         if(plan.grouped&&!decorated){
             // Immutable source strips own these pixels. Publish references in
             // the existing raster slots; compose only once, into Chip RAM.
@@ -211,9 +210,6 @@ bool AmigaTerrainPainter::preparePatternPiece(AmigaTerrainRaster& raster,const A
                  occupied?plan.groups[2]:nullptr}};
             return raster.borrowPatternBand(rowFirst,source,true);
         }
-#else
-        (void)decorated;
-#endif
         return true; // Admission and pixel composition never share an update.
     }
     const unsigned offset=unsigned(first-rowFirst);
@@ -237,7 +233,7 @@ bool AmigaTerrainPainter::preparePatternPiece(AmigaTerrainRaster& raster,const A
 bool AmigaTerrainPainter::borrowPatternRows(AmigaTerrainRaster& raster,const AmigaTerrainIndex& index,
     const AmigaTerrainTiles& tiles,const AmigaTerrainDecoration* decorations,unsigned decorationCount,
     const GameplayWorld* runtime,int viewX,int first,int height){
-#if !defined(DOWNWELL_TERRAIN_BATCH) || defined(DOWNWELL_REFERENCE_INITIAL_RASTER_STORAGE)
+#if !defined(DOWNWELL_TERRAIN_BATCH)
     return false;
 #else
     const int end=first+height;

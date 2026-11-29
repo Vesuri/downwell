@@ -301,9 +301,6 @@ five-pass glyph renderer, including every horizontal shift, clipping, ring
 wrap, uncommon signed integers and changed-font fallback. The bank is admitted
 only when its glyphs match the bound font. Other integers retain the runtime
 cache; replacing the font requires invalidation/rebinding.
-`REFERENCE_DAMAGE_BANK=1` in the Amiga build retains the old runtime cache for
-matched timing/pixel comparisons. `REFERENCE_DAMAGE_TEXT=1` retains the older
-uncached glyph compositor. The profiling script clears both when restoring.
 
 ## Prepared health-HUD artwork
 
@@ -318,9 +315,7 @@ changed packs fall back, and immutable pack replacement requires rebinding.
 `make test-amiga-health-art` checks complete HUD pixels, including uncommon
 capacities/dividers, source mutation, rebinding and surrounding pixels, and
 checks generator reproducibility. The ignored JSON manifest records source
-hashes, resource IDs and extraction/generator versions. Amiga
-`REFERENCE_HEALTH_ART=1` retains scratch rendering for matched measurements;
-the profiling script clears it when restoring the normal executable.
+hashes, resource IDs and extraction/generator versions.
 
 For the native embedded HUD, a SHA-256-named symbol marks the exact `.incbin`
 payload used to generate the artwork. The immutable resident-copy owner binds
@@ -331,13 +326,11 @@ A stale artwork object cannot link to a different payload identity.
 Generic packs still use exact byte admission and runtime glyph preparation.
 `make -C amiga verify-health-link`
 in the Amiga environment verifies both matching and mismatched object pairs.
-`REFERENCE_HEALTH_ADMISSION=1` retains the resident-copy byte scan for timing
-and pixel comparisons; profiling restoration clears this selector as well.
 
 The factored ammo tables also reference that complete-pack identity. Only the
 resident-copy owner can admit its copy without the retained directory/payload
-scan; arbitrary packs still take the exact-byte path. `REFERENCE_AMMO_ADMISSION=1`
-retains that scan, and `verify-health-link` checks both consumers' identities.
+scan; arbitrary packs still take the exact-byte path. `verify-health-link`
+checks both consumers' identities.
 Run `PROBES=1 AMMO_FACTORED_VERIFY=1 bash amiga/profile.sh entry` to compare the
 natural entry gauge against the scalar renderer before accepting a handoff
 change. This is a pixel-oracle run, not a performance measurement.

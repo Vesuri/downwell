@@ -140,8 +140,7 @@ label or controller-covered actor instead adds a conservative canvas occluder:
 actors behind it may use otherwise idle channels only when they overlap neither
 an earlier planar canvas nor opaque controller pixels. At most sixteen planar
 occluders are kept; overflow retains the conservative stop. Stable compaction
-preserves the remaining BOB order. `REFERENCE_ACTOR_PREFIX=1` retains scalar
-frame lookup and the original frontmost-prefix-only channel assignment.
+preserves the remaining BOB order.
 
 A wholly unshaded currency pass joins this same actor list after the room's
 ordinary actors. The source-topmost gem parts receive sprite channels; channel
@@ -186,8 +185,7 @@ changing camera/tile offsets only changes its view pointer. A changed area/seam
 is rendered into the other border allocation, never the currently published
 one. `AmigaSelectionBorders` selects those owners; invalidate it only after
 display DMA retirement. Offer-bank replacement may rebind equivalent border
-artwork without invalidating its pixels. `REFERENCE_SELECTION_BORDER_OWNERSHIP=1`
-retains the old overlay-indexed border ownership for comparison.
+artwork without invalidating its pixels.
 
 The first upgrade border canvas uses host-composed repeating strips, copied
 through the framework `Bitmap` in blocks of at most 128 rows. Derived frames
@@ -196,7 +194,6 @@ The leading block includes the original top edge; subsequent blocks start at
 the next period. A 32-pixel tile's final lower half comes from the original
 tile, preserving the finite source loop's tail and overlap order. The bank
 retains both originals and strips; no additional Chip allocation is needed.
-`REFERENCE_SELECTION_STRIPS=1` retains the original tile-command renderer.
 
 Selection canvases retain admitted artwork records alongside their successful
 command list. Moving a command changes its damage bounds, not its immutable
@@ -205,7 +202,6 @@ list publishes neither pixels nor new bindings. `invalidate()` and equivalent
 artwork rebinding retire all record pointers, including when a replacement
 bank occupies the same address with different directory offsets. The latter
 may retain existing pixels but must resolve records before the next repaint.
-`REFERENCE_SELECTION_BINDINGS=1` retains per-frame directory admission.
 
 Upgrade headings use offline compositions of their source red-shadow passes
 and final white pass. For admitted diagonal integer offsets with unit steps,
@@ -219,9 +215,8 @@ the white source glyph mask; generated frames 2–7 contain diagonal extents
 The production clear bank retains all seven shapes for the two current
 headings, but only the precomposed frame 1 for offer names/descriptions. The
 scalar native verifier reads original label frames from the immutable full
-ordinary-memory pack. `REFERENCE_CLEAR_HEADINGS=1` restores the original
-heading passes and both name/description frames in the selected bank. No
-runtime asset conversion or additional Chip allocation is required.
+ordinary-memory pack. No runtime asset conversion or additional Chip
+allocation is required.
 The full ordinary-memory clear pack retains every source/oracle frame as well
 as the generated shapes. The conservative selected-bank bound, including four
 offers and every area/level, is 23,714 bytes within the existing 31,756-byte
@@ -235,21 +230,19 @@ the existing offline numeric glyph planes, validating their dimensions and
 origins. It does not generate sprite assets or convert pixels on the target.
 The game bank remains immutable throughout their use.
 
-All four black outline passes in the reference precede all white glyphs.
-Their coverage is therefore the union of the four one-pixel translations,
-with the untranslated white coverage taking precedence. `AmigaDamageTextCache`
-keeps eight integer labels' white and outline words in Fast RAM, invalidated
-when the glyph bank changes. A text miss composes the label once; subsequent
-Draw events only place its prepared rectangle. Placement resolves clipping
-and circular-buffer addressing once, then advances through destination rows.
-The CPU writes only covered black/white bits after outstanding blits drain;
-the pristine terrain and other buffer remain untouched. No new Chip storage,
-hardware sprite allocation or draw-order change is involved.
-`REFERENCE_DAMAGE_TEXT=1` retains the per-frame word compositor.
-The five-pass generic renderer
-remains the pixel oracle in scene-verification builds and the fallback for an
-unprepared backend. Production startup treats a failed preparation as an
-initialization error, not permission to omit a label.
+All four black outline passes in the reference precede all white glyphs. Their
+coverage is therefore the union of the four one-pixel translations, with the
+untranslated white coverage taking precedence. `AmigaDamageTextCache` keeps
+eight integer labels' white and outline words in Fast RAM, invalidated when
+the glyph bank changes. A text miss composes the label once; subsequent Draw
+events only place its prepared rectangle. Placement resolves clipping and
+circular-buffer addressing once, then advances through destination rows. The
+CPU writes only covered black/white bits after outstanding blits drain; the
+pristine terrain and other buffer remain untouched. No new Chip storage,
+hardware sprite allocation or draw-order change is involved. The five-pass
+generic renderer remains the pixel oracle in scene-verification builds and the
+fallback for an unprepared backend. Production startup treats a failed
+preparation as an initialization error, not permission to omit a label.
 
 Controller effect surfaces are already clipped to the 160x284 gameplay view.
 Their publisher uses that contract directly: compute a ring-row address once
@@ -283,10 +276,10 @@ them into one overlay band published over the background. The streak keeps
 one coverage row set per digit, verified to share one geometry. Its black
 and red outlines are derived from the white coverage by one-pixel shifts and
 adjacent rows, preserving the reference's pass order. The shop's streak
-overlay still uses the generic path. `REFERENCE_HUD_TEXT=1` retains
-glyph-by-glyph asset drawing. `make test-amiga-hud-text` compares the whole
-PF2 layer with it for values 0–1199 and large counter and streak values,
-and checks rebinding and the fallback on an unusable pack.
+overlay still uses the generic path. `make test-amiga-hud-text` compares the
+whole PF2 layer with glyph-by-glyph asset drawing for values 0–1199 and large
+counter and streak values, and checks rebinding and the fallback on an
+unusable pack.
 
 The scaffold exercises this contract continuously: every other PAL frame it
 draws one hidden bottom row, advances the ring origin by one, rebuilds the

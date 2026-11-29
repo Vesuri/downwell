@@ -147,9 +147,8 @@ box lifetime ID. Box Alarm 0 then advances over that slot prefix at resource
 92's position within alarm-index order. Newborns, replacement slots after a
 room or configuration reset (lifetime above the ceiling), inactive boxes and
 boxes marked for destruction are skipped, as the snapshot would have done.
-`REFERENCE_BOX_ALARMS=1` (native build) retains the captured snapshot as
-the oracle. `make verify-gameplay-collision-owner` checks the prefix against
-newborn, destroyed and replacement boxes, and armed boxes beside idle ones.
+`make verify-gameplay-collision-owner` checks the prefix against newborn,
+destroyed and replacement boxes, and armed boxes beside idle ones.
 
 ### Mutation-owned native enemy order
 
@@ -167,9 +166,8 @@ first, then resource and registration order. Unsupported metadata/order
 disables the roster and invalidates the captured-list cache, retaining the
 complete generic path. This does not broaden supported enemy event bodies or
 prove additional original same-phase birth cases. The two 64-entry banks use
-ordinary memory, never Chip RAM. `REFERENCE_ENEMY_ALARM_ROSTER=1` retains the
-original dispatcher on both targets; `verify-native-enemy-alarm-roster` and
-the collision-owner tests cover pinning, reuse, failure prefixes and order.
+ordinary memory, never Chip RAM. `verify-native-enemy-alarm-roster` and the
+collision-owner tests cover pinning, reuse, failure prefixes and order.
 
 ### Captured alarm-column projection
 

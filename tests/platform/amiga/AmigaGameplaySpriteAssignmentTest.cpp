@@ -150,12 +150,8 @@ int main() {
     GameplayBob separated[]={{1,17,-20,300,1},{1,17,-20,300,1},
         {gameplayDamageTextMarker,0,250,10,1},{1,17,-20,300,1}};
     result=AmigaGameplayActors::assign(separated,4,pack,pack+8,player,regular,overflow,32);
-#ifdef DOWNWELL_REFERENCE_ACTOR_PREFIX
-    assert(result.ready&&result.bobCount==3);
-#else
     assert(result.ready&&result.bobCount==1&&separated[0].sprite==gameplayDamageTextMarker);
     assert(data[0][0]==16&&data[1][0]==16&&data[2][0]==16&&data[3][0]==0xffff);
-#endif
     result=AmigaGameplayActors::assign(nullptr,0,pack,pack+8,player,regular,overflow,32);
     assert(result.ready && result.bobCount==0);
     for(const auto& slot:data) assert(slot[0]==0xffff);

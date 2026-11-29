@@ -72,7 +72,7 @@ and omits the native no-op image publisher. The enemy phase-range failure is
 still applied after the image update, before visiting any later entry. Script,
 debris and drone handlers stay in the retained room-order dispatch; no family
 is moved across another family's effects. No record pointer or new per-frame
-list is retained. `REFERENCE_ANIMATION=1` selects the old adapter for comparison.
+list is retained.
 
 `StartupRuntime::publishCollisionPosition` publishes exact binary32 x/y through
 the installed lifecycle owner, then updates integer drawing x/y. It must not
@@ -398,9 +398,9 @@ cached, and no source phase boundary moves.
 Activation/depth mutations publish pending work. Native phase boundaries poll
 failure and service only pending work, without moving reconciliation earlier
 inside a handler. Room entry still prepares Draw. Registered ownership retains
-the recursive validity and phase-service path; `REFERENCE_VALIDATION=1` selects
-that path for native timing comparisons. These are representation changes,
-not evidence that the remaining original event families are implemented.
+the recursive validity and phase-service path. These are representation
+changes, not evidence that the remaining original event families are
+implemented.
 
 The host supplies room/layer depth for placed instances and VM compatibility
 depth for dynamic births. This adapter does not yet model

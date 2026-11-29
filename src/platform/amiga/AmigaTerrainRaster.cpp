@@ -10,10 +10,6 @@ void AmigaTerrainRaster::invalidate(int first, int end) {
         if(unsigned(first)<prepareFirst_)prepareFirst_=unsigned(first);
         if(unsigned(end)>prepareEnd_)prepareEnd_=unsigned(end);
     }
-#ifdef DOWNWELL_REFERENCE_INITIAL_RASTER_STORAGE
-    for (unsigned column = 0; column < 3; ++column)
-        for (int y = first; y < end; ++y) setDirty(column,y,true);
-#else
     // setDirty(column,y,true) preserves the borrowed-art flags in bits 1-4:
     // set bit 0 of every byte in the band, four rows per longword.
     typedef ULONG DirtyLong __attribute__((aligned(2),may_alias));
@@ -24,7 +20,6 @@ void AmigaTerrainRaster::invalidate(int first, int end) {
         for (; n >= 4; n -= 4, p += 4) *reinterpret_cast<DirtyLong*>(p) |= 0x01010101u;
         while (n--) *p++ |= 1;
     }
-#endif
 }
 
 void AmigaTerrainRaster::invalidateShops(const downwell::ShopWorld& shops) {
@@ -158,7 +153,6 @@ void AmigaTerrainRaster::transfer(AmigaRenderer* renderer, unsigned column,
             if (count > contiguousRows(unsigned(worldY))) count = contiguousRows(unsigned(worldY));
             const UWORD* cachedRow = at(column, unsigned(worldY));
             UBYTE* row = renderer->game + physical * downwellBytesPerPlaneLine + x / 8;
-#ifndef DOWNWELL_REFERENCE_INITIAL_RASTER_STORAGE
             if(initial_||patternBorrowed_){
                 UWORD scratch[AmigaInitialTerrain::words];
                 unsigned done=0;
@@ -213,7 +207,6 @@ void AmigaTerrainRaster::transfer(AmigaRenderer* renderer, unsigned column,
                     }
                 }
             }else
-#endif
                 copyTerrainRows68000(cachedRow, row, row + downwellGameRingPlaneBytes, count);
             if (pipeline) {
                 // These completed rows are immutable while the CPU prepares

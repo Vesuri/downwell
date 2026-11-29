@@ -964,14 +964,12 @@ bool GameplayWorld::clearBreakableOwnership() {
 
 void GameplayWorld::prepareBreakableSlotsForReuse(){
     for(unsigned i=0;i<breakableCount_;++i)boxRewards_[i]={};
-#ifndef DOWNWELL_REFERENCE_BREAKABLES
     // Append-only slots are constructed once before gameplay. Reused slots
     // are reset here, at the room/configuration boundary after retirement,
     // never in a live generation burst. Individual retirement keeps its
     // observable dead record intact until that boundary.
     static const Breakable initial{0,0,false,0};
     for(unsigned i=0;i<breakableCount_;++i)breakables_[i]=initial;
-#endif
 }
 
 bool GameplayWorld::appendBreakables(const int* x, const int* y, unsigned count,
@@ -990,7 +988,6 @@ bool GameplayWorld::appendBreakables(const int* x, const int* y, unsigned count,
     for (unsigned source = 0; source < count; ++source) {
         const unsigned index = breakableCount_++;
         breakables_[index].sourceId=sourceIds?sourceIds[source]:0;
-#ifndef DOWNWELL_REFERENCE_BREAKABLES
         // The unused pool slot already holds default script state. Only
         // actual Create inputs and its new identity are live work.
         auto& record=breakables_[index];
@@ -1001,20 +998,6 @@ bool GameplayWorld::appendBreakables(const int* x, const int* y, unsigned count,
         auto* allocation=breakableLifecycle_.nativeAllocation();
         if(!(allocation?allocation->publish(record.nativeRegistration,index):
              breakableLifecycle_.birth({index,record.lifetimeId},record))) {
-#else
-        breakables_[index].x = x[source];
-        breakables_[index].y = y[source];
-        breakables_[index].active = true;
-        breakables_[index].destroyRequested = false;
-        breakables_[index].state=creation?creation[source]:downwell::CompactBoxState{};
-        observeBoxHealth(breakables_[index]);
-        breakables_[index].alarm0=-1;
-        breakables_[index].myFx={};
-        breakables_[index].sound={};
-        breakables_[index].nativeRegistration=0;
-        breakables_[index].lifetimeId = nextBreakableLifetimeId_++;
-        if(!breakableLifecycle_.birth({index,breakables_[index].lifetimeId},breakables_[index])) {
-#endif
             run_.effectsSucceeded=false;return false;
         }
         if ((x[source] & 15) || (y[source] & 15) || x[source] < -breakableIndexLeft ||
@@ -1031,7 +1014,6 @@ bool GameplayWorld::appendBreakables(const int* x, const int* y, unsigned count,
 
 bool GameplayWorld::appendGeneratedBreakable(int x,int y,const downwell::GeneratedBreakableCreate& creation,
     std::uint32_t sourceId){
-#ifndef DOWNWELL_REFERENCE_BREAKABLES
     if(auto* allocation=breakableLifecycle_.nativeAllocation()){
         if(!run_.effectsSucceeded||breakableCount_==breakableCapacity||!nextBreakableLifetimeId_)return false;
         if(sourceId){
@@ -1057,7 +1039,6 @@ bool GameplayWorld::appendGeneratedBreakable(int x,int y,const downwell::Generat
         }
         return true;
     }
-#endif
     // The retained family's bindings may read the builder; the native
     // allocation above runs no observer.
     publishPendingBuilderPosition();
@@ -1138,7 +1119,6 @@ void GameplayWorld::bumpCompactFrogs()
 }
 
 bool GameplayWorld::captureEnemyStepOrder(){
-#ifndef DOWNWELL_REFERENCE_ENEMY_ORDER_CAPTURE
     // The unbound order is a function of the active records' slot, lifetime,
     // activation tick and object, in array order: if none changed, the
     // captured and sorted order stands.
@@ -1152,7 +1132,6 @@ bool GameplayWorld::captureEnemyStepOrder(){
         if(same&&n==unboundOrderKeys_)return true;
     }
     unboundOrderKnown_=false;
-#endif
     const auto revision=enemyOrderRevision_?enemyOrderRevision_(enemyOrderContext_):0xffffffffu;
     if(enemyOrderCapture_&&enemyOrderValid_&&revision!=0xffffffffu&&
        revision==enemyOrderCapturedRevision_)return true;
@@ -1176,11 +1155,9 @@ bool GameplayWorld::captureEnemyStepOrder(){
         for(unsigned n=0;n<count;++n){const auto& e=enemies_[order[n]];
             if(!enemyStepOrder_.append(e.identitySlot,e.lifetimeId,e.objectId))return run_.effectsSucceeded=false;
         }
-#ifndef DOWNWELL_REFERENCE_ENEMY_ORDER_CAPTURE
         unboundOrderKeys_=0;
         for(unsigned i=0;i<enemyCount_;++i)if(enemies_[i].active)unboundOrderKey_[unboundOrderKeys_++].take(enemies_[i]);
         unboundOrderKnown_=true;
-#endif
     }
     enemyStepOrder_.sort();
     enemyOrderCapturedRevision_=revision;enemyOrderValid_=true;return true;
@@ -1233,11 +1210,7 @@ void GameplayWorld::advanceEnemyAlarms()
     // tick, then object) therefore decides only the order of events due at
     // the same index: with at most one due, the others merely count down and
     // the order is neither captured nor sorted. Births during the index wait.
-#ifndef DOWNWELL_REFERENCE_ENEMY_ALARM_ORDER
     const bool unorderedAlarms=!enemyOrderCapture_;
-#else
-    const bool unorderedAlarms=false;
-#endif
     bool ordered=false;
     const unsigned enemyEnd=enemyCount_;
     for (unsigned alarm = 0; alarm < alarms; ++alarm) {
@@ -2908,7 +2881,6 @@ bool GameplayWorld::collideSteeringEnemies(){
             other.objectId==117?other.motionState:other.facing,other.imageScaleY(),
             downwell::enemyContactMask(other.objectId,other.spriteId,other.maskId)});
     };
-#ifndef DOWNWELL_REFERENCE_STEERING_BOUNDS
     // Each enemy's published bounds, computed once per update. A contact
     // event changes only its own steering enemy (sprite, facing, activity;
     // never the published x/y), whose entry is recomputed after its events.
@@ -2918,17 +2890,12 @@ bool GameplayWorld::collideSteeringEnemies(){
         if(!known[j]){others[j]=otherBounds(enemies_[j]);known[j]=true;}
         return others[j];
     };
-#else
-    const auto bounds=[&](unsigned j){return otherBounds(enemies_[j]);};
-#endif
     for(unsigned i=0;i<enemyCount_;++i){
         auto& self=enemies_[i];
         if(!steeringObject(self.objectId)||!self.active||self.destroyRequested)continue;
         const auto selfBounds=downwell::contactWorldBounds({self.x*256L,self.y*256L,self.facing,1,
             downwell::enemyContactMask(self.objectId,self.spriteId)});
-#ifndef DOWNWELL_REFERENCE_STEERING_BOUNDS
         known[i]=false;
-#endif
         for(unsigned j=0;j<enemyCount_&&j<enemyCapacity;++j){
             const auto& other=enemies_[j];
             if(j==i||!other.active||other.destroyRequested||(self.objectId==118&&other.objectId!=118))continue;
@@ -2943,9 +2910,7 @@ bool GameplayWorld::collideSteeringEnemies(){
                 steering_[self.auxiliaryState].ball.enemyContact(enemyRandom_,ops);
             if(!collided||!run_.effectsSucceeded)return run_.effectsSucceeded=false;
         }
-#ifndef DOWNWELL_REFERENCE_STEERING_BOUNDS
         known[i]=false;
-#endif
     }
     return true;
 }

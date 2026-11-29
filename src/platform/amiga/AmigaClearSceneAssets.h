@@ -10,16 +10,8 @@
 // The two world displays and pristine terrain backing live outside this bank;
 // their subsequent ownership is the presenter's responsibility.
 struct AmigaClearSceneAssets {
-#ifdef DOWNWELL_REFERENCE_SELECTION_STRIPS
-    static constexpr bool preparedBorders = false;
-#else
     static constexpr bool preparedBorders = true;
-#endif
-#ifdef DOWNWELL_REFERENCE_CLEAR_HEADINGS
-    static constexpr bool preparedHeadings = false;
-#else
     static constexpr bool preparedHeadings = true;
-#endif
     GameplaySceneStorage layout;
     unsigned bankBytes = 0;
     static GameplaySceneStorage partition(unsigned retiredBytes, unsigned hudBytes) {

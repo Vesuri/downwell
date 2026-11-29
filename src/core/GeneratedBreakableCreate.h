@@ -8,9 +8,6 @@ namespace downwell {
 struct GeneratedBreakableCreate {
     unsigned frame,sound,gems;
     static GeneratedBreakableCreate evaluate(GameMakerRandom& random){
-#ifdef DOWNWELL_REFERENCE_BOX_RANDOM
-        return evaluateReference(random);
-#else
         std::uint32_t words[4];
         random.nextWords(words,4);
         GeneratedBreakableCreate result{16+(words[1]&1u),171+(words[0]&3u),0};
@@ -24,7 +21,6 @@ struct GeneratedBreakableCreate {
             result.gems=2;result.frame=22;
         }
         return result;
-#endif
     }
     static GeneratedBreakableCreate evaluateReference(GameMakerRandom& random){
         GeneratedBreakableCreate result;

@@ -27,9 +27,6 @@ bool AmigaSelectionLayer::render(UBYTE* target, const UBYTE* pack, const UBYTE* 
         const auto& c = commands[i];
         if (c.id > 65535 || c.frame > 65535 || c.pen < -1 || c.pen > 3) return false;
         bool bound = boundBank && i < count_ && previous_[i].id == c.id && previous_[i].frame == c.frame;
-#ifdef DOWNWELL_REFERENCE_SELECTION_BINDINGS
-        bound = false;
-#endif
         const auto* r = records[i] = bound ? records_[i] : DwapPack::find(pack, end, c.id, c.frame);
         if (!r || readBE16(r+14) != 3) return false;
         const unsigned w = readBE16(r+8), h = readBE16(r+10), dma = readBE16(r+12);

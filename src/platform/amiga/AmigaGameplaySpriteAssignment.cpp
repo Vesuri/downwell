@@ -14,7 +14,6 @@ AmigaGameplayActors::Assignment AmigaGameplayActors::assign(GameplayBob* actors,
     auto slot = [&](unsigned channel) -> Sprite& {
         return channel == 0 ? player : channel <= regularChannels ? regular[channel - 1] : overflow;
     };
-#ifndef DOWNWELL_REFERENCE_ACTOR_PREFIX
     // Bounded conservative occluders. Overflow and rays retain the original
     // global boundary, rather than adding an unbounded room-size scan.
     struct Rect {int left,top,right,bottom;};
@@ -65,25 +64,6 @@ AmigaGameplayActors::Assignment AmigaGameplayActors::assign(GameplayBob* actors,
                 x-downwellPlayfieldX+width,y+height);
             if(hidden){if(!retain(bounds))break;continue;}
         }
-#else
-    while (result.bobCount > 0) {
-        const auto& actor = actors[result.bobCount - 1];
-        if (actor.sprite == gameplayRayMarker || actor.sprite == gameplayDamageTextMarker ||
-            actor.sprite == gameplayGlyphMarker || actor.sprite == gameplayBlackRectMarker ||
-            actor.sprite == gameplayWhiteRectMarker || actor.sprite == gameplayDitherEdge) break;
-        if (controller && result.bobCount<=count-controllerSuffix) {
-            int x,y,width,height;
-            if (!amigaRendererAssetBounds(pack,packEnd,actor.sprite,actor.frame,
-                    actor.x,actor.y,actor.flip,&x,&y,&width,&height)) {
-                result.ready=false;result.failedSprite=actor.sprite;result.failedFrame=actor.frame;
-                break;
-            }
-            // The canvas is conservative (transparent actor pixels included).
-            // Stop at the first overlap: backfilling behind that planar actor
-            // would reverse world painter order even outside the effect itself.
-            if (controller->intersects(x-downwellPlayfieldX,y,x-downwellPlayfieldX+width,y+height)) break;
-        }
-#endif
         AmigaResolvedSpritePart prepared;
         const auto resolve=[&](unsigned part){
             return actor.prepared ? actor.prepared->part(part,actor.flip,prepared) :
@@ -110,13 +90,8 @@ AmigaGameplayActors::Assignment AmigaGameplayActors::assign(GameplayBob* actors,
                 result.failedSprite = actor.sprite; result.failedFrame = actor.frame;
             }
         }
-#ifndef DOWNWELL_REFERENCE_ACTOR_PREFIX
         selected[selectedCount++]=index;
-#else
-        --result.bobCount;
-#endif
     }
-#ifndef DOWNWELL_REFERENCE_ACTOR_PREFIX
     // Selected indices are descending, so this is one stable linear pass.
     // Copy only the suffix whose positions changed, not every actor record.
     if(selectedCount){
@@ -128,7 +103,6 @@ AmigaGameplayActors::Assignment AmigaGameplayActors::assign(GameplayBob* actors,
         }
         result.bobCount=out;
     }
-#endif
     for (unsigned channel = channels.used(); channel < 8; ++channel) slot(channel).hide();
     return result;
 }

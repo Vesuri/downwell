@@ -222,8 +222,7 @@ the Q8 reader rounding there; collision and Draw readers do not repeatedly
 divide the full coordinate. Mask publication still rounds ties to even, while
 Q8 conversion retains its signed half-away-from-zero rule. Raw-unit conversion
 is reserved for digests and the scalar oracle. Velocities, gravity, homing,
-bounce and RNG/query order are unchanged. `REFERENCE_GEM_POSITION=1` selects
-the retained raw-coordinate implementation on either platform.
+bounce and RNG/query order are unchanged.
 
 ### Native currency partition
 

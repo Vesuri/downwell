@@ -95,11 +95,9 @@ public:
     // future font changes. The caller must invalidate before replacing glyphs.
     bool bindGlyphs(const AmigaDamageGlyphs& glyphs) {
         invalidate();
-#ifndef DOWNWELL_REFERENCE_DAMAGE_BANK
         for(unsigned digit=0;digit<11;++digit)for(unsigned row=0;row<10;++row)
             if(glyphs.rows[digit][row]!=DOWNWELL_TABLE_OBJECT(downwell_damage_bank::preparedDamageGlyphs).rows[digit][row])return false;
         preparedBank_=true;
-#endif
         return preparedBank_;
     }
     void draw(AmigaRenderer& renderer,const AmigaDamageGlyphs& glyphs,int value,int x,int y) {

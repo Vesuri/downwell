@@ -926,17 +926,6 @@ static void drawGameText(AmigaRenderer* renderer, UWORD text,
 
 enum { currencyShift = AmigaHudText::currencyShift };
 
-static void drawCurrencyDigit(AmigaRenderer* renderer, int x, int y,
-                              unsigned digit) {
-    const int digitX = x - 8;
-    const int digitY = y - 5;
-    drawAsset(renderer, 413, digit + 10, digitX - 1, digitY, 0);
-    drawAsset(renderer, 413, digit + 10, digitX, digitY - 1, 0);
-    drawAsset(renderer, 413, digit + 20, digitX + 1, digitY, 0);
-    drawAsset(renderer, 413, digit + 20, digitX, digitY + 1, 0);
-    drawAsset(renderer, 413, digit, digitX, digitY, 0);
-}
-
 static void drawAmmoDigit(AmigaRenderer* renderer, int x, int y,
                           unsigned digit) {
     if (digit < 10) {
@@ -991,34 +980,24 @@ static void redrawHealth(AmigaRenderer* renderer, unsigned health, unsigned maxi
     );
 }
 
-#if defined(DOWNWELL_REFERENCE_HUD_WORDS) || defined(DOWNWELL_REFERENCE_HUD_TEXT)
-static AmigaHudText hudText;
-#else
 static AmigaPreparedHudText hudText;
 // The prepared tables bind only packs of the sizes they were derived from;
 // any other size falls back to the reference on every redraw.
 static_assert(DOWNWELL_GAME_BANK_BYTES==downwellHudPrepared::gameBytes&&
     DOWNWELL_CAVERN_BANK_BYTES==downwellHudPrepared::cavernBytes,
     "Prepared HUD text derived from other game art banks");
-#endif
 static void invalidateHudText(bool all = false) {
-#if !defined(DOWNWELL_REFERENCE_HUD_WORDS) && !defined(DOWNWELL_REFERENCE_HUD_TEXT)
     if(all) hudText.invalidate();
     else hudText.invalidateStreak();
-#else
-    (void)all;
-#endif
 }
 #ifdef DOWNWELL_FRAME_DUMP
 extern "C" { volatile ULONG gDownwellHudWordFallbacks=0; }
 #endif
 static void redrawCurrency(AmigaRenderer* renderer, unsigned currency) {
-#ifndef DOWNWELL_REFERENCE_HUD_TEXT
     if (hudText.bind(activeHudPack, activeHudPackEnd, activeGamePack, activeGamePackEnd) &&
         hudText.currency(renderer, currency)) return;
-#if defined(DOWNWELL_FRAME_DUMP) && !defined(DOWNWELL_REFERENCE_HUD_WORDS)
+#if defined(DOWNWELL_FRAME_DUMP)
     ++gDownwellHudWordFallbacks;
-#endif
 #endif
     AmigaHudText::currencyReference(renderer, activeHudPack, activeHudPackEnd, currency);
 }
@@ -1507,19 +1486,14 @@ static void prepareTerrainRaster(AmigaRenderer* renderer,
     for (unsigned i = 0; i < decorationCount; ++i)
         if (decorations[i].y + 64 > lastY) lastY = decorations[i].y + 64;
     if (lastY > terrainRasterRows) return; // retain the generic compositor
-#if defined(DOWNWELL_TERRAIN_DIRECT) && !defined(DOWNWELL_REFERENCE_INITIAL_TERRAIN) && !defined(DOWNWELL_REFERENCE_INITIAL_RASTER)
+#if defined(DOWNWELL_TERRAIN_DIRECT)
     bool pristine=freshlyLoadedRoom&&runtime&&!runtime->terrainInstances()&&
         retainedRoom&&room.roomId==11&&!fragmentCount&&!decorationCount&&!terrainTiles.size()&&
         initialTerrain.rows()!=0&&initialTerrain.rows()==unsigned(lastY);
     if(pristine)for(const auto& shop:runtime->shops().instances)if(shop.present)pristine=false;
     if(pristine){
-#ifndef DOWNWELL_REFERENCE_INITIAL_RASTER_STORAGE
         if(!terrainRaster.borrowInitial(initialTerrain)){terrainPaintSucceeded=false;return;}
-#endif
         for(unsigned column=0;column<3;++column){
-#ifdef DOWNWELL_REFERENCE_INITIAL_RASTER_STORAGE
-            if(!initialTerrain.copy(column,terrainRaster.writeRows(column,0,lastY))){terrainPaintSucceeded=false;return;}
-#endif
 #ifdef DOWNWELL_TERRAIN_BATCH_VERIFY
 #define DOWNWELL_VERIFY_PART 10
 #include "DownwellAmigaTerrainBatchVerify.inc"
@@ -1536,7 +1510,7 @@ static void prepareTerrainRaster(AmigaRenderer* renderer,
             if (unsigned(height) > AmigaTerrainRaster::contiguousRows(unsigned(y)))
                 height = int(AmigaTerrainRaster::contiguousRows(unsigned(y)));
             amigaRendererSetGameOrigin(renderer, 0);
-#if defined(DOWNWELL_TERRAIN_DIRECT) && !defined(DOWNWELL_REFERENCE_INITIAL_RASTER)
+#if defined(DOWNWELL_TERRAIN_DIRECT)
             // The raster is the destination, not a copy of scratch Chip RAM.
             // This shares runtime's exact compositor and its unsupported-art
             // fallback; it neither publishes pixels nor advances game state.
@@ -1621,7 +1595,6 @@ static void buildReferencePicture(
     amigaRendererFillRect(renderer, 289, 49, 10, 184, 1);
     drawAsset(renderer, 416, 1, 284, 43, 0);
     DW_PROFILE_PHASE(profilePictureText);
-#if !defined(DOWNWELL_REFERENCE_HUD_WORDS) && !defined(DOWNWELL_REFERENCE_HUD_TEXT)
     // Establish the publisher's ownership with the initial picture. Leaving
     // these on the generic path makes the first pickup redraw static art.
     redrawCurrency(renderer, 0);
@@ -1630,10 +1603,6 @@ static void buildReferencePicture(
     invalidateTitle();
     timerHud.invalidate();
     redrawStreak(renderer, 0);
-#else
-    drawAsset(renderer, 376, 0, 362 - currencyShift, 18, 0);
-    drawCurrencyDigit(renderer, 354 - currencyShift, 18, 0);
-#endif
     drawAmmoDigit(renderer, 290, 239, 8);
     DW_PROFILE_PHASE(profilePictureAmmoState);
     // Prepare retained HUD geometry/artwork with the level's initial picture,
@@ -1790,9 +1759,7 @@ static const DownwellDataFile downwellDataFiles[] = {
     {AmigaDataFile::exitMask, DOWNWELL_EXITMASK_BANK_BYTES},
     {AmigaDataFile::entryMask, DOWNWELL_ENTRYMASK_BANK_BYTES},
     {AmigaDataFile::patterns, DOWNWELL_PATTERNS_BANK_BYTES},
-#ifndef DOWNWELL_REFERENCE_ENTRY_ASSETS
     {AmigaDataFile::hud, DOWNWELL_HUD_BANK_BYTES},
-#endif
 #ifdef DOWNWELL_PREPARED_FIELDS
     {AmigaDataFile::fields, downwell::fieldBandBytes},
     {AmigaDataFile::columns, downwell::fieldColumnBytes},
@@ -2238,9 +2205,7 @@ __attribute__((noinline)) static int runDownwell(void) {
 #ifdef DOWNWELL_PROBES
         (void)gDownwellRoomPlanTicks;
 #endif
-#ifndef DOWNWELL_REFERENCE_ROOM_TERRAIN
         roomTerrainPlan.prepare(rooms,mainRoom);
-#ifndef DOWNWELL_REFERENCE_ROOM_INDEX
 #if defined(DOWNWELL_PROBES) || defined(DOWNWELL_FPSCOUNT)
         const auto roomPlanStart=AmigaPlatform::vblankCount();
 #endif
@@ -2253,8 +2218,6 @@ __attribute__((noinline)) static int runDownwell(void) {
 #endif
 #if defined(DOWNWELL_PROBES) || defined(DOWNWELL_FPSCOUNT)
         gDownwellRoomPlanFields=UWORD(AmigaPlatform::vblankCount()-roomPlanStart);
-#endif
-#endif
 #endif
         terrainCollision.builders = &builders;
         terrainCollision.rooms = &rooms;
@@ -2347,7 +2310,7 @@ __attribute__((noinline)) static int runDownwell(void) {
         platform.restore();FreeMem(startupCopperWords,4*sizeof(UWORD));memory.release();return 20;
     }
 #endif
-#if defined(DOWNWELL_TERRAIN_DIRECT) && !defined(DOWNWELL_REFERENCE_INITIAL_TERRAIN) && !defined(DOWNWELL_REFERENCE_INITIAL_RASTER)
+#if defined(DOWNWELL_TERRAIN_DIRECT)
     // Unsupported banks retain the ordinary painter. This admits immutable
     // pixels only: publication into the live raster still waits for room entry.
     const bool initialTerrainReady=initialTerrain.bind(initialTerrainTable.data,
@@ -2358,9 +2321,7 @@ __attribute__((noinline)) static int runDownwell(void) {
     (void)initialTerrainReady;
 #endif
 #endif
-#ifndef DOWNWELL_REFERENCE_ACTOR_PREFIX
     static AmigaActorFrames actorFrames;
-#endif
     static downwell::EffectMaskAssets effectAssets;
     // The shade's Chip alpha plane, copied from the catalogue when gameplay
     // art binds and again on each gameplay entry, with the stamp payload.
@@ -2418,9 +2379,7 @@ __attribute__((noinline)) static int runDownwell(void) {
 #ifdef DOWNWELL_TERRAIN_BATCH
         (void)AmigaTerrainPainter::bindBatch(nullptr,nullptr,nullptr,0);
 #endif
-#ifndef DOWNWELL_REFERENCE_ACTOR_PREFIX
         actorFrames.invalidate();
-#endif
         // A frame without composited effects leaves the previous rows
         // dirty; bindStorage refuses a dirty surface at the next lease.
         controllerEffects.surface().clear();
@@ -2495,9 +2454,7 @@ __attribute__((noinline)) static int runDownwell(void) {
             effectAssets.bindEntryMask(activeEntryMask,DOWNWELL_ENTRYMASK_BANK_BYTES)&&
             AmigaGameplayActors::prepareDamageText(activeGamePack,activeGamePackEnd);
         good=good&&acquireFieldColumns();
-#ifndef DOWNWELL_REFERENCE_ACTOR_PREFIX
         good=good&&actorFrames.prepare(activeGamePack,activeGamePackEnd);
-#endif
 #ifdef DOWNWELL_TERRAIN_BATCH
         good=good&&AmigaTerrainPainter::bindBatch(activeGamePack,activeGamePackEnd,sceneBank,sceneBankBytes);
 #endif
@@ -3132,10 +3089,6 @@ __attribute__((noinline)) static int runDownwell(void) {
                     // Terrain batching owns the prefix. Rebind after every
                     // front-bank reload, only after retiring its DMA.
                     AmigaHardware::blitterDrain();
-#ifdef DOWNWELL_REFERENCE_FIELD_BANK
-                    gameplayFields.invalidateBank();
-                    amigaBlitterInvalidateFieldBands();
-#endif
                     const bool fieldBankResident=gameplayFields.resident(
                         sceneBank+downwellTerrainBatchBytes,amiga_field_images,
                         amiga_field_images_end-amiga_field_images);
@@ -3242,10 +3195,6 @@ __attribute__((noinline)) static int runDownwell(void) {
                     }
                     UBYTE* hudStorage = memory.menuForeground() + storage.hudOffset;
                     DW_PROFILE_PHASE(profileEntryHudCopy);
-#ifdef DOWNWELL_REFERENCE_ENTRY_ASSETS
-                    for (unsigned byte = 0; byte < hudBytes; ++byte)
-                        hudStorage[byte] = amiga_hud_pack[byte];
-#else
                     if (!entryHudReady) {
                         if (platform.loadData(AmigaDataFile::hud,hudStorage,hudBytes)!=LONG(hudBytes) ||
                             !validateTransientBank(hudStorage,hudBytes)) {
@@ -3254,7 +3203,6 @@ __attribute__((noinline)) static int runDownwell(void) {
                         }
                         ++gDownwellHudLoads;
                     }
-#endif
 #ifdef DOWNWELL_REFERENCE_SCENE_BANKS
                     // Linked bytes are an independent verifier, never the
                     // shipping upload source. Check the actual file-loaded art.
@@ -3269,14 +3217,6 @@ __attribute__((noinline)) static int runDownwell(void) {
                     entryHudReady=true;
                     activeHudPack = hudStorage;
                     activeHudPackEnd = activeHudPack + hudBytes;
-#ifdef DOWNWELL_REFERENCE_ENTRY_ASSETS
-                    healthHud.bindLinkedCopy(amiga_hud_pack,amiga_hud_pack_end,
-                                             activeHudPack,activeHudPackEnd);
-#ifdef DOWNWELL_AMMO_FACTORED
-                    ammoHud.bindLinkedCopy(amiga_hud_pack,amiga_hud_pack_end,
-                                           activeHudPack,activeHudPackEnd);
-#endif
-#endif
 #ifdef DOWNWELL_RESULTS_RESTART_VERIFY
                     // Verify residency after the actual presentation handoff,
                     // including garden/style writers and direct Retry reuse.
@@ -3290,10 +3230,8 @@ __attribute__((noinline)) static int runDownwell(void) {
                     gDownwellEntryHudBytes=hudBytes;
 #endif
                     DW_PROFILE_PHASE(profileEntryHudBind);
-#ifndef DOWNWELL_REFERENCE_HUD_TEXT
                     // Bind HUD text backgrounds here, not on the first gem.
                     hudText.bind(activeHudPack, activeHudPackEnd, activeGamePack, activeGamePackEnd);
-#endif
                     if(!gemStreakHud.bind(activeGamePack, activeGamePackEnd)){exitCode=downwellGameplayFailed(__LINE__);break;}
                     if(!titleHud.bind(activeGamePack, activeGamePackEnd)){exitCode=downwellGameplayFailed(__LINE__);break;}
                     if(!timerHud.bind(activeGamePack, activeGamePackEnd)){exitCode=downwellGameplayFailed(__LINE__);break;}
@@ -3428,7 +3366,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                     platform.publish(styleScene.copper(back));
                     front = back;
                     DW_PROFILE_PHASE(profileOther);
-#if defined(DOWNWELL_PREPARED_FIELDS) && !defined(DOWNWELL_REFERENCE_FIELD_BANK)
+#if defined(DOWNWELL_PREPARED_FIELDS)
                     static_assert(DOWNWELL_FRONT_STYLE_BYTES<=downwellTerrainBatchBytes,
                         "Small-field staging must not overwrite style sources");
                     if(!presentationChanged&&!style.paintedPixels)
@@ -4229,9 +4167,6 @@ __attribute__((noinline)) static int runDownwell(void) {
                     if (right > downwellTerrainX + downwellTerrainWidth)
                         right = downwellTerrainX + downwellTerrainWidth;
                     if (top >= bottom || left >= right) continue;
-#ifdef DOWNWELL_REFERENCE_CELL_REPAIR
-                    cells[0] = {top, bottom, left, right}; cellCount = 1;
-#else
                     // In top order, for the merge below.
                     unsigned at = cellCount++;
                     for (; at && cells[at - 1].top > top; --at) cells[at] = cells[at - 1];
@@ -4239,7 +4174,6 @@ __attribute__((noinline)) static int runDownwell(void) {
                     continue;
                 }
                 {
-#endif
                     // Each repaint has a fixed cost per span of rows (the
                     // indexed wall batch, decorations, a full-width store
                     // into the raster), so cells whose rows overlap or touch
@@ -4267,7 +4201,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                             if (cells[next].left < span.left) span.left = cells[next].left;
                             if (cells[next].right > span.right) span.right = cells[next].right;
                         }
-#if defined(DOWNWELL_CELL_REPAIR_VERIFY) && !defined(DOWNWELL_REFERENCE_CELL_REPAIR)
+#if defined(DOWNWELL_CELL_REPAIR_VERIFY)
                         // The span's rows after one merged repaint must equal
                         // the per-cell reference applied to the same rows.
                         // Live input, so the world-one route can drive it.
@@ -4390,9 +4324,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                           gameplayPlayerGroundY == AmigaGameplayDrawList::replayGroundY,
                           "Actor and gameplay camera anchors must agree");
             if (!actorList.collect(port, activeGamePack, activeGamePackEnd, worldViewX, worldViewY, compositeCurrency
-#ifndef DOWNWELL_REFERENCE_ACTOR_PREFIX
                 , &actorFrames
-#endif
             )) {
                 gDownwellActorFailureSprite = actorList.failedSprite;
                 gDownwellActorFailureFrame = actorList.failedFrame;
@@ -4413,7 +4345,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                 exitCode=downwellGameplayFailed(__LINE__);break;
             }
             bool hardwareCurrency=false;
-#if !defined(DOWNWELL_REFERENCE_EFFECT_COMPOSITION) && !defined(DOWNWELL_BOB_VERIFY) && !defined(DOWNWELL_REPLAY_VERIFY) && !defined(DOWNWELL_REFERENCE_ACTOR_PREFIX)
+#if !defined(DOWNWELL_REFERENCE_EFFECT_COMPOSITION) && !defined(DOWNWELL_BOB_VERIFY) && !defined(DOWNWELL_REPLAY_VERIFY)
             if(compositeCurrency&&port.gemSlotEnd()){
                 DW_PROFILE_SCOPE(profileControllerComposition);
                 hardwareCurrency=actorList.promoteCurrency(port,worldViewX,worldViewY,effectAssets,actorFrames);

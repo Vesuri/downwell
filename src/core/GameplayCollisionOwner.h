@@ -267,13 +267,9 @@ private:
     EnemyAlarmRoster enemyAlarmRoster_;
     bool enemyAlarmRosterEligible_=true;
     bool nativeEnemyAlarms()const{
-#ifdef DOWNWELL_REFERENCE_ENEMY_ALARM_ROSTER
-        return false;
-#else
         // Only this owner has the shared monotonic registration chronology.
         // Other ownership modes keep their original captured list.
         return native_&&sceneryLayers_&&(nativeBoxes_||nativeFields_)&&enemyAlarmRosterEligible_;
-#endif
     }
     bool updateEnemyAlarmRoster(InstanceHandle h){
         if(!nativeEnemyAlarms())return true;
@@ -351,7 +347,7 @@ private:
     bool timeFieldFamily_=false;
     bool check(bool ok){if(!ok)good_=false;return ok;}
     bool preparedDrawEnabled()const{
-#if defined(DOWNWELL_REFERENCE_DRAW_LIST) || defined(DOWNWELL_SCALAR_TERRAIN_OWNERSHIP)
+#if defined(DOWNWELL_SCALAR_TERRAIN_OWNERSHIP)
         return false;
 #else
         return native_&&layers_.enabled();
@@ -1490,17 +1486,11 @@ private:
             if constexpr(Kind==View::Kind::enemy)sprite=r.spriteId;
             if constexpr(Kind==View::Kind::breakable)if(parent.nativeBoxes_){
                 parent.observeStationaryBoxBirth(r);
-#ifndef DOWNWELL_REFERENCE_BREAKABLES
                 // Ordinary callback births (e.g. an added layer observer)
                 // may reacquire an empty family's layer independently.
                 parent.boxAllocation_.leased=false;
-#endif
                 return parent.check(!inactive&&parent.table_.externalBirth(h.slot,r.nativeRegistration)&&parent.nativeBirthQueues(h.slot,object(r))&&parent.refreshNativeActor(h,true)&&
-#ifndef DOWNWELL_REFERENCE_BREAKABLES
                     parent.layers_.birthSceneryFamily(parent.boxLayer_));
-#else
-                    parent.layers_.birthScenery(depth));
-#endif
             }
             if constexpr(Kind==View::Kind::timeField)if(parent.nativeFields_){
                 return parent.check(parent.table_.externalBirth(h.slot,r.nativeRegistration)&&parent.nativeBirthQueues(h.slot,object(r))&&parent.refreshNativeActor(h,true)&&
@@ -1564,12 +1554,7 @@ private:
             }
             if constexpr(Kind==View::Kind::breakable)if(parent.nativeBoxes_){
                 if(!key(local,r,h)||!r.nativeRegistration)return parent.check(false);
-#ifndef DOWNWELL_REFERENCE_BREAKABLES
                 if(!parent.check(parent.layers_.retireSceneryFamily(parent.boxLayer_)))return false;
-#else
-                const auto* d=parent.objectDefaults_.get(92);
-                if(!parent.check(d&&parent.layers_.retireScenery(d->creationDepth)))return false;
-#endif
                 if(!parent.nativeRetireQueues(h.slot))return false;
                 r.nativeRegistration=0;parent.table_.externalRetire(h.slot);return true;
             }
@@ -1956,14 +1941,12 @@ public:
             good_=RunnerDepthService::integerDepth(box->creationDepth,boxLayer_.depth);
         }}
         if(good_){const auto* field=objectDefaults_.get(82);if(!field)good_=false;else nativeFieldFlags_=field->initialFlags;}
-#ifndef DOWNWELL_REFERENCE_BOX_ALARMS
         if(good_&&nativeBoxes_){
             unsigned mask=0;
             // The prefix adapter implements the pinned box's Alarm 0 only.
             // Other resource metadata retains generic captured dispatch.
             nativeBoxAlarmPrefix_=!(nativeBoxFlags_&0x100003u)&&alarmMetadata_.mask(92,mask)&&mask==1;
         }
-#endif
         if(good_)for(unsigned selector=0;selector<2;++selector){
             terrainFamilies_[selector]=true;
             for(unsigned i=0;i<families_.size();++i)
@@ -1975,7 +1958,6 @@ public:
             for(unsigned i=0;i<families_.size();++i)
                 if(families_.isA(int(i),82)&&i!=82&&i!=255&&i!=371)timeFieldFamily_=false;
         }
-#ifndef DOWNWELL_REFERENCE_VALIDATION
         if(native_&&valid()){
             // Native ownership never populates the private spatial/property
             // stores. Check their initial state once, then observe every
@@ -2000,7 +1982,6 @@ public:
             skeletons_.observeFailure(good_,callbackFailures_);
             layers_.observeFailure(good_);failureObserved_=true;
         }
-#endif
     }
     GameplayCollisionOwner(const GameplayCollisionOwner&)=delete;
     GameplayCollisionOwner& operator=(const GameplayCollisionOwner&)=delete;
@@ -2458,7 +2439,6 @@ public:
 #endif
 #endif
         }))return check(false);
-#ifndef DOWNWELL_REFERENCE_BREAKABLES
         if(nativeBoxes_){
             if(!table_.bindExternalFamily(View::breakableBase,View::terrainBase,boxAllocation_))return check(false);
             boxAllocation_.good=&good_;boxAllocation_.context=this;
@@ -2475,7 +2455,6 @@ public:
             };
             boxAllocation_.active=true;
         }
-#endif
         world.configurePlayerDamageSlowdown([](void* context){
             auto& self=*static_cast<GameplayCollisionOwner*>(context);
             if(!self.valid()||!self.world_)return self.check(false);
@@ -2717,7 +2696,7 @@ public:
         world.configureRoomAnimation([](void* context){
             auto& self=*static_cast<GameplayCollisionOwner*>(context);
             if(!self.valid())return false;
-#if !defined(DOWNWELL_REFERENCE_ANIMATION) && !defined(DOWNWELL_SCALAR_TERRAIN_OWNERSHIP)
+#if !defined(DOWNWELL_SCALAR_TERRAIN_OWNERSHIP)
             if(self.native_&&!self.nativeAnimationPopulation_)return true;
 #ifndef DOWNWELL_REFERENCE_ENEMY_UPDATES
             // Native enemies alone: each advances only its own image state and
@@ -2784,7 +2763,7 @@ public:
                     default:return true;
                 }
             };
-#if !defined(DOWNWELL_REFERENCE_ANIMATION) && !defined(DOWNWELL_SCALAR_TERRAIN_OWNERSHIP)
+#if !defined(DOWNWELL_SCALAR_TERRAIN_OWNERSHIP)
             if(self.native_){
                 // There are no native previous-position snapshots. Keep the
                 // existing room links, but let each pure image-state family
@@ -2938,9 +2917,7 @@ public:
                     kind==View::Kind::levelNumber?self.levelNumbers_.advanceAlarm(local,alarm):
                     kind==View::Kind::entryDither&&self.entries_.advanceAlarm(local,alarm);
             },reused,&self.combatAlarmMask_,boxes
-#ifndef DOWNWELL_REFERENCE_ENEMY_ALARM_ROSTER
             ,enemies
-#endif
             );
         },this);
         world.configureDebrisStepOrder([](void* context,GameplayWorld::DebrisStepOrder& phase){
@@ -2990,9 +2967,7 @@ public:
     }
     auto breakableBinding(){
         auto binding=GameplayWorld::BreakableLifecycleBinding::bindDestruction(boxes_);
-#ifndef DOWNWELL_REFERENCE_BREAKABLES
         if(nativeBoxes_){boxAllocation_.good=&good_;binding.bindNativeAllocation(boxAllocation_);}
-#endif
         return binding;
     }
     // Caller owns the phase workspace; a full native snapshot must not live on
@@ -4223,9 +4198,7 @@ private:
     template<bool SkipInactive=false,unsigned Capacity,class AdvanceAndDispatch>
     bool dispatchCapturedAlarms(RunnerStepSnapshot<Capacity>& snapshot,AdvanceAndDispatch advanceAndDispatch,
         bool alreadySorted=false,unsigned* retainedMask=nullptr,GameplayWorld::BoxAlarmPrefix boxes={}
-#ifndef DOWNWELL_REFERENCE_ENEMY_ALARM_ROSTER
         ,EnemyAlarmRoster::Phase enemies={}
-#endif
         ){
         DW_PROFILE_SCOPE(profileAlarmScan);
         if(!alreadySorted){DW_PROFILE_SCOPE(profileAlarmSort);snapshot.sort();}
@@ -4281,20 +4254,17 @@ private:
         // the capture; an armed player or any other owner keeps the full path.
         // Scalar ownership retains that path as the reference.
         if(projected&&combatAlarmPlayerOnly_&&combatAlarmPlayer_.generation&&!boxes.end
-#ifndef DOWNWELL_REFERENCE_ENEMY_ALARM_ROSTER
            &&!enemies.alarms
-#endif
         ){
             bool pending=true;
             if(!check(world_->playerDamageAlarmPending(combatAlarmPlayer_,1,pending)))return false;
             if(!pending)return true;
         }
-#if !defined(DOWNWELL_REFERENCE_ENEMY_UPDATES) && !defined(DOWNWELL_REFERENCE_ENEMY_ALARM_ROSTER)
+#if !defined(DOWNWELL_REFERENCE_ENEMY_UPDATES)
         if(projected&&combatAlarmPlayerOnly_)return dispatchNativeAlarms(capturedAlarms,boxes,enemies);
 #endif
         for(unsigned alarm=0;alarm<AlarmBank::count;++alarm){
           bool boxesPending=alarm==0&&boxes.end;
-#ifndef DOWNWELL_REFERENCE_ENEMY_ALARM_ROSTER
           bool enemiesPending=(enemies.alarms&(1u<<alarm))!=0;
           const auto dispatchEnemies=[&]{
               for(unsigned e=0;e<enemies.count;++e){
@@ -4308,9 +4278,6 @@ private:
               return true;
           };
           if(!boxesPending&&!enemiesPending&&!(capturedAlarms&(1u<<alarm))&&bindingsUnchanged(bindingRevision))continue;
-#else
-          if(!boxesPending&&!(capturedAlarms&(1u<<alarm))&&bindingsUnchanged(bindingRevision))continue;
-#endif
           int cachedObject=-1;unsigned alarmMask=0;
           PackedObjectEvent event;bool eventCached=false,eventFound=false;
           unsigned groupEnd=0;
@@ -4324,12 +4291,10 @@ private:
                 if(!check(world_->advanceBoxAlarmPrefix(boxes)))return false;
                 boxesPending=false;
             }
-#ifndef DOWNWELL_REFERENCE_ENEMY_ALARM_ROSTER
             if(enemiesPending&&snapshot.object(i)>210){
                 if(!dispatchEnemies())return false;
                 enemiesPending=false;
             }
-#endif
             if constexpr(SkipInactive)if(i>=groupEnd){
                 // Captured boxes are live boxes. When none has this alarm set
                 // at group entry, no member is pending and no callback runs.
@@ -4382,13 +4347,11 @@ private:
                 if(!check(advanceAndDispatch(h,alarm,event))||!valid())return false;}
           }
           if(boxesPending&&!check(world_->advanceBoxAlarmPrefix(boxes)))return false;
-#ifndef DOWNWELL_REFERENCE_ENEMY_ALARM_ROSTER
           if(enemiesPending&&!dispatchEnemies())return false;
-#endif
         }
         return true;
     }
-#if !defined(DOWNWELL_REFERENCE_ENEMY_UPDATES) && !defined(DOWNWELL_REFERENCE_ENEMY_ALARM_ROSTER)
+#if !defined(DOWNWELL_REFERENCE_ENEMY_UPDATES)
     // The captured walk above when only the player can dispatch from the
     // capture: per alarm index, the player (35), the native box prefix (92)
     // and the enemy roster, in that resource order. Births during the phase
