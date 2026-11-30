@@ -465,6 +465,14 @@ bool GameplayWorld::prepareNextAreaOneLevel(const downwell::Input& input, unsign
 }
 
 bool GameplayWorld::gardenSolid(void*,int x,int y){return downwell::GardenGround::solid(x+240,y+176);}
+// The garden's wall instances answer contacts and lines as the shaft's
+// resolvers do, rather than the point resolver's pixel scans.
+bool GameplayWorld::gardenWalls(void*,const downwell::ContactBounds& b,unsigned limit,unsigned& count){
+    count=downwell::GardenGround::contacts(b.left,b.right,b.top,b.bottom,limit);return true;
+}
+bool GameplayWorld::gardenSegment(void*,const downwell::ProjectileSegment& path){
+    return downwell::GardenGround::segmentWall(path,-1)>=0;
+}
 int GameplayWorld::gardenLanding(void*,int x,int minimumY){
     return downwell::GardenGround::landing(x+240,minimumY+176)-176;
 }
@@ -472,14 +480,14 @@ int GameplayWorld::gardenLanding(void*,int x,int minimumY){
 bool GameplayWorld::enterGardenRoom(int x,int y,int facing,const downwell::CompactGrassRecord* grass,unsigned count){
     if(!run_.effectsSucceeded||gardenRoom_||count>downwell::CompactScenery::grassCapacity||(count&&!grass))
         return run_.effectsSucceeded=false;
-    gardenRoom_=gardenNapping_=true;gardenHidden_=false;
+    gardenRoom_=gardenNapping_=true;gardenHidden_=false;gardenNapFrame_=0;
     gardenLockerY_=downwell::GardenGround::lockerY*256L;
     // rmMenu's walls reach x -24..439: the rmMain shaft limits do not apply.
     horizontalLimit_=1000;
     player_=PlayerMotion(true,0);
     player_.place(long(x-240)*256,long(y-176)*256);
     player_.face(facing);
-    configureSolidResolver(&GameplayWorld::gardenSolid,this);
+    configureSolidResolver(&GameplayWorld::gardenSolid,this,&GameplayWorld::gardenSegment,nullptr,&GameplayWorld::gardenWalls);
     configureLandingResolver(&GameplayWorld::gardenLanding,this);
     generationStep_=nullptr;generationContext_=nullptr;
     scenery_.clear();
@@ -492,6 +500,7 @@ bool GameplayWorld::enterGardenRoom(int x,int y,int facing,const downwell::Compa
     cameraPixelX_=cameraSteadyX_=cameraMotion_.pixelX()-240;
     cameraY_=(cameraMotion_.y-176L*4096)/16;
     cameraPixelY_=cameraMotion_.pixelY()-176;
+    presentedPose_={12,0,player_.facing(),player_.offsetXFixed(),player_.offsetYFixed()};
     return publishPlayerPosition(x,y)||(run_.effectsSucceeded=false);
 }
 
@@ -504,7 +513,7 @@ bool GameplayWorld::wakeGardenPlayer(bool fireHeld){
     player_.place(x,y);
     player_.face(facing);
     player_.initializeEntryInput(fireHeld);
-    configureSolidResolver(&GameplayWorld::gardenSolid,this);
+    configureSolidResolver(&GameplayWorld::gardenSolid,this,&GameplayWorld::gardenSegment,nullptr,&GameplayWorld::gardenWalls);
     configureLandingResolver(&GameplayWorld::gardenLanding,this);
     run_.soundLand(enemyRandom_,playerFloorMaterial(),dead());
     return run_.effectsSucceeded;
@@ -513,13 +522,7 @@ bool GameplayWorld::wakeGardenPlayer(bool fireHeld){
 // soundBullet(thatWall) for a garden line: the floor's objWall_n (foliage)
 // precede the objInvisWall (rock) in rmMenu's instance order.
 int GameplayWorld::gardenWallMaterial(const downwell::ProjectileSegment& path)const{
-    const int left=path.x.pixel<path.endX.pixel?path.x.pixel:path.endX.pixel;
-    const int right=path.x.pixel>path.endX.pixel?path.x.pixel:path.endX.pixel;
-    const int top=path.y.pixel<path.endY.pixel?path.y.pixel:path.endY.pixel;
-    const int bottom=path.y.pixel>path.endY.pixel?path.y.pixel:path.endY.pixel;
-    for(int y=top;y<=bottom;++y)for(int x=left;x<=right;++x)
-        if(downwell::GardenGround::foliageWall(x+240,y+176)&&path.intersects(x,x+1,y,y+1))return 2;
-    return 3;
+    return downwell::GardenGround::segmentWall(path,downwell::GardenGround::foliage)>=0?2:3;
 }
 
 // objGrass Step (313, after Torch 296): laid down once objHp <= 0.
@@ -4815,6 +4818,7 @@ void GameplayWorld::drawCompactAfterImages(){
         const bool deadPose=death_.movementDead();
         presentedPose_={player_.spriteId(deadPose),player_.spriteFrame(deadPose,death_.animation),
             player_.facing(),player_.offsetXFixed(),player_.offsetYFixed()};
+        if(gardenRoom_&&gardenNapping_){presentedPose_.sprite=12;presentedPose_.frame=gardenNapFrame_;}
     }
     lowHealthRed_=false;
     if(!playerInstance_.lifetimeId||run_.goalStopped)return;

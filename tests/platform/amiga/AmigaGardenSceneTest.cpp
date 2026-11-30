@@ -2,80 +2,82 @@
 #include "GardenTestHost.h"
 #include "platform/amiga/AmigaSceneRuntime.h"
 #include "platform/amiga/AmigaMenu.h"
-#include "platform/amiga/framework/Sprite.h"
 #include <cassert>
 #include <cstdio>
 
-// Ownership doubles; the native startup gate checks real Copper programs.
-class Palette {};
-static unsigned preparations, titles, sprites, builds, patches;
-static bool prepareOK=true, titleOK=true, spriteOK=true, copperOK=true;
-static UWORD player[8];
-static const UBYTE* lastForeground;
-CopperList::CopperList(UWORD* words,unsigned capacity)
-    : words_(words),capacity_(capacity),count_(0),valid_(words!=nullptr) {}
-DownwellMenuCopperList::DownwellMenuCopperList(UWORD* words,unsigned capacity)
-    : CopperList(words,capacity) {}
-bool DownwellMenuCopperList::buildScroll(const UBYTE*,const UBYTE*,const Sprite&,
-    const Sprite&,const Palette&,const AmigaMenuScrollState&,bool) {
-    ++builds; return copperOK;
-}
-bool DownwellMenuCopperList::updateScroll(const UBYTE* foreground,const UBYTE*,
-    const UWORD*,const AmigaMenuScrollState&,bool) {
-    ++patches; lastForeground=foreground; return copperOK;
-}
-Sprite::Sprite(UWORD* data,UWORD,bool,bool) : data_(data) {}
-Sprite::~Sprite() {}
-UWORD* Sprite::data() const { return data_; }
+// Ownership doubles; the native startup gate checks the real caches.
+static unsigned preparations, titles;
+static bool prepareOK=true, titleOK=true;
 bool amigaRenderMenuCache(const AmigaMenuDrawList&,const UBYTE*,const UBYTE*,
     UBYTE*,UBYTE*,UBYTE*) { ++preparations; return prepareOK; }
 bool amigaRenderMenuTitle(UWORD,const UBYTE*,const UBYTE*,UBYTE*,UBYTE*) {
     ++titles; return titleOK;
 }
-UWORD* amigaMenuHardwareSprite(const UBYTE*,const UBYTE*,UWORD,UWORD,bool,
-    unsigned,int,int) { ++sprites; return spriteOK ? player : nullptr; }
+class Bitmap { public: int id; };
+struct GrassDraw { UWORD sprite, frame; int x, y; };
+static GrassDraw draws[8];
+static unsigned drawCount;
+bool amigaDrawMenuSprite(Bitmap&,const UBYTE*,const UBYTE*,UWORD sprite,UWORD frame,int x,int y) {
+    if(drawCount<8) draws[drawCount]={sprite,frame,x,y};
+    ++drawCount; return true;
+}
+static void grass() {
+    // W1.16: the world's grass draws in draw-list order at the composite's
+    // mapping, swaying or laid; removed instances draw nothing.
+    UBYTE foreground[8]{}, background[8]{}, entry[8]{}, art[20]{};
+    static AmigaMenuDrawList list{};
+    list.count=0;
+    auto add=[&](int object,int x,int y){ list.items[list.count++]={list.count,x,y,object,0,0,0}; };
+    add(300,10,10); add(313,200,420); add(313,180,430); add(313,250,425);
+    AmigaGardenScene scene(foreground,background,entry);
+    Bitmap plane{};
+    downwell::CompactScenery scenery{};
+    assert(!scene.drawGrass(plane,scenery,AmigaGardenComposite::view(150,300,false)));
+    assert(scene.prepare(list,art,art+20) && scene.grassCount()==3);
+    auto& laid=scenery.grass[scenery.grassEnd++];
+    laid.live=true; laid.x=180; laid.y=430; laid.sprite=636; laid.active=false;
+    auto& sway=scenery.grass[scenery.grassEnd++];
+    sway.live=true; sway.x=200; sway.y=420; sway.sprite=637; sway.phase16=2<<16;
+    auto& gone=scenery.grass[scenery.grassEnd++];
+    gone.live=false; gone.x=250; gone.y=425;
+    const auto view=AmigaGardenComposite::view(150,300,false); // cache x 150, row 16
+    drawCount=0;
+    assert(scene.drawGrass(plane,scenery,view) && drawCount==2);
+    assert(draws[0].sprite==637 && draws[0].frame==2 && draws[0].x==110-150+200 && draws[0].y==420-284-16);
+    assert(draws[1].sprite==634 && draws[1].frame==0 && draws[1].x==110-150+180 && draws[1].y==430-284-16);
+    const auto entryView=AmigaGardenComposite::view(250,400,true); // entry x 10, row 400
+    drawCount=0;
+    assert(scene.drawGrass(plane,scenery,entryView) && drawCount==2);
+    assert(draws[0].x==110-10-240+200 && draws[0].y==420-400);
+    // More grass than the world holds is refused.
+    list.count=0;
+    for(unsigned i=0;i<=downwell::CompactScenery::grassCapacity;++i) add(313,int(i),0);
+    assert(!scene.prepare(list,art,art+20));
+}
 int main() {
     UBYTE foreground[8]{}, background[8]{}, entry[8]{}, art[20]{};
-    UWORD words[2][400]{}, blankData[8]{};
-    Sprite blank(blankData,1); Palette palette;
     AmigaMenuDrawList list{};
     AmigaSceneRuntime runtime;
     configureTestGarden(runtime);
     assert(runtime.enterResultsDestination(downwell::ResultsDestination::surface));
-    AmigaGardenScene scene(foreground,background,entry,words[0],words[1],400);
-    AmigaGardenScene::Frame frame;
-    assert(!scene.render(0,runtime,false,blank,palette,frame));
+    AmigaGardenScene scene(foreground,background,entry);
+    assert(!scene.updateTitle(runtime));
     assert(!scene.prepare(list,nullptr,art+20));
     assert(preparations==0);
     assert(scene.prepare(list,art,art+20));
-    assert(!scene.render(2,runtime,false,blank,palette,frame));
-    for(unsigned i=0;i<240;++i) {
-        assert(scene.render(i%2,runtime,false,blank,palette,frame));
-        assert(frame.player==player && lastForeground==foreground);
-        assert(scene.copper(i%2).data()==words[i%2]);
-    }
-    assert(preparations==1 && titles==1 && builds==2 && patches==240 && sprites==240);
-    assert(scene.render(0,runtime,true,blank,palette,frame));
-    assert(lastForeground==entry && builds==2); // entry is a pointer patch
-    scene.enter();
-    assert(scene.render(0,runtime,true,blank,palette,frame));
-    assert(builds==3 && titles==1); // retired Copper slot, same artwork
+    for(unsigned i=0;i<240;++i) assert(scene.updateTitle(runtime));
+    assert(preparations==1 && titles==1); // the title draws only when it changes
     assert(scene.prepare(list,art,art+20));
     titleOK=false;
-    assert(!scene.render(0,runtime,false,blank,palette,frame) && !frame.player);
-    titleOK=true; spriteOK=false;
-    assert(!scene.render(0,runtime,false,blank,palette,frame) && !frame.player);
-    spriteOK=true; copperOK=false;
-    assert(!scene.render(0,runtime,false,blank,palette,frame) && !frame.player);
-    const unsigned before=builds;
-    copperOK=true;
-    assert(scene.render(0,runtime,false,blank,palette,frame));
-    assert(builds==before+1); // a failed first build is never considered ready
+    assert(!scene.updateTitle(runtime));
+    titleOK=true;
+    assert(scene.updateTitle(runtime) && titles==3);
     prepareOK=false;
     assert(!scene.prepare(list,art,art+20));
-    assert(!scene.render(0,runtime,false,blank,palette,frame));
+    assert(!scene.updateTitle(runtime));
     prepareOK=true;
     assert(scene.prepare(list,art,art+20));
-    assert(scene.render(0,runtime,false,blank,palette,frame));
-    std::puts("Garden scene retains artwork, patches alternating lists and resets on re-entry");
+    assert(scene.updateTitle(runtime));
+    grass();
+    std::puts("Garden scene retains artwork and redraws the title only when it changes; grass draws in room order");
 }

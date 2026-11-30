@@ -143,32 +143,6 @@ RNG, and the host reference keeps the pre-W1.14 walk straight into the well
 Every world-1 upgrade works in play, each on an `upgrade-<ids>-v<variant>`
 route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 
-16. **Garden gun.** No room check stops `scrPlayerShootN` in `rmMenu`, and
-    the garden's `objGrass` is a `parentShootableThing`, so an airborne
-    press that is neither a wall kick nor the hard-landing re-jump fires
-    the gun in the original. Confirmed on the Windows build (29.11.2026):
-    the gun fires in the garden, and the HUD (health, gems, the ammo gauge
-    and count) is drawn there too (persistent `objControlerN`, no room
-    check in `scrDrawHud`). The machine gun at level 0 is in force:
-    `bulletRanged` 261 with the 603 muzzle, sound 18 (low-ammo blip 90),
-    `scrSShake(2, 3)` on `camMain`, a `bulletCasing` that is itself a
-    bullet (`scrBulCheckSolid`: it dies on a floor or live grass), the
-    emptying shot's smoke, "EMPTY!" and sound 26, and the landing
-    recharge (111 effect, sound 27, `scrSShake(1, 2)`). Bullets hit
-    `objWall_n` (foliage, 29) and the well's `objInvisWall`s (rock, 34/35);
-    one bullet lays an `objGrass` down (`objHp` 1, `sprGrassLay` 634, no
-    mask); the bench, trees and well ignore bullets. The core runs the
-    garden as a `GameplayWorld` ground room (`enterGardenRoom`: freeCam,
-    camLocker, roomEnd, the grass), so the gun, casings, grass, wall
-    sounds, "EMPTY!" and the recharge are gameplay's own; the Amiga steps
-    it but still draws the old garden scene, so none of it shows. Left: the
-    garden on the gameplay display (fg and sky composited into the PF1 ring,
-    the HUD on PF2, actors and effects from the gameplay draw list, grass
-    animated and laid), its Chip partitions (the garden caches and the
-    style preparation overlap the gameplay rings) and the gameplay art
-    lease during the garden; then a natural garden gun route on the native
-    build. Gameplay's `scrRecharge` also lacks its 111 effect and
-    `scrSShake(1, 2)` (an RNG change: with item 31).
 17. **Disappearing gems leave white outlines.** A gem about to vanish skips
     its Draw every other update (`dflash`, `objCurrency` Step and Draw). On
     those updates the Amiga shows the gems as white outlines with black
@@ -240,7 +214,9 @@ Seen on the Windows build (29.11.2026):
 31. **The emptying shot's smoke.** On the shot that spends the last
     charge `scrPlayerShootN` also emits two `fxSmoke` puffs (315 and 225,
     speed 4) at the player; the compact world only plays sound 26 there.
-    Their RNG draws change every route that empties the gun, so add them
+    Gameplay's `scrRecharge` likewise lacks its 111 effect and
+    `scrSShake(1, 2)` (the garden runs the same code). Their RNG draws
+    change every route that empties the gun or recharges, so add them
     together with a route re-search.
 
 ### WM. Music (deferred)
@@ -444,6 +420,10 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       correct there. The effect surface keeps one word span per row, so
       torches on both walls at one height publish and clear the full width
       between them; measure that before proposing two spans per row;
+    - the garden gun (`tools/verify-garden-native.py`): after W1.16 four
+      active updates still miss 20 ms (around frame 117, shooting with
+      "EMPTY!" and casings on screen: BOBs, player, casings and the
+      grass records lead);
     - a dense-encounter tape, the contact tape (`profile.sh fps`) and the
       shop tape (`profile.sh shop`). Without the deleted host reference
       both run natively and stop later: `verify-contact-profile` runs the

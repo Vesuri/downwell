@@ -273,9 +273,11 @@ static void drawAssetNormal(AmigaRenderer* renderer,
     }
     /* Small tiles use the same clipped word compositor as HUD artwork.
        Resolve the circular row once, then advance/wrap pointers; no per-byte
-       ring arithmetic or blitter setup is needed for a short exposed strip. */
+       ring arithmetic or blitter setup is needed for a short exposed strip.
+       One-word assets (hitWallFx's 30-row frames) take it at any height:
+       a row costs a few word writes, less than two drained masked blits. */
     if (width <= 32 &&
-        (!renderer->blitterEnabled || lastY-firstY <= 24) && !(planeBytes & 1)) {
+        (!renderer->blitterEnabled || lastY-firstY <= 24 || planeBytes == 2) && !(planeBytes & 1)) {
         const int firstWord = clipLeft >> 4, lastWord = (clipRight-1) >> 4;
         const UWORD firstMask = (UWORD)(0xffffu >> (clipLeft & 15));
         const UWORD lastMask = (UWORD)(0xffffu << (15 - ((clipRight-1) & 15)));

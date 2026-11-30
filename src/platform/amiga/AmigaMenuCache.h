@@ -4,10 +4,12 @@
 #include <exec/types.h>
 
 struct AmigaMenuDrawList;
+class Bitmap;
 
-UWORD* amigaMenuHardwareSprite(const UBYTE* pack, const UBYTE* end,
-                              UWORD sprite, UWORD frame, bool flip,
-                              unsigned buffer, int x, int y);
+// One monochrome front-pack frame at its anchor: white sets the layer,
+// opaque black clears it, transparency leaves it (the caches' rule).
+bool amigaDrawMenuSprite(Bitmap& destination, const UBYTE* pack, const UBYTE* end,
+                         UWORD sprite, UWORD frame, int anchorX, int anchorY);
 
 bool amigaRenderMenuCache(const AmigaMenuDrawList& list,
                           const UBYTE* pack, const UBYTE* packEnd,

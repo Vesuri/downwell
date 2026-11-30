@@ -28,8 +28,8 @@ extern "C" __attribute__((noinline,used)) void downwellTerrainMismatch(){
 volatile ULONG gDownwellColdStageRows;
 volatile ULONG gDownwellSplashCheckedFrames[7];
 volatile ULONG gDownwellSplashPublicationFailures;
-volatile const UWORD* gDownwellMenuSpriteOracle;
-volatile ULONG gDownwellMenuCopperPatchFailures;
+// W1.16: blitted garden frames compared with compose() and the same grass.
+volatile ULONG gDownwellGardenCompositeChecks, gDownwellGardenCompositeFailures;
 volatile ULONG gDownwellConsumableChecks, gDownwellConsumableFailures;
 #ifdef DOWNWELL_CAMERA_VERIFY
 volatile ULONG gDownwellCameraColumns, gDownwellCameraTransitions;
@@ -350,43 +350,13 @@ static void exposeGameplayFrame(const AmigaMemory& memory, const Bitmap& display
                             downwellControlsFrameReady();
                         }
 #endif
-#if DOWNWELL_VERIFY_PART == 20
-                    // Test the patched program against a freshly emitted oracle.
-                    // Verification scratch is not nested/reentrant. Keep it
-                    // off the 4 KiB AmigaDOS stack shared with game stepping.
-                    static UWORD oracleWords[downwellCopperWords];
-                    DownwellMenuCopperList oracle(oracleWords, downwellCopperWords);
-                    Sprite oraclePlayer(menuPlayerData, playerSpriteHeight);
-                    const bool oracleReady = oracle.buildScroll(
-                                             menuEntry ? memory.menuEntry() : memory.menuForeground(),
-                                             memory.menuBackground(), oraclePlayer,
-                                             nullSprite, palette, menuScroll, menuEntry);
-                    if (!oracleReady || oracle.size() != gardenScene.copper(back).size())
-                        ++gDownwellMenuCopperPatchFailures;
-                    else for (unsigned word = 0; word < oracle.size(); ++word)
-                        if (oracleWords[word] != gardenScene.copper(back).data()[word])
-                            ++gDownwellMenuCopperPatchFailures;
-#endif
 #if DOWNWELL_VERIFY_PART == 21
                     if (!sceneMenuWakeFrameReported && !menuEntry &&
                         !scenes.menuPlayerNapping() &&
                         scenes.menuPlayerVisible() &&
                         scenes.menuPlayerSprite() == 27) {
                         sceneMenuWakeFrameReported = true;
-                        // Test-only oracle; never used for presentation. The
-                        // generic builder uses the gameplay beam origin, while
-                        // garden DMA retains its independent fetch geometry.
-                        amigaRendererBuildHardwareSprite(
-                            frontPack, frontPackEnd,
-                            (UWORD)scenes.menuPlayerSprite(),
-                            (UWORD)scenes.menuPlayerFrame(),
-                            downwellPlayfieldX + scenes.menuPlayerX() -
-                                (scenes.menuCameraX() - 80) +
-                                downwellMenuSpriteHStart - downwellDisplayHStart,
-                            scenes.menuPlayerY() - (scenes.menuCameraY() - 142),
-                            scenes.menuPlayerFacing() < 0,
-                            memory.playerSprite(back), playerSpriteHeight);
-                        gDownwellMenuSpriteOracle = memory.playerSprite(back);
+                        verifyGardenComposite(back, menuEntry);
                         gDownwellMenuFrameCapture.foregroundOffset =
                             menuScroll.foregroundOffset;
                         gDownwellMenuFrameCapture.backgroundOffset =
@@ -403,6 +373,7 @@ static void exposeGameplayFrame(const AmigaMemory& memory, const Bitmap& display
                     if (!sceneMenuTitleReported &&
                         scenes.menuTitleFrame() == 9) {
                         sceneMenuTitleReported = true;
+                        verifyGardenComposite(back, menuEntry);
                         gDownwellMenuFrameCapture.foregroundOffset =
                             menuScroll.foregroundOffset;
                         gDownwellMenuFrameCapture.backgroundOffset =
@@ -424,6 +395,7 @@ static void exposeGameplayFrame(const AmigaMemory& memory, const Bitmap& display
                     }
                     if (!sceneMenuEntryReported && menuEntry) {
                         sceneMenuEntryReported = true;
+                        verifyGardenComposite(back, menuEntry);
                         gDownwellMenuEntryFrame = memory.menuEntry();
                         gDownwellMenuFrameCapture.foregroundOffset = menuScroll.foregroundOffset;
                         gDownwellMenuFrameCapture.backgroundOffset = menuScroll.backgroundOffset;

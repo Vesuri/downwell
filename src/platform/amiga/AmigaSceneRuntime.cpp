@@ -326,6 +326,7 @@ void AmigaSceneRuntime::stepMenu(const downwell::Input& input)
     }
     if (menuNapping_ && menuImageSpeed_ != 0)
         menuImage_ = addPositiveFloat(menuImage_, menuImageSpeed_);
+    if (menuNapping_ && garden_) garden_->setGardenNapFrame(menuPlayerFrame());
 
     if (!menuNapping_ && menuTitleDelay_ < 0 && menuTitleImage_ == 0 &&
         menuCameraX_ > 324 * fixedOne && menuCameraX_ < 332 * fixedOne) {

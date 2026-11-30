@@ -1,27 +1,36 @@
 #ifndef DOWNWELL_AMIGA_GARDEN_SCENE_H
 #define DOWNWELL_AMIGA_GARDEN_SCENE_H
-#include "DownwellCopperLists.h"
-#include "AmigaMenuScroll.h"
+#include <exec/types.h>
+#include "AmigaGardenComposite.h"
+#include "core/CompactScenery.h"
 class AmigaSceneRuntime;
+class Bitmap;
 struct AmigaMenuDrawList;
-// Prepared parallax artwork, title updates, offline sprite selection and
-// retired-slot Copper patches. Caller retires DMA before prepare()/reuse.
+// The garden's prepared one-bit parallax caches and the title's updates in
+// them. W1.16: the gameplay display composes them (AmigaGardenComposite);
+// the caller retires DMA before prepare()/reuse.
 class AmigaGardenScene {
     UBYTE *foreground_, *background_, *entry_;
     const UBYTE *pack_ = nullptr, *end_ = nullptr;
-    DownwellMenuCopperList lists_[2];
-    bool ready_ = false, built_[2] = {false,false};
+    bool ready_ = false;
     int title_ = -1;
+    // objGrass in draw-list order (it overlaps only earlier items and
+    // other grass, so drawing it last in this order is the room's order).
+    struct GrassAt { int x, y; };
+    GrassAt grass_[downwell::CompactScenery::grassCapacity];
+    unsigned grassCount_ = 0;
 public:
-    AmigaGardenScene(UBYTE* foreground,UBYTE* background,UBYTE* entry,
-        UWORD* first,UWORD* second,unsigned capacity);
+    AmigaGardenScene(UBYTE* foreground,UBYTE* background,UBYTE* entry)
+        : foreground_(foreground),background_(background),entry_(entry) {}
     AmigaGardenScene(const AmigaGardenScene&) = delete;
     AmigaGardenScene& operator=(const AmigaGardenScene&) = delete;
     bool prepare(const AmigaMenuDrawList& list,const UBYTE* pack,const UBYTE* end);
-    void enter() { built_[0]=built_[1]=false; }
-    struct Frame { UWORD* player = nullptr; AmigaMenuScrollState scroll{}; };
-    bool render(unsigned slot,const AmigaSceneRuntime& scenes,bool entry,
-        const Sprite& blank,const Palette& palette,Frame& frame);
-    DownwellMenuCopperList& copper(unsigned slot) { return lists_[slot]; }
+    // sprTitleFade's frame drawn into both foregrounds when it changes.
+    bool updateTitle(const AmigaSceneRuntime& scenes);
+    unsigned grassCount() const { return grassCount_; }
+    // The world's grass (its sway frame, or sprGrassLay once laid) drawn
+    // into the composed plane at the composite's cache-to-screen mapping.
+    bool drawGrass(Bitmap& plane, const downwell::CompactScenery& scenery,
+                   const AmigaGardenView& view) const;
 };
 #endif

@@ -36,7 +36,8 @@ int main() {
     for (auto scene : {AmigaScene::splash, AmigaScene::menu,
                        AmigaScene::styleSelect, AmigaScene::gameplay}) {
         const bool game = scene == AmigaScene::gameplay;
-        assert(AmigaSceneAdmission::acquireGameplay(scene, false) == game);
+        assert(AmigaSceneAdmission::acquireGameplay(scene, false) ==
+               (game || scene == AmigaScene::menu));
         assert(AmigaSceneAdmission::acquireGameplay(scene, true));
         for (unsigned bits=0; bits<16; ++bits)
             assert(AmigaSceneAdmission::stepGameplay(scene, bits&1, bits&2,

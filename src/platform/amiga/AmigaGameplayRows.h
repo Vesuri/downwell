@@ -17,6 +17,10 @@ public:
     // must damage its completed rows before sync (reset alone schedules no DMA).
     void reset();
     void damage(unsigned origin, unsigned y, unsigned height, unsigned char buffers = 3);
+    // The physical rows damaged for a buffer since reset: [first, end).
+    void span(unsigned buffer, unsigned& first, unsigned& end) const {
+        first = first_[buffer]; end = end_[buffer] > first_[buffer] ? end_[buffer] : first_[buffer];
+    }
     bool dirty(unsigned row, unsigned buffer) const {
         return (dirty_[row] & (1u << buffer)) != 0;
     }

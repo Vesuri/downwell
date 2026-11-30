@@ -5,8 +5,9 @@ The host test validates Create RNG and exact serialized layer membership order
 before emitting placements. This checker does not read DWAP pixels or invoke
 the native blitter, so a matching host/native planar conversion bug cannot
 make the raster comparison pass. Title and entry checks include the final
-title frame at the source Step position. Sprite DMA and Copper words have
-separate debugger checks.
+title frame at the source Step position. objGrass is not in the caches: the
+garden draws the world's grass over the composed frame (W1.16), and the
+native composite check compares that frame with its CPU oracle.
 """
 import argparse
 import hashlib
@@ -94,6 +95,8 @@ def check(capture, scene="wake"):
             for name in ("foreground", "entry"):
                 draw(name, 654, len(title["frames"])-1, well["x"]+56, well["y"]-83)
             title_drawn = True
+        if obj == 313:
+            continue  # W1.16: objGrass is drawn per frame over the composite
         for name in (("background",) if obj == 312 else ("foreground", "entry")):
             draw(name, sprite_id, frame_id, 120 if obj == 312 else anchor_x,
                  129 if obj == 312 else anchor_y)

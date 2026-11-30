@@ -47,7 +47,6 @@ static const u16 MIRRORED[] = {127, 139, 550, 551, 568, 569, 0, 1, 3, 12, 15, 20
 static const u16 ACTORS[] = {0, 1, 3, 12, 15, 20, 27, 31, 37, 25, 26, 28, 29, 32, 33, 34, 35, 38, 40, 42, 84, 85, 96, 101,
     133, 134, 153, 154, 157, 162, 163, 164, 166, 168, 170, 173, 175, 176, 177, 178, 181, 182, 183, 184, 185, 186, 187, 188,
     205, 207, 208, 278, 458, 459, 460, 702, 703, 289, 352, 485, 486, 487, 496, 497, 602, 603, 707};
-static const u16 GARDEN[] = {1, 12, 15, 20, 27, 31, 37};
 static const u16 CLEAR_BORDERS[] = {51, 74, 72, 70, 55};
 static const u16 SHADOWED[] = {65000, 65001, 65003, 65021, 65022, 65023, 65024, 65030};
 static const u16 GUN_SPREAD[] = {458, 459, 602, 603};
@@ -849,71 +848,6 @@ static int style_icons(Art* a)
     return 1;
 }
 
-/* pixel() of the garden streams indexes the planar bytes as Python does,
-   negative indices counting from the end. */
-static int garden_bit(const u8* d, u32 len, const Rec* r, int sx, int y, int plane, int* bit)
-{
-    int stride = r->dma / 8, at = plane * stride * r->h + y * stride + (sx >= 0 ? sx / 8 : -((-sx + 7) / 8));
-    if (at < 0) at += (int)len;
-    REQUIRE(at >= 0 && (u32)at < len, "a garden sprite reads past its planes");
-    *bit = !!(d[at] & (0x80 >> ((unsigned)sx & 7)));
-    return 1;
-}
-
-static int garden_sprites(Art* a)
-{
-    u32 count = a->rs.n, i;
-    u8 stream[272];
-    for (i = 0; i < count; ++i) {
-        Rec r = a->rs.r[i];
-        const u8* d;
-        u32 len, limit = r.id == 15 ? 5 : r.id == 20 ? 1 : 1024;
-        int left, right, flip, x, y, bit;
-        if (!ANY(r.id, GARDEN) || r.frame >= 1024 || r.frame >= limit) continue;
-        d = stream_data(&a->rs, r.stream);
-        len = a->rs.s[r.stream].len;
-        {
-            /* opaque columns over the stored width, no range check */
-            int found = 0;
-            left = 0; right = 0;
-            for (x = 0; x < r.w; ++x)
-                for (y = 0; y < r.h; ++y) {
-                    int b0, b1;
-                    TRY(garden_bit(d, len, &r, x, y, 0, &b0));
-                    TRY(garden_bit(d, len, &r, x, y, 1, &b1));
-                    if (b0 || b1) { if (!found) left = x; found = 1; right = x; break; }
-                }
-        }
-        REQUIRE(right - left < 16, "garden actor exceeds one sprite");
-        for (flip = 0; flip < 2; ++flip) {
-            int lo = flip ? r.w - 1 - right : left, hi = flip ? r.w - 1 - left : right;
-            int crop = max0_min(r.w - 16, lo - (16 - (hi - lo + 1)) / 2);
-            u32 n = 4;
-            Rec m = r;
-            memset(stream, 0, sizeof stream);
-            for (y = 0; y < r.h; ++y) {
-                int plane;
-                for (plane = 0; plane < 2; ++plane) {
-                    u32 bits = 0;
-                    for (x = 0; x < 16; ++x) {
-                        TRY(garden_bit(d, len, &r, flip ? r.w - 1 - (crop + x) : crop + x, y, plane, &bit));
-                        if (bit) bits |= 1u << (15 - x);
-                    }
-                    REQUIRE(n + 2 <= 136, "a garden sprite exceeds its slot");
-                    stream[n++] = (u8)(bits >> 8); stream[n++] = (u8)bits;
-                }
-            }
-            memcpy(stream + 136, stream, 136);
-            m.id = (u16)(64000 + r.id); m.w = 16; m.dma = 16; m.hw = 1; m.parts = 0;
-            m.ox = (s16)((flip ? r.w - r.ox : r.ox) - crop);
-            m.frame = (u16)(r.frame * 2 + flip);
-            TRY(rec_add(&a->rs, &m, stream, 272));
-            d = stream_data(&a->rs, r.stream);
-        }
-    }
-    return 1;
-}
-
 static int build_records(Art* a, const Selection* sel, u32 nsel)
 {
     u32 i;
@@ -929,7 +863,7 @@ static int build_records(Art* a, const Selection* sel, u32 nsel)
     TRY(texts(a));
     if (a->profile == P_GAME) { TRY(credits(a)); TRY(dithers(a)); }
     if (a->profile == P_GAME || a->profile == P_CLEAR) TRY(actor_streams(a));
-    if (a->profile == P_GAME) { TRY(style_icons(a)); TRY(garden_sprites(a)); }
+    if (a->profile == P_GAME) { TRY(style_icons(a)); }
     return 1;
 }
 

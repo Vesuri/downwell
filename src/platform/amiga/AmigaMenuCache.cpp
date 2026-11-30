@@ -4,7 +4,6 @@
 #include "AmigaMenuScroll.h"
 #include "framework/AmigaHardware.h"
 #include "framework/Bitmap.h"
-#include "framework/Sprite.h"
 #include "AmigaRenderer.h"
 
 namespace {
@@ -54,6 +53,11 @@ bool drawMonochrome(Bitmap& destination, const UBYTE* pack, const UBYTE* end,
 }
 }
 
+bool amigaDrawMenuSprite(Bitmap& destination, const UBYTE* pack, const UBYTE* end,
+                         UWORD sprite, UWORD frame, int anchorX, int anchorY) {
+    return drawMonochrome(destination, pack, end, sprite, frame, anchorX, anchorY);
+}
+
 bool amigaRenderMenuCache(const AmigaMenuDrawList& list,
                           const UBYTE* pack, const UBYTE* packEnd,
                           UBYTE* foreground, UBYTE* background,
@@ -66,6 +70,9 @@ bool amigaRenderMenuCache(const AmigaMenuDrawList& list,
                        amigaMenuEntryHeight, 1, false);
     for (unsigned i = 0; i < list.count; ++i) {
         const AmigaMenuDrawItem& item = list.items[i];
+        // W1.16: objGrass sways and is laid down by bullets; the garden
+        // draws it over the composed frame (AmigaGardenScene::drawGrass).
+        if (item.objectId == 313) continue;
         if (item.objectId == 312) {
             if (!drawMonochrome(backgroundBitmap, pack, packEnd,
                                 (UWORD)item.spriteId, (UWORD)item.frame,
@@ -83,35 +90,6 @@ bool amigaRenderMenuCache(const AmigaMenuDrawList& list,
     }
     AmigaHardware::blitterDrain();
     return true;
-}
-
-UWORD* amigaMenuHardwareSprite(const UBYTE* pack, const UBYTE* end,
-                              UWORD sprite, UWORD frame, bool flip,
-                              unsigned buffer, int x, int y)
-{
-    static const UBYTE* lastPack[2] = {0, 0};
-    static const UBYTE* lastRecord[2] = {0, 0};
-    static ULONG lastKey[2] = {0, 0};
-    if (buffer > 1) return 0;
-    const UWORD variant = (UWORD)(frame * 2 + (flip ? 1 : 0));
-    const ULONG key = ((ULONG)sprite << 16) | variant;
-    if (lastPack[buffer] != pack || lastKey[buffer] != key) {
-        lastRecord[buffer] = DwapPack::find(pack, end, (UWORD)(64000 + sprite), variant);
-        lastPack[buffer] = pack;
-        lastKey[buffer] = key;
-    }
-    const UBYTE* record = lastRecord[buffer];
-    if (!record || buffer > 1 || readBE16(record + 14) != 4) return 0;
-    const unsigned height = readBE16(record + 10);
-    const unsigned bytes = 136;
-    const UBYTE* payload = pack + readBE32(record + 16);
-    if (readBE32(record + 20) != bytes * 2 || payload + bytes * 2 > end)
-        return 0;
-    UWORD* data = (UWORD*)(payload + buffer * bytes);
-    Sprite prepared(data, (UWORD)height);
-    prepared.setX((UWORD)(downwellMenuSpriteHStart + x - (WORD)readBE16(record + 4)));
-    prepared.setY((UWORD)(downwellDisplayVStart + y - (WORD)readBE16(record + 6)));
-    return data;
 }
 
 bool amigaRenderMenuTitle(UWORD frame,

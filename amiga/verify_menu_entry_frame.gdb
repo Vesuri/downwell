@@ -2,7 +2,7 @@ set pagination off
 target remote 127.0.0.1:2345
 break downwellMenuEntryFrameReady
 continue
-if gDownwellMenuCopperPatchFailures != 0
+if gDownwellGardenCompositeFailures != 0
     quit 1
 end
 dump binary memory .run/menu-entry-frame.bin &gDownwellMenuFrameCapture &gDownwellMenuFrameCapture+1

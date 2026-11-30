@@ -128,9 +128,9 @@ AMIGA_SELECTED_STYLE_FRAME_SHA256 := 2bae3a77e4f22ba81e42ba3c648c917a4227b427511
 AMIGA_SPLASH_FRAME_SHA256 := b82d3f72e70a9788a16bdeb5f681fc675d831562d407bfeac317f4508d67d9f2
 AMIGA_CONTROLS_FRAME_SHA256 := ee3f455e6c9192d08f64ea26cf6b56338badf0dadeee56acf85ae2cd2838560a
 AMIGA_CREDITS_FRAME_SHA256 := 9e7137cae00e1925f0a61c045f23ed1571358e9e02451b2acf9db036453d3af1
-AMIGA_MENU_WAKE_FRAME_SHA256 := d616f4469720f60a3f18bdbc55a8851422b923e62ec7c75547edcce08fe8b449
-AMIGA_MENU_TITLE_FRAME_SHA256 := 403f3d3586e62a35c6ba69dd622f3ad02bb1dc4bf3dc16bdad8a315984a906de
-AMIGA_MENU_ENTRY_FRAME_SHA256 := 21e58d135d92be921bbfa40245e7d074505fecf0b1d7b1c0fb47f92ef0fa61fe
+AMIGA_MENU_WAKE_FRAME_SHA256 := e23a51ac8fabe418d3559193e0fdcc56a9295b1944acaad6f5f8eed68c9e8dca
+AMIGA_MENU_TITLE_FRAME_SHA256 := e976a12287c67665377883212a7a6a2fc20d9137622fb337b94989d28ab2b275
+AMIGA_MENU_ENTRY_FRAME_SHA256 := 073052e17b79d5297b2691f6b3e95daa4c319095c72de210bffaad569359814f
 AMIGA_GAMEPLAY_FRAME_SHA256 := ac1ce0c2494d731bf8bca49240464b28c92d9ebbf1c3917214f18921f91203ce
 TEST_TARGETS := $(ALARM_TEST_TARGET) $(INSTANCE_TEST_TARGET) $(EVENT_TEST_TARGET) $(ROOM_TEST_TARGET) $(ROOM_PACK_TEST_TARGET) $(OBJECT_PACK_TEST_TARGET) $(SPRITE_PACK_TEST_TARGET) $(FONT_PACK_TEST_TARGET) $(BUILDER_PATTERN_PACK_TEST_TARGET) $(DEFERRED_INSTANCE_TEST_TARGET) $(RANDOM_TEST_TARGET) $(PLAYER_COLLISION_TEST_TARGET) $(HUD_NUMBER_TEST_TARGET) $(AMIGA_PLAYER_TEST_TARGET) $(AMIGA_PORT_TEST_TARGET) $(AMIGA_SCENE_TEST_TARGET) $(AMIGA_MENU_TEST_TARGET) $(AMIGA_MENU_SCROLL_TEST_TARGET) $(AMIGA_RENDERER_TEST_TARGET)
 
@@ -3078,6 +3078,14 @@ test-amiga-garden-scene: build/amiga-garden-scene-test
 	./build/amiga-garden-scene-test
 test: test-amiga-garden-scene
 
+.PHONY: test-amiga-garden-composite
+build/amiga-garden-composite-test: tests/platform/amiga/AmigaGardenCompositeTest.cpp src/platform/amiga/AmigaGardenComposite.h src/platform/amiga/AmigaMenuScroll.cpp
+	@mkdir -p build
+	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
+test-amiga-garden-composite: build/amiga-garden-composite-test
+	./build/amiga-garden-composite-test
+test: test-amiga-garden-composite
+
 .PHONY: test-amiga-gameplay-rows
 build/amiga-gameplay-effects-test: tests/platform/amiga/AmigaGameplayEffectsTest.cpp src/platform/amiga/AmigaGameplayEffects.cpp src/platform/amiga/AmigaGameplayRows.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
@@ -3334,7 +3342,6 @@ build/amiga-immutable-upload-test: tests/platform/amiga/AmigaImmutableUploadTest
 
 verify-amiga-game: generate-amiga-game verify-default-shader test-amiga-immutable-upload
 	python3 tools/verify-runner-effect-blend.py
-	python3 tools/verify-amiga-menu-sprites.py
 	tools/generate-amiga-hud.py --profile game --check
 	python3 tests/exit-mask-test.py
 	python3 tests/entry-mask-test.py

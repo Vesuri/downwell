@@ -2,6 +2,7 @@
 #define DOWNWELL_CORE_GARDEN_GROUND_H
 
 #include "core/Input.h"
+#include "core/ProjectileSegment.h"
 
 // W1.14: rmMenu's solids, as the garden's objPlayer_n meets them. Room
 // coordinates in pixels; all boxes are inclusive.
@@ -36,20 +37,69 @@ struct GardenGround {
     }
     static bool benchColumns(int left, int right) { return span(left, right, 101, 124); }
 
+    // rmMenu's wall instances as inclusive room-pixel spans. A nonzero pitch
+    // is a run of pitch-sized instances (the floor's sprTile1 objWall_n and
+    // the rim's objInvisWall); the room ends and the shaft are one each. The
+    // floor's walls precede the invisible walls in instance order.
+    struct Wall { int left, top, right, bottom, pitch; Material material; };
+    static constexpr unsigned wallCount = 8;
+    static const Wall& wall(unsigned i) {
+        static constexpr Wall walls[wallCount] = {
+            {-40, 520, 295, 615, 16, foliage}, {360, 520, 455, 615, 16, foliage},
+            {264, 504, 295, 519, 16, rock}, {360, 504, 391, 519, 16, rock},
+            {280, 616, 295, 791, 0, rock}, {360, 616, 375, 791, 0, rock},
+            {-24, -512, -9, 1087, 0, rock}, {424, -320, 439, 1279, 0, rock}};
+        return walls[i];
+    }
+
     // sParentSolid at one pixel, except the bench (a thin wall never blocks
     // from the side or below).
     static bool solid(int x, int y) {
-        if (y >= 520 && y <= 615 && floorColumns(x, x)) return true;
-        if (y >= 504 && y <= 519 && rimColumns(x, x)) return true;
-        if (y >= 616 && y <= 791 && (span(x, x, 280, 295) || span(x, x, 360, 375))) return true;
-        if (x >= -24 && x <= -9 && y >= -512 && y <= 1087) return true;
-        return x >= 424 && x <= 439 && y >= -320 && y <= 1279;
+        for (unsigned i = 0; i < wallCount; ++i) {
+            const Wall& w = wall(i);
+            if (x >= w.left && x <= w.right && y >= w.top && y <= w.bottom) return true;
+        }
+        return false;
     }
 
-    // soundBullet(thatWall)'s wall: the floor's objWall_n are foliage, the
-    // rim, room ends and shaft are objInvisWall (rock). The floor's walls
-    // precede the invisible walls in rmMenu's instance order.
-    static bool foliageWall(int x, int y) { return y >= 520 && y <= 615 && floorColumns(x, x); }
+    // The wall instances a half-open room rectangle [left,right) x
+    // [top,bottom) meets, counting at most limit.
+    static unsigned contacts(int left, int right, int top, int bottom, unsigned limit) {
+        unsigned count = 0;
+        for (unsigned i = 0; i < wallCount && count < limit; ++i) {
+            const Wall& w = wall(i);
+            const int x0 = left > w.left ? left : w.left, x1 = right < w.right + 1 ? right : w.right + 1;
+            const int y0 = top > w.top ? top : w.top, y1 = bottom < w.bottom + 1 ? bottom : w.bottom + 1;
+            if (x0 >= x1 || y0 >= y1) continue;
+            unsigned n = 1;
+            if (w.pitch)
+                n = unsigned((x1 - 1 - w.left) / w.pitch - (x0 - w.left) / w.pitch + 1) *
+                    unsigned((y1 - 1 - w.top) / w.pitch - (y0 - w.top) / w.pitch + 1);
+            count = n < limit - count ? count + n : limit;
+        }
+        return count;
+    }
+
+    // The first wall instance run a line in room offsets (x - 240, y - 176)
+    // meets, of the given material or any (-1); -1 for none. Each run is
+    // clipped to the line's pixel box, which holds the line, so this equals
+    // testing every covered pixel. soundBullet(thatWall)'s wall is the floor's
+    // objWall_n (foliage) when the line meets one, else objInvisWall (rock).
+    static int segmentWall(const ProjectileSegment& path, int material) {
+        const int left = (path.x.pixel < path.endX.pixel ? path.x.pixel : path.endX.pixel) + 240;
+        const int right = (path.x.pixel > path.endX.pixel ? path.x.pixel : path.endX.pixel) + 240;
+        const int top = (path.y.pixel < path.endY.pixel ? path.y.pixel : path.endY.pixel) + 176;
+        const int bottom = (path.y.pixel > path.endY.pixel ? path.y.pixel : path.endY.pixel) + 176;
+        for (unsigned i = 0; i < wallCount; ++i) {
+            const Wall& w = wall(i);
+            if (material >= 0 && w.material != material) continue;
+            const int x0 = left > w.left ? left : w.left, x1 = right < w.right ? right : w.right;
+            const int y0 = top > w.top ? top : w.top, y1 = bottom < w.bottom ? bottom : w.bottom;
+            if (x0 <= x1 && y0 <= y1 && path.intersects(x0 - 240, x1 + 1 - 240, y0 - 176, y1 + 1 - 176))
+                return int(i);
+        }
+        return -1;
+    }
 
     // camLocker 104227 at (328,448), sprCamLocker (100x160, origin 50,80)
     // scaled 1.8 x 2.5: instance_place(xx, yy, camLocker) with the player's

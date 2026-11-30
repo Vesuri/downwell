@@ -712,6 +712,54 @@ void AmigaHardware::blitterSolidRect(uint16_t* destination, uint16_t widthWords,
     *bltsizePointer = (uint16_t)((height << 6) | widthWords);
 }
 
+void AmigaHardware::blitterGeneral(const GeneralBlit& b)
+{
+    // Queued behind earlier blits like blitterMasked: the CPU never waits.
+    const uint16_t con0=(uint16_t)(b.con0 | (b.a ? BC0F_SRCA : 0) | (b.b ? BC0F_SRCB : 0) |
+                                   (b.c ? BC0F_SRCC : 0) | BC0F_DEST);
+    BLIT_INTERRUPT_OFF();
+    if (!isBlitterBusy() && !hasQueuedBlits) {
+        *bltcon0Pointer = con0;
+        *bltcon1Pointer = b.con1;
+        *bltafwmPointer = b.firstWordMask;
+        *bltalwmPointer = b.lastWordMask;
+        *bltamodPointer = b.aModulo;
+        *bltbmodPointer = b.bModulo;
+        *bltcmodPointer = b.cModulo;
+        *bltdmodPointer = b.dModulo;
+        if (b.a) *bltaptPointer = (uint16_t*)b.a;
+        if (b.b) *bltbptPointer = (uint16_t*)b.b;
+        if (b.c) *bltcptPointer = (uint16_t*)b.c;
+        *bltdptPointer = b.d;
+        BLIT_CENSUS(6, b.d, b.size, false);
+        *bltsizePointer = b.size;
+    } else {
+        const uint16_t count = (uint16_t)(11 + (b.a ? 2 : 0) + (b.b ? 2 : 0) + (b.c ? 2 : 0));
+        uint16_t* q = blitterQueueAddPosition;
+        *q++ = count;
+        if (q + 2 * count >= blitterQueueBufferEnd) q = blitterQueueBuffer;
+        *q++ = bltcon0; *q++ = con0;
+        *q++ = bltcon1; *q++ = b.con1;
+        *q++ = bltafwm; *q++ = b.firstWordMask;
+        *q++ = bltalwm; *q++ = b.lastWordMask;
+        *q++ = bltamod; *q++ = (uint16_t)b.aModulo;
+        *q++ = bltbmod; *q++ = (uint16_t)b.bModulo;
+        *q++ = bltcmod; *q++ = (uint16_t)b.cModulo;
+        *q++ = bltdmod; *q++ = (uint16_t)b.dModulo;
+        if (b.a) { *q++ = bltapth; *q++ = (uint16_t)((uint32_t)b.a >> 16); *q++ = bltaptl; *q++ = (uint16_t)(uint32_t)b.a; }
+        if (b.b) { *q++ = bltbpth; *q++ = (uint16_t)((uint32_t)b.b >> 16); *q++ = bltbptl; *q++ = (uint16_t)(uint32_t)b.b; }
+        if (b.c) { *q++ = bltcpth; *q++ = (uint16_t)((uint32_t)b.c >> 16); *q++ = bltcptl; *q++ = (uint16_t)(uint32_t)b.c; }
+        *q++ = bltdpth; *q++ = (uint16_t)((uint32_t)b.d >> 16);
+        *q++ = bltdptl; *q++ = (uint16_t)(uint32_t)b.d;
+        BLIT_CENSUS(6, b.d, b.size, true);
+        *q++ = bltsize; *q++ = b.size;
+        blitterQueueAddPosition = q;
+        hasQueuedBlits = true;
+        processBlitterQueue();
+    }
+    BLIT_INTERRUPT_ON();
+}
+
 void AmigaHardware::processBlitterQueue()
 {
     if (isBlitterBusy() || !hasQueuedBlits) {

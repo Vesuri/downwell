@@ -6,6 +6,8 @@
 #include "core/GardenRoom.h"
 #include "core/Replay.h"
 
+#include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -57,6 +59,53 @@ struct Garden {
         return n;
     }
 };
+
+// W1.16: the garden's wall-instance resolvers answer what the point
+// resolver's pixel scans did, from W1.14's original solid() spans.
+bool legacySolid(int x, int y) {
+    auto span = [](int v, int a, int b) { return v >= a && v <= b; };
+    const bool floor = span(x, -40, 295) || span(x, 360, 455);
+    if (y >= 520 && y <= 615 && floor) return true;
+    if (y >= 504 && y <= 519 && (span(x, 264, 295) || span(x, 360, 391))) return true;
+    if (y >= 616 && y <= 791 && (span(x, 280, 295) || span(x, 360, 375))) return true;
+    if (x >= -24 && x <= -9 && y >= -512 && y <= 1087) return true;
+    return x >= 424 && x <= 439 && y >= -320 && y <= 1279;
+}
+void wallResolvers() {
+    using downwell::GardenGround;
+    std::uint32_t seed = 1;
+    auto next = [&](int n) { seed = seed * 1103515245u + 12345u; return int((seed >> 8) % unsigned(n)); };
+    for (int y = -560; y < 1300; ++y) for (int x = -60; x < 470; ++x)
+        require(GardenGround::solid(x, y) == legacySolid(x, y), "wall table spans");
+    for (unsigned i = 0; i < 200000; ++i) {
+        const int left = next(560) - 70, top = next(400) + 440, w = next(20), h = next(20);
+        bool any = false;
+        for (int y = top; y < top + h && !any; ++y) for (int x = left; x < left + w && !any; ++x) any = legacySolid(x, y);
+        require((GardenGround::contacts(left, left + w, top, top + h, 1) != 0) == any, "contact equals pixel scan");
+    }
+    // Instances: four floor tiles across both seams, the rim's two, one shaft wall.
+    require(GardenGround::contacts(0, 20, 530, 540, ~0u) == 4 && GardenGround::contacts(0, 20, 530, 540, 3) == 3,
+            "floor tile instances");
+    require(GardenGround::contacts(264, 296, 504, 506, ~0u) == 2 && GardenGround::contacts(281, 284, 700, 703, ~0u) == 1,
+            "rim and shaft instances");
+    for (unsigned i = 0; i < 200000; ++i) {
+        downwell::ProjectileSegment::Coordinate px{next(560) - 70 - 240, std::uint32_t(next(1 << 20))};
+        downwell::ProjectileSegment::Coordinate py{next(400) + 440 - 176, std::uint32_t(next(1 << 20))};
+        const int vx = next(16 << 20) - (8 << 20), vy = next(16 << 20) - (8 << 20);
+        const downwell::ProjectileSegment path(px, py, vx, vy);
+        const int left = std::min(path.x.pixel, path.endX.pixel), right = std::max(path.x.pixel, path.endX.pixel);
+        const int top = std::min(path.y.pixel, path.endY.pixel), bottom = std::max(path.y.pixel, path.endY.pixel);
+        bool any = false, foliage = false;
+        for (int y = top; y <= bottom; ++y) for (int x = left; x <= right; ++x)
+            if (path.intersects(x, x + 1, y, y + 1)) {
+                any = any || legacySolid(x + 240, y + 176);
+                foliage = foliage || (y + 176 >= 520 && y + 176 <= 615 &&
+                                      ((x + 240 >= -40 && x + 240 <= 295) || (x + 240 >= 360 && x + 240 <= 455)));
+            }
+        require((GardenGround::segmentWall(path, -1) >= 0) == any, "segment equals pixel scan");
+        require((GardenGround::segmentWall(path, GardenGround::foliage) >= 0) == foliage, "foliage segment equals pixel scan");
+    }
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -68,6 +117,7 @@ int main(int argc, char** argv) {
     require(GardenGround::landing(280, 400) == GardenGround::rimStand, "rim top");
     require(GardenGround::landing(328, 400) == GardenGround::noLanding, "well gap");
     require(GardenGround::solid(270, 510) && !GardenGround::solid(112, 514), "rim solid, bench thin");
+    wallResolvers();
     require(GardenGround::under(112, 506) == GardenGround::metal && GardenGround::under(280, 496) == GardenGround::rock &&
             GardenGround::under(40, 512) == GardenGround::foliage, "landing materials");
 
@@ -90,6 +140,17 @@ int main(int argc, char** argv) {
         require(g.x() == 112 && g.y() == 512 && g.world->bulletSlotEnd() == 0, "the napping player stays put");
         require(g.world->mainCamera().pixelY() == GardenGround::roomEnd, "roomEnd clamps camMain at 448");
         require(g.world->mainCamera().pixelX() == 112, "the camera rests on the sleeper (xAhead 0 once centred)");
+        g.world->setGardenNapFrame(5);
+        require(g.world->presentedPlayerPose().sprite == 12 && g.world->presentedPlayerPose().frame == 5 &&
+                g.world->playerVisible(), "the sleeper draws sprPlayerSleep at the scene's image_index");
+        g.step(make(false, false, false));
+        require(g.world->presentedPlayerPose().sprite == 12 && g.world->presentedPlayerPose().frame == 5,
+                "a nap Step keeps the pose");
+        g.wake();
+        g.step(make(false, false, false));
+        require(g.world->presentedPlayerPose().sprite != 12, "awake, the living pose");
+        g.world->hideGardenPlayer();
+        require(!g.world->playerVisible(), "objTeleportMain hides the player");
     }
 
     // Walking right from the bench stops at the rim's side.

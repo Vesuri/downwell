@@ -90,6 +90,14 @@ public:
     // A cookie-cut copy whose register values the caller has already
     // computed: A is the mask (with the edge masks), B the pixels, C and D
     // the destination. One argument instead of two 14-argument forwards.
+    // Every channel's register given: started at once after a drain (not
+    // queued). A pointer that is null leaves its channel's DMA off.
+    struct GeneralBlit {
+        const uint16_t *a, *b, *c; uint16_t* d;
+        int16_t aModulo, bModulo, cModulo, dModulo;
+        uint16_t con0, con1, firstWordMask, lastWordMask, size;
+    };
+    static void blitterGeneral(const GeneralBlit& blit); // queued; null channels are off
     struct MaskedBlit {
         uint16_t* mask; uint16_t* pixels; uint16_t* destination;
         int16_t maskModulo, pixelModulo, destinationModulo;

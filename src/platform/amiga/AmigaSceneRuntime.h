@@ -39,6 +39,7 @@ public:
     }
     // The garden world while the garden runs (its sounds, draw state, HUD).
     const GameplayWorld* garden() const { return garden_; }
+    GameplayWorld* gardenWorld() { return garden_; } // the host draws and leases art for it
     downwell::SoundRequests* gardenSounds();
     bool gardenGood() const;
     void step(const downwell::Input& input);

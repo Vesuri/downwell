@@ -2860,6 +2860,12 @@ public:
     bool wakeGardenPlayer(bool fireHeld);
     // objTeleportMain's touch: the player leaves the room's Step.
     void hideGardenPlayer(){gardenHidden_=true;}
+    // playerSpriteControl's nap pose: sprPlayerSleep (12) at the scene
+    // owner's image_index, the frame its Step advanced before Draw.
+    void setGardenNapFrame(unsigned frame){
+        gardenNapFrame_=frame;
+        if(gardenRoom_&&gardenNapping_){presentedPose_.sprite=12;presentedPose_.frame=frame;}
+    }
     // EnterSequence: camLocker.pointery follows it, and myCam.roomEnd = -1.
     void setGardenLockerY(long yQ8){gardenLockerY_=yQ8;}
     void releaseGardenRoomEnd(){cameraMotion_.roomEnd=-1;}
@@ -2894,7 +2900,7 @@ public:
     int healthMaximum() const { return run_.combo.healthReserve.maximum; }
     const downwell::HealthReserve& healthReserve() const { return run_.combo.healthReserve; }
     const downwell::DeathResults& deathResults() const { return run_.results; }
-    bool playerVisible() const { return downwell::playerDamageVisible(invulnerability_); }
+    bool playerVisible() const { return !gardenHidden_&&downwell::playerDamageVisible(invulnerability_); }
     bool bulletActive() const { return bulletCount() != 0; }
     int bulletX() const;
     int bulletY() const;
@@ -3361,9 +3367,12 @@ private:
     downwell::CompactScenery scenery_;
     // W1.16 garden room state (see enterGardenRoom).
     bool gardenRoom_=false,gardenNapping_=false,gardenHidden_=false,gardenControlsLocked_=false;
+    unsigned gardenNapFrame_=0;
     long gardenLockerY_=0;
     int horizontalLimit_=236;
     static bool gardenSolid(void*,int x,int y);
+    static bool gardenWalls(void*,const downwell::ContactBounds&,unsigned limit,unsigned& count);
+    static bool gardenSegment(void*,const downwell::ProjectileSegment&);
     static int gardenLanding(void*,int x,int minimumY);
     bool stepGardenGrass();
     int gardenWallMaterial(const downwell::ProjectileSegment& path)const;

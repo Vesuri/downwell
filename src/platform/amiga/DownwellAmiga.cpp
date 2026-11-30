@@ -68,6 +68,7 @@ extern "C" int amigaBlitterVerifyGamePlanes(const UBYTE*,UBYTE*);
 #include "AmigaMenu.h"
 #include "AmigaMenuCache.h"
 #include "AmigaGardenScene.h"
+#include "AmigaGardenComposite.h"
 #include "core/GardenGround.h"
 #include "core/GardenRoom.h"
 #include "AmigaGameplayRows.h"
@@ -1547,6 +1548,8 @@ static void drawMainWorld(
                       viewX, viewY, 0, downwellDisplayHeight);
 }
 
+static void buildHudPicture(AmigaRenderer* renderer, const AmigaPortRuntime* runtime);
+
 static void buildReferencePicture(
     AmigaRenderer* renderer,
     const downwell::RoomPack& rooms,
@@ -1572,7 +1575,13 @@ static void buildReferencePicture(
                   fragments, fragmentCount,
                   decorations, decorationCount, runtime,
                   viewX, viewY);
+    buildHudPicture(renderer, runtime);
+}
 
+// The HUD's initial picture on PF2: the margins, the well's border, health,
+// the ammo gauge, the gems and their streak. Gameplay's and the garden's
+// (W1.16: objControlerN's scrDrawHud has no room check).
+static void buildHudPicture(AmigaRenderer* renderer, const AmigaPortRuntime* runtime) {
     DW_PROFILE_PHASE(profilePictureMargins);
     amigaRendererClearClipRect(renderer);
     // PF2 is above all sprites; its nonzero black pen masks the HUD margins.
@@ -1624,6 +1633,9 @@ static GameplayWorld* createGardenWorld(void*) {
     return new (storage) GameplayWorld(0, true, 0, true, {}, {}, {}, nullptr, nullptr,
         GameplayWorld::PlayerBirthTiming::construction);
 }
+// W1.16: the garden display's Chip: two composed PF1 frames and its HUD pack.
+static constexpr ULONG gardenFrameBytes = downwellGameRingBytes;
+static constexpr ULONG gardenChipBytes = gardenFrameBytes * 2 + DOWNWELL_HUD_BANK_BYTES;
 static void destroyGardenWorld(void*, GameplayWorld* world) {
     world->~GameplayWorld();
     FreeMem(world, sizeof(GameplayWorld));
@@ -2511,8 +2523,7 @@ __attribute__((noinline)) static int runDownwell(void) {
 #endif
     alignas(AmigaGardenScene) static UBYTE gardenStorage[sizeof(AmigaGardenScene)];
     auto& gardenScene=*new(gardenStorage) AmigaGardenScene(memory.menuForeground(), memory.menuBackground(),
-        memory.menuEntry(), memory.copper(), memory.copper() + downwellCopperWords,
-        downwellCopperWords);
+        memory.menuEntry());
 #ifdef DOWNWELL_REPLAY_VERIFY
     const bool initialSplash = false;
 #else
@@ -2737,6 +2748,260 @@ __attribute__((noinline)) static int runDownwell(void) {
     bool overlapNextStep = false;
     UWORD fencedVblank = AmigaPlatform::vblankCount();
     bool pauseFireLatch = false; // afterPause: a held confirm is not a jump
+    // The controller's effect surface (gems, smoke, debris, corpses, the
+    // entry cover, level numbers) for a world's view: gameplay's room and
+    // W1.16's garden. out.composite: the surface has work to draw.
+    struct WorldEffects { bool composite = false, hardwareCurrency = false, hardwareEntryCover = false; };
+    static AmigaGameplayDrawList actorList{};
+    const auto prepareWorldEffects=[&](AmigaPortRuntime& port,int worldViewX,int worldViewY,
+            bool compositeCurrency,WorldEffects& out)->bool{
+        using Real = downwell::Fixed16;
+        bool& hardwareEntryCover=out.hardwareEntryCover;hardwareEntryCover=false;
+        // Immutable cover DMA cannot reproduce shade-subtracted alpha.
+        if(!actorList.entryCoverHardwareEligible(port,worldViewX,worldViewY,hardwareEntryCover)){
+            return false;
+        }
+        bool& hardwareCurrency=out.hardwareCurrency;hardwareCurrency=false;
+#if !defined(DOWNWELL_REFERENCE_EFFECT_COMPOSITION) && !defined(DOWNWELL_BOB_VERIFY) && !defined(DOWNWELL_REPLAY_VERIFY)
+        if(compositeCurrency&&port.gemSlotEnd()){
+            DW_PROFILE_SCOPE(profileControllerComposition);
+            hardwareCurrency=actorList.promoteCurrency(port,worldViewX,worldViewY,effectAssets,actorFrames);
+        }
+#endif
+        const bool compositeEffects=out.composite=actorList.hasControllerProducers(port)&&((compositeCurrency&&(!hardwareCurrency||actorList.currencyRasterRequired||
+            port.smokeEffects().size()||port.compactDebris().size()||port.compactCorpses().size()||
+            port.compactSurfaceUpgrades()||
+            (port.registeredSmoke()&&port.registeredSmoke()->size())||
+            (port.registeredCorpses()&&port.registeredCorpses()->size())||
+            (port.timeShardInstances()&&port.timeShardInstances()->size())))||
+            (actorList.entryCoverVisible&&!hardwareEntryCover)||
+            (port.levelNumbers()&&port.levelNumbers()->size()));
+        if(compositeEffects){
+            DW_PROFILE_SCOPE(profileControllerComposition);
+            const downwell::EffectSurfacePlacement::View effectView{Real::fromInteger(worldViewX),Real::fromInteger(worldViewY),
+                Real::fromInteger(160),Real::fromInteger(284)};
+            downwell::CurrencySmokeComposition::Settings settings;
+            bool shadesSucceeded=true;
+            settings.noControl=port.shops().noControl;settings.death=!compositeCurrency;
+            if(!controllerEffects.prepareWithSurfaceProducers([&](auto emit){
+                for(unsigned i=port.gemSlotEnd();i>(hardwareCurrency?actorList.currencyRasterFirst:0);--i){
+                    const auto& gem=port.gemAt(i-1);
+                    if(gem.active&&gem.motion.lifetime.visible())
+                        emit(gem.large,gem.motion.animation.frame(),std::int32_t(240+gem.x),std::int32_t(176+gem.y));
+                }
+            },port.smokeEffects(),effectAssets,effectView,settings,[&](auto emit){
+                return port.visitRegisteredEffectSurfaces(effectAssets,effectView,emit);
+            },[&](auto emit){
+                auto drawCover=[&](){
+                    if(!actorList.entryCoverVisible||hardwareEntryCover)return true;
+                    downwell::EffectMaskAssets::Asset mask;
+                    return effectAssets.entryDither(80,actorList.entryCover.y,mask)&&emit(mask,effectView.x,effectView.y);
+                };
+                // The collected singleton cover needs no second room walk
+                // unless a title participates in this surface pass.
+                if(!port.levelNumbers()||!port.levelNumbers()->size())return drawCover();
+                return port.visitUnconditionalSurfaceDraw([&](auto kind,auto key,auto){
+                    if(kind==GameplayWorld::DrawActor::levelNumber)
+                        return actorList.drawLevelNumber(port,key,effectView,emit);
+                    return drawCover();
+                });
+            },[&](auto emit){
+                for(unsigned i=0;i<port.enemyCount();++i){
+                    const auto& enemy=port.enemyAt(i);
+                    if(enemy.active&&enemy.awake)
+                        emit(std::int32_t(240+enemy.x),std::int32_t(176+enemy.y));
+                }
+                shadesSucceeded=port.visitRegisteredEnemyShades([&](Real x,Real y){emit(x,y);return true;});
+            },[](Real n,std::int32_t& out){out=Real::roundQ16(n.v);return true;})||!shadesSucceeded){
+                return false;
+            }
+        }
+        return !compositeEffects||AmigaEffectSurface::verify(controllerEffects.surface());
+    };
+    // W1.16: the garden on the gameplay display. Its two composed PF1
+    // frames and the HUD pack take Chip of their own from garden entry to
+    // style select (the gameplay partitions hold the garden's caches then),
+    // and the gameplay art lease starts here and lasts into the run.
+    UBYTE* gardenChip = nullptr;
+    static AmigaGameplayRows gardenRows; // BOB/effect damage: recomposed every frame
+    bool gardenEffectsDone = false;
+    // Plane-one rows [first, end) the buffer's last BOBs or effects drew.
+    unsigned gardenPlaneOneFirst[2] = {0, 0}, gardenPlaneOneEnd[2] = {AmigaGardenComposite::rows, AmigaGardenComposite::rows};
+#ifdef DOWNWELL_SCENE_VERIFY
+    bool gardenFrameClean[2] = {false, false}; // no BOBs or effects drawn
+#endif
+    int gardenShownAmmo = -1, gardenShownCapacity = -1, gardenShownHealth = -1;
+    const auto enterGardenDisplay=[&]()->bool{
+        GameplayWorld* world=scenes.gardenWorld();
+        if(!world)return false;
+        if(!gardenChip&&!(gardenChip=static_cast<UBYTE*>(AllocMem(gardenChipBytes,MEMF_CHIP|MEMF_CLEAR))))return false;
+        if(!acquireGameplayPlanes())return false;
+        AmigaHardware::blitterDrain();
+        // The HUD pack's gameplay home is in the garden's caches: load it
+        // here, and again at the run's entry.
+        UBYTE* hud=gardenChip+2*gardenFrameBytes;
+        if(platform.loadData(AmigaDataFile::hud,hud,DOWNWELL_HUD_BANK_BYTES)!=LONG(DOWNWELL_HUD_BANK_BYTES)||
+           !validateTransientBank(hud,DOWNWELL_HUD_BANK_BYTES))return false;
+        entryHudReady=false;
+        activeHudPack=hud;activeHudPackEnd=hud+DOWNWELL_HUD_BANK_BYTES;
+        hudText.bind(activeHudPack,activeHudPackEnd,activeGamePack,activeGamePackEnd);
+        if(!gemStreakHud.bind(activeGamePack,activeGamePackEnd)||!titleHud.bind(activeGamePack,activeGamePackEnd)||
+           !timerHud.bind(activeGamePack,activeGamePackEnd))return false;
+        gardenPlaneOneFirst[0]=gardenPlaneOneFirst[1]=0;
+        gardenPlaneOneEnd[0]=gardenPlaneOneEnd[1]=AmigaGardenComposite::rows;
+        // The stamp payload's home is the scene cache, as at gameplay entry.
+        memcpy(effectStamps,effectStampTable.data+AmigaEffectStampBank::payloadOffset,effectPayloadBytes);
+        if(effectAssets.shade()&&!copyShade())return false;
+        AmigaEffectSurface::resetMirrors();
+        ammoHud.invalidate();healthHud.invalidate();invalidateHudText(true);
+        amigaRendererClearClipRect(&renderer); // the HUD layer
+        amigaRendererFillRect(&renderer,0,0,downwellVisibleWidth,downwellDisplayHeight,0);
+        buildHudPicture(&renderer,world);
+        gardenShownAmmo=world->player().ammo();gardenShownCapacity=world->player().ammoCapacity();
+        gardenShownHealth=world->health();
+        gardenEffectsDone=false;
+        gameplayScene.invalidate();
+        return true;
+    };
+    const auto leaveGardenDisplay=[&](){
+        if(!gardenChip)return;
+        // Retire the garden's DMA before its frames and HUD pack go.
+        splashBlankList.reset();
+        splashBlankList.move(bplcon0, 0);
+        for (unsigned channel = 0; channel < 8; ++channel) splashBlankList.showSprite(channel, nullSprite);
+        splashBlankList.finish();
+        platform.publish(splashBlankList);
+        platform.waitVblank();
+        AmigaHardware::blitterDrain();
+        activeHudPack=activeHudPackEnd=nullptr;
+        hudText.release();
+        gameplayScene.invalidate();
+        FreeMem(gardenChip,gardenChipBytes);gardenChip=nullptr;
+    };
+    const auto renderGardenFrame=[&](unsigned back,bool entry)->bool{
+        GameplayWorld* world=scenes.gardenWorld();
+        if(!world||!gardenChip||!activeGamePack||!activeHudPack)return false;
+        const int viewX=mainViewX+world->cameraSteadyOffsetX(),viewY=mainInitialViewY+world->cameraOffsetY();
+        UBYTE* frame=gardenChip+back*gardenFrameBytes;
+        // The frame's last list is off screen (fenced); its BOBs are drawn.
+        AmigaHardware::blitterDrain();
+        DW_PROFILE_PHASE(profileScroll);
+        using C=AmigaGardenComposite;
+        const AmigaGardenView gardenView=C::view(viewX,viewY,entry);
+        // Plane one is cleared only on the rows the buffer's last BOBs or
+        // effects damaged; then the composite (AmigaGardenComposite::blits, its CPU
+        // oracle compose()) runs while the CPU prepares the actors.
+        if(gardenPlaneOneEnd[back]>gardenPlaneOneFirst[back])
+            AmigaHardware::blitterGeneral({nullptr,nullptr,nullptr,
+                reinterpret_cast<UWORD*>(frame+downwellGameRingPlaneBytes+ULONG(gardenPlaneOneFirst[back])*C::rowBytes+2*C::blitFirstWord),
+                0,0,0,WORD(C::rowBytes-2*C::blitWords),0,0,0xffff,0xffff,
+                UWORD((gardenPlaneOneEnd[back]-gardenPlaneOneFirst[back])<<6|C::blitWords)});
+        {
+            AmigaGardenBlit blits[2];
+            const unsigned count=C::blits(entry?memory.menuEntry():memory.menuForeground(),memory.menuBackground(),
+                frame,gardenView,blits);
+            for(unsigned i=0;i<count;++i){
+                const AmigaGardenBlit& b=blits[i];
+                AmigaHardware::blitterGeneral({reinterpret_cast<const UWORD*>(b.a),reinterpret_cast<const UWORD*>(b.b),
+                    nullptr,reinterpret_cast<UWORD*>(b.d),WORD(b.aModulo),WORD(b.bModulo),0,WORD(b.dModulo),
+                    UWORD(b.aShift<<12|(b.b?C::unionMinterm:C::aloneMinterm)),UWORD(b.bShift<<12),0xffff,0xffff,
+                    UWORD(b.rows<<6|C::blitWords)});
+            }
+        }
+        DW_PROFILE_PHASE(profileTitle);
+        const auto& player=world->player();
+        if(player.ammo()!=gardenShownAmmo||player.ammoCapacity()!=gardenShownCapacity){
+            redrawAmmo(&renderer,unsigned(player.ammo()),unsigned(player.ammoCapacity()),world->ammoHudOffset(),
+                &world->ammoGauge(),world->ammoMeterOffset());
+            gardenShownAmmo=player.ammo();gardenShownCapacity=player.ammoCapacity();
+        }
+        if(world->health()!=gardenShownHealth){
+            redrawHealth(&renderer,unsigned(world->health()),unsigned(world->healthMaximum()),
+                world->healthReserve().pieces,world->healthReserve().piecesPerHeart);
+            gardenShownHealth=world->health();
+        }
+        DW_PROFILE_PHASE(profileActorCollect);
+        if(!actorList.collect(*world,activeGamePack,activeGamePackEnd,viewX,viewY,true,&actorFrames)){
+            gDownwellActorFailureSprite=actorList.failedSprite;gDownwellActorFailureFrame=actorList.failedFrame;
+            return false;
+        }
+        WorldEffects effects;
+        if(!prepareWorldEffects(*world,viewX,viewY,true,effects))return false;
+        gardenEffectsDone=!world->playerVisible()&&!effects.composite;
+        DW_PROFILE_PHASE(profileActorChannels);
+        const auto assignment=AmigaGameplayActors::assign(actorList.actors,actorList.count,
+            activeGamePack,activeGamePackEnd,playerSprites[back],
+            bulletSprites+back*gameplayRegularSpriteCount,enemySprites[back],enemySpriteHeight,8,
+            effects.composite&&controllerEffects.visible()?&controllerEffects.surface():nullptr,
+            effects.hardwareCurrency?actorList.currencySpriteCount:0,-world->cameraShakeX());
+        if(!assignment.ready){
+            gDownwellActorFailureSprite=assignment.failedSprite;gDownwellActorFailureFrame=assignment.failedFrame;
+            return false;
+        }
+        DW_PROFILE_PHASE(profileScroll);
+        {
+            // Over the composite (queued behind it), clipped to its words.
+            Bitmap composed(frame+2*C::blitFirstWord,16*C::blitWords,C::rows,1,false,false,downwellDmaWidth);
+            AmigaGardenView shifted=gardenView;
+            shifted.foregroundX+=16*C::blitFirstWord;
+            if(!gardenScene.drawGrass(composed,world->compactScenery(),shifted))return false;
+        }
+        DW_PROFILE_PHASE(profileGameplayBobs);
+        Bitmap display(frame,downwellVisibleWidth,downwellGameRingHeight,2,false,false,downwellDmaWidth);
+#ifdef DOWNWELL_SCENE_VERIFY
+        gardenFrameClean[back]=!assignment.bobCount&&!effects.composite;
+#endif
+        gardenRows.reset();
+        // Small BOBs and effects are written by the CPU: the queued composite
+        // and grass must have landed first.
+        if(assignment.bobCount||effects.composite)AmigaHardware::blitterDrain();
+        if(assignment.bobCount)
+            AmigaGameplayActors::draw(renderer,display,back,0,actorList.actors,assignment.bobCount,
+                activeGamePack,activeGamePackEnd,gardenRows,gameplayRays[back],nullptr);
+        if(effects.composite)
+            AmigaGameplayEffects::draw(renderer,display,back,0,controllerEffects.surface(),gardenRows);
+        gardenRows.span(back,gardenPlaneOneFirst[back],gardenPlaneOneEnd[back]);
+        if(gardenPlaneOneEnd[back]>unsigned(AmigaGardenComposite::rows))gardenPlaneOneEnd[back]=AmigaGardenComposite::rows;
+        DW_PROFILE_PHASE(profileCopper);
+        return gameplayScene.update(back,display,hudBitmap,playerSprites[back],
+                bulletSprites+back*gameplayRegularSpriteCount,gameplayRegularSpriteCount,
+                enemySprites[back],palette,0,-world->cameraShakeX())&&
+            gameplayScene.mask(back,nullptr);
+    };
+#ifdef DOWNWELL_SCENE_VERIFY
+    // W1.16: the blitted frame's aperture against compose() and the same
+    // grass draw in Chip scratch. Frames with BOBs or effects are skipped;
+    // gDownwellGardenCompositeChecks counts the frames compared.
+    const auto verifyGardenComposite=[&](unsigned back,bool entry){
+        using C=AmigaGardenComposite;
+        GameplayWorld* world=scenes.gardenWorld();
+        if(!world||!gardenChip){++gDownwellGardenCompositeFailures;return;}
+        if(!gardenFrameClean[back])return;
+        const ULONG bytes=ULONG(C::rowBytes)*C::rows*2;
+        UBYTE* scratch=static_cast<UBYTE*>(AllocMem(bytes,MEMF_CHIP|MEMF_CLEAR));
+        if(!scratch){++gDownwellGardenCompositeFailures;return;}
+        AmigaHardware::blitterDrain();
+        const AmigaGardenView v=C::view(mainViewX+world->cameraSteadyOffsetX(),
+            mainInitialViewY+world->cameraOffsetY(),entry);
+        C::compose(scratch,scratch+bytes/2,entry?memory.menuEntry():memory.menuForeground(),
+            memory.menuBackground(),v);
+        Bitmap composed(scratch+2*C::blitFirstWord,16*C::blitWords,C::rows,1,false,false,downwellDmaWidth);
+        AmigaGardenView shifted=v;
+        shifted.foregroundX+=16*C::blitFirstWord;
+        if(!gardenScene.drawGrass(composed,world->compactScenery(),shifted))++gDownwellGardenCompositeFailures;
+        AmigaHardware::blitterDrain();
+        const UBYTE* frame=gardenChip+back*gardenFrameBytes;
+        for(int r=0;r<C::rows;++r)
+            for(int x=C::apertureX;x<C::apertureX+C::apertureWidth;++x){
+                const ULONG at=ULONG(r)*C::rowBytes+x/8;
+                const UBYTE bit=UBYTE(0x80>>(x&7));
+                if(((frame[at]^scratch[at])&bit)||(frame[at+downwellGameRingPlaneBytes]&bit))
+                    ++gDownwellGardenCompositeFailures;
+            }
+        ++gDownwellGardenCompositeChecks;
+        FreeMem(scratch,bytes);
+    };
+#endif
     downwell::Input pausePrior;
     // W2.6: hand the sound requests to the Paula mixer and publish its
     // commands for the next VBlank: the front end's ring, then the run's.
@@ -3038,9 +3303,11 @@ __attribute__((noinline)) static int runDownwell(void) {
                     if (presentedScene == AmigaScene::menu) {
                         if (!gardenScene.prepare(menuDrawList,frontPack,frontPackEnd)) break;
                         ++gDownwellGardenPreparations;
+                        if (!enterGardenDisplay()) { exitCode=downwellGameplayFailed(__LINE__); break; }
                     }
                 }
                 if (presentationChanged && presentedScene == AmigaScene::styleSelect) {
+                    if (priorPresentedScene == AmigaScene::menu) leaveGardenDisplay();
                     entryHudReady=false;
                     activeHudPack=activeHudPackEnd=nullptr;
                     // These framebuffers and copper slots may contain gameplay,
@@ -3322,24 +3589,23 @@ __attribute__((noinline)) static int runDownwell(void) {
                 }
                 if (presentedScene == AmigaScene::menu) {
                     if(!encounterFrame.beginDraw())break;
-                    if (presentationChanged)
-                        gardenScene.enter();
-                    AmigaGardenScene::Frame garden;
-                    if (!gardenScene.render(back, scenes, menuEntry, nullSprite, palette, garden))
-                        break;
-                    const auto& menuScroll = garden.scroll;
-                    UWORD* menuPlayerData = garden.player;
+                    if (!gardenScene.updateTitle(scenes)) break;
+                    if (!renderGardenFrame(back, menuEntry)) { exitCode=downwellGameplayFailed(__LINE__); break; }
 #ifdef DOWNWELL_SCENE_VERIFY
-#define DOWNWELL_VERIFY_PART 20
-#include "DownwellAmigaSceneVerify.inc"
-#undef DOWNWELL_VERIFY_PART
+                    const auto menuScroll = menuEntry
+                        ? amigaMenuEntryScrollState(scenes.menuCameraX()-80, scenes.menuCameraY()-142)
+                        : amigaMenuScrollState(scenes.menuCameraX()-80, scenes.menuCameraY()-142);
+                    UWORD* menuPlayerData = playerSprites[back].data();
 #endif
                     DW_PROFILE_PHASE(profilePublish);
                     if(!encounterFrame.publishable())break;
-                    platform.publish(gardenScene.copper(back));
+                    platform.publish(gameplayScene.copper(back));
 #ifdef DOWNWELL_SCENE_VERIFY
-                    if (menuEntry && menuScroll.backgroundVisibleLines == 0)
+                    if (menuEntry && menuScroll.backgroundVisibleLines == 0) {
+                        static bool skyComposeChecked = false; // CPU oracle: once
+                        if (!skyComposeChecked) { skyComposeChecked = true; verifyGardenComposite(back, menuEntry); }
                         downwellMenuSkyCovered();
+                    }
 #endif
                     DW_PROFILE_PHASE(profileOther);
                     front = back;
@@ -3350,7 +3616,9 @@ __attribute__((noinline)) static int runDownwell(void) {
                     // already run, so splash/gameplay no longer read this
                     // cache. Prepare immutable style data without delaying
                     // game-state transitions or overwriting a live DMA source.
-                    if (!presentationChanged && !styleScene.preparePart())
+                    // W1.16: the border overlaps the effect stamps, so only
+                    // once the gone player's last effect has finished.
+                    if (!presentationChanged && gardenEffectsDone && !styleScene.preparePart())
                         break;
                     if (++menuSpriteFrameCount == 2)
                         downwellMenuSpriteReady();
@@ -4342,7 +4610,6 @@ __attribute__((noinline)) static int runDownwell(void) {
 #ifdef DOWNWELL_REPLAY_VERIFY
             compositeCurrency = false;
 #endif
-            static AmigaGameplayDrawList actorList{};
 #ifdef DOWNWELL_ENTRY_WIPE_VERIFY
 #define DOWNWELL_VERIFY_PART 31
 #include "DownwellAmigaEntryWipeVerify.inc"
@@ -4366,68 +4633,10 @@ __attribute__((noinline)) static int runDownwell(void) {
                     !fieldShape.visible&&!gameplayFields[back].present())
                 gameplayRows.queue(gameDisplay[back], gameBitmap, back);
             DW_CENSUS_PART(censusPartComposition);
-            using Real = downwell::Fixed16;
-            bool hardwareEntryCover=false;
-            // Immutable cover DMA cannot reproduce shade-subtracted alpha.
-            if(!actorList.entryCoverHardwareEligible(port,worldViewX,worldViewY,hardwareEntryCover)){
-                exitCode=downwellGameplayFailed(__LINE__);break;
-            }
-            bool hardwareCurrency=false;
-#if !defined(DOWNWELL_REFERENCE_EFFECT_COMPOSITION) && !defined(DOWNWELL_BOB_VERIFY) && !defined(DOWNWELL_REPLAY_VERIFY)
-            if(compositeCurrency&&port.gemSlotEnd()){
-                DW_PROFILE_SCOPE(profileControllerComposition);
-                hardwareCurrency=actorList.promoteCurrency(port,worldViewX,worldViewY,effectAssets,actorFrames);
-            }
-#endif
-            const bool compositeEffects=actorList.hasControllerProducers(port)&&((compositeCurrency&&(!hardwareCurrency||actorList.currencyRasterRequired||
-                port.smokeEffects().size()||port.compactDebris().size()||port.compactCorpses().size()||
-                port.compactSurfaceUpgrades()||
-                (port.registeredSmoke()&&port.registeredSmoke()->size())||
-                (port.registeredCorpses()&&port.registeredCorpses()->size())||
-                (port.timeShardInstances()&&port.timeShardInstances()->size())))||
-                (actorList.entryCoverVisible&&!hardwareEntryCover)||
-                (port.levelNumbers()&&port.levelNumbers()->size()));
-            if(compositeEffects){
-                DW_PROFILE_SCOPE(profileControllerComposition);
-                const downwell::EffectSurfacePlacement::View effectView{Real::fromInteger(worldViewX),Real::fromInteger(worldViewY),
-                    Real::fromInteger(160),Real::fromInteger(284)};
-                downwell::CurrencySmokeComposition::Settings settings;
-                bool shadesSucceeded=true;
-                settings.noControl=port.shops().noControl;settings.death=!compositeCurrency;
-                if(!controllerEffects.prepareWithSurfaceProducers([&](auto emit){
-                    for(unsigned i=port.gemSlotEnd();i>(hardwareCurrency?actorList.currencyRasterFirst:0);--i){
-                        const auto& gem=port.gemAt(i-1);
-                        if(gem.active&&gem.motion.lifetime.visible())
-                            emit(gem.large,gem.motion.animation.frame(),std::int32_t(240+gem.x),std::int32_t(176+gem.y));
-                    }
-                },port.smokeEffects(),effectAssets,effectView,settings,[&](auto emit){
-                    return port.visitRegisteredEffectSurfaces(effectAssets,effectView,emit);
-                },[&](auto emit){
-                    auto drawCover=[&](){
-                        if(!actorList.entryCoverVisible||hardwareEntryCover)return true;
-                        downwell::EffectMaskAssets::Asset mask;
-                        return effectAssets.entryDither(80,actorList.entryCover.y,mask)&&emit(mask,effectView.x,effectView.y);
-                    };
-                    // The collected singleton cover needs no second room walk
-                    // unless a title participates in this surface pass.
-                    if(!port.levelNumbers()||!port.levelNumbers()->size())return drawCover();
-                    return port.visitUnconditionalSurfaceDraw([&](auto kind,auto key,auto){
-                        if(kind==GameplayWorld::DrawActor::levelNumber)
-                            return actorList.drawLevelNumber(port,key,effectView,emit);
-                        return drawCover();
-                    });
-                },[&](auto emit){
-                    for(unsigned i=0;i<port.enemyCount();++i){
-                        const auto& enemy=port.enemyAt(i);
-                        if(enemy.active&&enemy.awake)
-                            emit(std::int32_t(240+enemy.x),std::int32_t(176+enemy.y));
-                    }
-                    shadesSucceeded=port.visitRegisteredEnemyShades([&](Real x,Real y){emit(x,y);return true;});
-                },[](Real n,std::int32_t& out){out=Real::roundQ16(n.v);return true;})||!shadesSucceeded){
-                    exitCode=downwellGameplayFailed(__LINE__);break;
-                }
-            }
-            if(compositeEffects&&!AmigaEffectSurface::verify(controllerEffects.surface())){exitCode=downwellGameplayFailed(__LINE__);break;}
+            WorldEffects worldEffects;
+            if(!prepareWorldEffects(port,worldViewX,worldViewY,compositeCurrency,worldEffects)){exitCode=downwellGameplayFailed(__LINE__);break;}
+            const bool hardwareEntryCover=worldEffects.hardwareEntryCover,hardwareCurrency=worldEffects.hardwareCurrency,
+                compositeEffects=worldEffects.composite;
             GameplayBob* actors = actorList.actors;
             const unsigned actorCount = actorList.count;
             const auto& rayLine = actorList.rayLine;
@@ -4636,6 +4845,7 @@ __attribute__((noinline)) static int runDownwell(void) {
     keyboard.release();
     soundBanks.release();
     platform.restore();
+    if (gardenChip) FreeMem(gardenChip, gardenChipBytes);
     memory.release();
 #ifdef DOWNWELL_CLEAR_VERIFY
     gDownwellClearPhase = 100 + exitCode; downwellClearProbe();

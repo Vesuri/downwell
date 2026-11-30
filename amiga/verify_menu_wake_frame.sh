@@ -26,6 +26,9 @@ restore() {
 trap restore EXIT
 make clean
 make -j4 SKIP_INTRO=0 SKIP_TO_GAME=0 SKIP_LEVEL=0 SCENE_VERIFY=1
+# The scene-verify build links the complete reference collision storage and
+# outgrows 4 MB Fast, like the other scene-verify targets: verify on 8 MB.
+export MACHINE="${MACHINE:-a1200-fast}"
 export VERIFY_TIMEOUT_SECONDS
 GDB_SOURCE="$capture_script" READY_MARKER="$capture_marker" \
 READY_DESCRIPTION="source-ordered hardware-scrolled garden" bash verify_startup.sh

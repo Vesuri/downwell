@@ -93,8 +93,8 @@ if gDownwellSceneBankLoads != 2 || gDownwellGardenPreparations != 1
     printf "Front-end work repeated after entering gameplay\n"
     quit 1
 end
-if gDownwellMenuCopperPatchFailures != 0
-    printf "Patched garden copper differs from freshly built oracle\n"
+if gDownwellGardenCompositeFailures != 0
+    printf "Blitted garden composite differs from its CPU oracle\n"
     quit 1
 end
 if gDownwellSplashPublicationFailures != 0

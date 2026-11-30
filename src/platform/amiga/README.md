@@ -180,15 +180,9 @@ capture hash.  This also guards the monochrome cache rule: recovered white art
 is retained while opaque source black clears the layer instead of becoming a
 solid white silhouette.
 
-Garden actors (resources 12, 27, 31 and 37) are converted into hardware-sprite
-DMA streams on the host, including both facings and precomputed origins/bounds.
-DWAP records 64000+resource ID, frame*2+facing, format flag 4 contain two
-136-byte DMA slots. The pixel words and terminators are never rebuilt on target;
-the inactive slot receives only position/control header updates. A cached
-record lookup changes when the animation frame or facing changes.
-`tools/verify-amiga-menu-sprites.py` checks all 50 variants and both copies
-against the previous pixel-builder representation. This is the garden path;
-gameplay's generic sprite builder remains a separate migration task.
+Since W1.16 the garden is a gameplay room: its player, bullets and effects
+are gameplay's own hardware sprites and BOBs from the game pack, and the
+front pack keeps no garden sprite streams.
 
 Garden copper programs are built once per buffer/mode. Following the reference
 ports' indexed-update pattern, the active frame patches only changing pointer,

@@ -209,6 +209,7 @@ SELECTIONS = {
         605: None,   # sprFxImpactSplosion: blast impact, three frames
         713: None,   # sprItemNotif: battery/heart notice icon
         631: None,   # sprTree
+        634: None,   # sprGrassLay (a shot objGrass)
         635: None,   # sprGrass
         636: None,   # sprGrass2
         637: None,   # sprGrass3
@@ -352,16 +353,14 @@ MENU_TITLE_LEFT_PADDING = 8
 # - game: explicitly admitted gameplay records, currently resident throughout.
 # Unknown records fail admission; adding an exporter is not a residency policy.
 # Garden scenery keeps only the frames AmigaMenu's seed-2 creates select;
-# The garden player's hardware sprites: the nap (12), idle, run and air, and
-# W1.14's jump poses (spin 1, balancing 15, wall 20).
-GARDEN_PLAYER_SPRITES = (1, 12, 15, 20, 27, 31, 37)
-# PlayerMotion shows balancing frames 0-4 (its phase wraps at 20 quarters)
-# and the wall pose's frame 0 only.
-GARDEN_PLAYER_FRAMES = {15: 5, 20: 1}
 # amiga-menu-test checks every draw-list frame against the front bank.
+# W1.16: objGrass sways (image_speed 0.15-0.25 over four frames) and a bullet
+# lays it down (sprGrassLay 634): the garden draws it over its composed
+# foreground every frame, so all its frames stay live in the bank.
+GARDEN_GRASS_IDS = {634, *range(635, 639)}
 BOOT_BANK_IDS = {695, 696, 733, *range(65200, 65206)}
 FRONT_BANK_FRAMES = {
-    369: {0}, 631: {1}, 635: {0, 3}, 636: {2, 3}, 637: {0, 1}, 638: {0},
+    369: {0}, 631: {1}, 634: {0}, **{grass: {0, 1, 2, 3} for grass in range(635, 639)},
     640: {0}, 642: {0}, 646: {1}, 729: {0},
 }
 # W1.10: style select's other styles (run bobs 65504-65507 and their DMA
@@ -369,8 +368,7 @@ FRONT_BANK_FRAMES = {
 STYLE_RUN_IDS = {27: 65500, 25: 65504, 26: 65505, 28: 65506, 29: 65507}
 STYLE_TEXT_IDS = {*range(65021, 65025), *range(65026, 65031)}
 FRONT_BANK_IDS = {43, 44, 409, 65401, *range(65000, 65006), *range(65510, 65518),
-                  *range(65500, 65508), *STYLE_TEXT_IDS, MENU_TITLE_ALIGNED_ID,
-                  *(64000 + ident for ident in GARDEN_PLAYER_SPRITES)}
+                  *range(65500, 65508), *STYLE_TEXT_IDS, MENU_TITLE_ALIGNED_ID}
 # Copied into front because its scenes read them from the same bank: the
 # garden's well-surface tile, the style border tiles, and the player run
 # frames the verification-only style oracle draws.
@@ -1284,55 +1282,13 @@ def build_records(manifest, extracted, profile, language_path=None):
                                  16, bytes(stream) * 2))
         encoded.extend(hardware)
 
-    # Garden hardware sprites: bounds, centering and mirroring are host work.
-    # Two DMA copies let the target change only the inactive position header.
-    if profile == "game":
-        hardware = []
-        for sprite, frame_index, dma_width, planar in encoded:
-            if sprite["id"] not in GARDEN_PLAYER_SPRITES or frame_index >= 1024:
-                continue  # afterimage pages stay gameplay BOBs
-            if frame_index >= GARDEN_PLAYER_FRAMES.get(sprite["id"], 1024):
-                continue
-            width, height = sprite["width"], sprite["height"]
-            stride = dma_width // 8
-            plane_size = stride * height
-            def pixel(x, y, plane):
-                return bool(planar[plane * plane_size + y * stride + x // 8]
-                            & (0x80 >> (x & 7)))
-            opaque = [x for x in range(width)
-                      if any(pixel(x, y, 0) or pixel(x, y, 1)
-                             for y in range(height))]
-            left, right = (min(opaque), max(opaque)) if opaque else (0, 0)
-            require(right - left < 16, "garden actor exceeds one sprite")
-            for flip in (0, 1):
-                lo, hi = (width - 1 - right, width - 1 - left) if flip else (left, right)
-                crop = max(0, min(width - 16, lo - (16 - (hi - lo + 1)) // 2))
-                stream = bytearray(4)
-                for y in range(height):
-                    for plane in (0, 1):
-                        bits = 0
-                        for x in range(16):
-                            sx = width - 1 - (crop + x) if flip else crop + x
-                            bits |= int(pixel(sx, y, plane)) << (15 - x)
-                        stream.extend(struct.pack(">H", bits))
-                stream.extend(bytes(4))
-                # Fixed-size slots also keep capture readers within one copy.
-                stream.extend(bytes(136 - len(stream)))
-                metadata = dict(sprite, id=64000 + sprite["id"], width=16,
-                                originX=(width - sprite["originX"] if flip
-                                         else sprite["originX"]) - crop,
-                                hardware=True)
-                hardware.append((metadata, frame_index * 2 + flip, 16,
-                                 bytes(stream) * 2))
-        encoded.extend(hardware)
-
     return encoded
 
 
 def front_live(sprite):
     # Static garden art has already been copied to the scrolling canvases.
     # Retain every other record, including oracle/style and writable DMA art.
-    return sprite["id"] not in FRONT_BANK_FRAMES and sprite["id"] != 76
+    return (sprite["id"] not in FRONT_BANK_FRAMES or sprite["id"] in GARDEN_GRASS_IDS) and sprite["id"] != 76
 
 
 def front_lifetime(sprite):
