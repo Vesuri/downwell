@@ -10,6 +10,7 @@
 // turns it off (that sound stopped, the edge bump), right to style 1, right
 // to the locked style 2, left back, confirm.
 #include "platform/amiga/AmigaSceneRuntime.h"
+#include "GardenTestHost.h"
 #include "../../core/SoundRequestLog.h"
 #include <cstdlib>
 #include <iostream>
@@ -23,6 +24,7 @@ void require(bool ok, const char* what) {
 
 int main() {
     AmigaSceneRuntime scenes;
+    configureTestGarden(scenes);
     scenes.configureStyles(1, true, 0, false);
     downwell_test::SoundRequestLog sounds("tmp/menus-route.sounds");
     require(sounds.good(), "open the menus sound log");
@@ -31,6 +33,10 @@ int main() {
         scenes.step(input, edges);
         sounds.banks(scenes.sounds().requests().tick(), "none", "front"); // AmigaSoundBanks in the front end
         sounds.drain(scenes.sounds().requests(), scenes.sounds().voices());
+        if (const GameplayWorld* garden = scenes.garden()) {  // W1.16: the garden's player and gun
+            require(scenes.gardenGood(), "the garden world steps");
+            sounds.drain(*scenes.gardenSounds(), garden->soundVoices());
+        }
         require(scenes.sounds().good(), "front-end sound scripts succeed");
         ++ticks;
     };

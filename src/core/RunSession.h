@@ -862,6 +862,14 @@ struct RunSession {
     // breakable, thin, foliage, rock, metal) of instance_place(x, y + 2,
     // sParentSolid); every table's irandom_range(1, count) consumes two words
     // whatever the count. fullStepGain: pTimeStop || groundRoom() || atPit.
+    // soundLand: landOn && !global.death && !napping, then only while
+    // sfxGunRecharge is silent; global.sfxJl[floor][irandom_range(1, n)].
+    void soundLand(GameMakerRandom& random,int floor,bool dead){
+        static const std::uint8_t lands[5][5]={{3,66,67,68},{2,81,82},{4,69,70,71,72},{4,73,74,75,76},{4,77,78,79,80}};
+        if(dead||voices.playing(27))return;
+        const auto& table=lands[floor<0||floor>4?0:floor];
+        soundPlayOL(table[1+random.irandomSmall(table[0]-1u)],60,false,true,"footsteps");
+    }
     struct PlayerFloor { int operator()()const{return 2;} };
     struct NoRocketJump { bool operator()(PlayerMotion&)const{return true;} };
     template<class Floor=PlayerFloor,class Rocket=NoRocketJump>
@@ -870,7 +878,6 @@ struct RunSession {
         using Event=PlayerMotion::SoundEvent;
         // initSfxFs / initSfxJl: global.sfxFs[i] and global.sfxJl[i].
         static const std::uint8_t steps[5][5]={{3,48,49,50},{3,63,64,65},{4,51,52,53,54},{4,55,56,57,58},{4,59,60,61,62}};
-        static const std::uint8_t lands[5][5]={{3,66,67,68},{2,81,82},{4,69,70,71,72},{4,73,74,75,76},{4,77,78,79,80}};
         const auto material=[&]{const int m=floor();return m<0||m>4?0:m;};
         for(unsigned i=0;i<player.soundEventCount();++i){
             switch(player.soundEvent(i)){
@@ -879,12 +886,7 @@ struct RunSession {
                 soundPlay(86,80,false,true);
                 break;
             case Event::land:
-                // soundLand: landOn && !global.death && !napping, then only
-                // while sfxGunRecharge is silent.
-                if(!dead&&!voices.playing(27)){
-                    const auto& table=lands[material()];
-                    soundPlayOL(table[1+random.irandomSmall(table[0]-1u)],60,false,true,"footsteps");
-                }
+                soundLand(random,material(),dead);
                 break;
             case Event::footstep:{
                 const auto& table=steps[material()];

@@ -211,17 +211,38 @@ struct CompactTorchFireRecord {
     }
 };
 
+// objGrass 313 (rmMenu, the garden), a parentShootableThing (objHp 1,
+// hitEffect 0). Create: sprite choose(sprGrass..sprGrass4), image_speed
+// random_range(0.15, 0.25), image_index irandom(3). Step lays it down once
+// objHp <= 0: active 0, sprGrassLay 634 (one frame), mask noMask. The sway
+// phase is Q16 (the compact world's arithmetic; nothing reads it but Draw).
+struct CompactGrassRecord {
+    bool live=false,active=true;
+    int x=0,y=0,sprite=635,objHp=1;
+    std::int32_t phase16=0,speed16=0;
+    std::uint32_t birth=0;
+    int drawSprite()const{return active?sprite:634;}
+    unsigned frame()const{return active?unsigned(phase16>>16)&3u:0u;}
+    void advanceImage(){
+        phase16+=speed16;
+        const std::int32_t frames=(active?4:1)<<16;
+        while(phase16>=frames)phase16-=frames;
+    }
+    void step(){if(active&&objHp<=0){active=false;phase16&=0xffff;}}
+};
+
 // Fixed per-room storage. Capacity overflow is terminal for the world.
 struct CompactScenery {
     static constexpr unsigned scatteredCapacity=64,gemChunkCapacity=16;
-    static constexpr unsigned torchCapacity=32,fireCapacity=32;
+    static constexpr unsigned torchCapacity=32,fireCapacity=32,grassCapacity=16;
     CompactScatteredRecord scattered[scatteredCapacity];
     CompactGemChunkRecord gemChunks[gemChunkCapacity];
     CompactTorchRecord torches[torchCapacity];
     CompactTorchFireRecord fires[fireCapacity];
-    unsigned scatteredEnd=0,gemChunkEnd=0,torchEnd=0,fireEnd=0;
-    void clear(){scatteredEnd=gemChunkEnd=torchEnd=fireEnd=0;}
-    bool empty()const{return !scatteredEnd&&!gemChunkEnd&&!torchEnd&&!fireEnd;}
+    CompactGrassRecord grass[grassCapacity];
+    unsigned scatteredEnd=0,gemChunkEnd=0,torchEnd=0,fireEnd=0,grassEnd=0;
+    void clear(){scatteredEnd=gemChunkEnd=torchEnd=fireEnd=grassEnd=0;}
+    bool empty()const{return !scatteredEnd&&!gemChunkEnd&&!torchEnd&&!fireEnd&&!grassEnd;}
     template<class Record,unsigned Capacity> static Record* append(Record (&records)[Capacity],unsigned& end){
         unsigned kept=0; // Stable compaction keeps creation order.
         for(unsigned i=0;i<end;++i)if(records[i].live){if(kept!=i)records[kept]=records[i];++kept;}

@@ -1,4 +1,6 @@
 #include "AmigaSceneRuntime.h"
+#include "core/GameplayWorld.h"
+#include "core/Replay.h"
 
 namespace {
 enum {
@@ -41,6 +43,43 @@ AmigaSceneRuntime::AmigaSceneRuntime()
 #endif
 }
 
+AmigaSceneRuntime::~AmigaSceneRuntime() { releaseGarden(); }
+
+void AmigaSceneRuntime::createGarden()
+{
+    releaseGarden();
+    if (!gardenHost_.create) return;
+    garden_ = gardenHost_.create(gardenHost_.context);
+    // objPlayer_n 104218 naps at (112,512), facing right.
+    if (garden_) (void)garden_->enterGardenRoom(112, 512, 1, gardenGrass_, gardenGrassCount_);
+}
+
+void AmigaSceneRuntime::releaseGarden()
+{
+    if (garden_ && gardenHost_.destroy) gardenHost_.destroy(gardenHost_.context, garden_);
+    garden_ = nullptr;
+}
+
+downwell::SoundRequests* AmigaSceneRuntime::gardenSounds()
+{
+    return garden_ ? &garden_->soundRequests() : nullptr;
+}
+
+bool AmigaSceneRuntime::gardenGood() const
+{
+    return !garden_ || garden_->effectsSucceeded();
+}
+
+int AmigaSceneRuntime::menuCameraX() const
+{
+    return garden_ ? garden_->mainCamera().pixelX() : roundedPixel(menuCameraX_);
+}
+
+int AmigaSceneRuntime::menuCameraY() const
+{
+    return garden_ ? garden_->mainCamera().pixelY() : roundedPixel(menuCameraY_);
+}
+
 int AmigaSceneRuntime::roundedPixel(long value)
 {
     return value >= 0 ? static_cast<int>((value + 128) >> 8)
@@ -55,7 +94,7 @@ int AmigaSceneRuntime::roundedFinePixel(long value)
 
 unsigned AmigaSceneRuntime::menuPlayerFrame() const
 {
-    if (!menuNapping_) return garden_.spriteFrame();
+    if (!menuNapping_ && garden_) return garden_->player().spriteFrame();
     unsigned frame = positiveFloatFloor(menuImage_);
     unsigned count = 1;
     if (menuSprite_ == 12 || menuSprite_ == 27)
@@ -189,10 +228,12 @@ void AmigaSceneRuntime::enterMenu()
     menuCameraY_ = 512 * fixedOne;
     menuCameraLockerY_ = 448 * fixedOne;
     menuEnterSpeedY_ = 0;
+    createGarden();
 }
 
 void AmigaSceneRuntime::enterStyleSelect()
 {
+    releaseGarden();
     scene_ = AmigaScene::styleSelect;
     styleYOffset_ = -128 * fixedOne;
     styleTileY_ = 0;
@@ -243,79 +284,48 @@ void AmigaSceneRuntime::stepSplash(bool firePressed)
     }
 }
 
-// soundFootstep/soundLand: soundPlayOL(global.sfxFs or sfxJl of the surface
-// [irandom_range(1, 4)], 60, 0, 1, "footsteps"). groundRoom() keeps the
-// footstep's full gain.
-void AmigaSceneRuntime::playGardenTable(int first)
-{
-    gardenSoundRandom_ ^= gardenSoundRandom_ << 13;
-    gardenSoundRandom_ ^= gardenSoundRandom_ >> 17;
-    gardenSoundRandom_ ^= gardenSoundRandom_ << 5;
-    sounds_.playOL(first + static_cast<int>(gardenSoundRandom_ % 4u), 60, false, true, "footsteps");
-}
-
 void AmigaSceneRuntime::stepMenu(const downwell::Input& input)
 {
     ++menuTicks_;
     const bool teleportWasActive = menuTeleport_;
     const bool titleWasReady = menuTitleReady_;
     const bool controlsLocked = menuTicks_ <= 30 || menuTeleport_;
+    // W1.16: rmMenu's Step is the garden world's: objPlayer_n (asleep, awake
+    // or gone through the teleport), its gun and grass, and camMain.
+    if (garden_) {
+        garden_->setGardenControlsLocked(controlsLocked);
+        (void)garden_->step(downwell::packReplayInput(input));
+        const PlayerMotion& player = garden_->player();
+        menuX_ = 240L * fixedOne + player.offsetXFixed();
+        menuY_ = 176L * fixedOne + player.offsetYFixed();
+        menuSpeedX_ = player.speedXFixed();
+        menuFacing_ = player.facing();
+        menuGrounded_ = player.grounded();
+        if (!menuNapping_) menuSprite_ = player.spriteId();
+        // Mirrors camMain's eased x/y for the title's trigger.
+        menuCameraX_ = garden_->mainCamera().x / 16;
+        menuCameraY_ = garden_->mainCamera().y / 16;
+    }
     if (menuNapping_) {
-        if (!controlsLocked &&
+        if (!controlsLocked && garden_ &&
             (input.left || input.right || input.fire || input.pause)) {
-            menuNapping_ = false;
             // playerSpriteControl's nap wake: napping = 0 where it slept,
-            // then soundLand while grounded.
-            garden_.wake(roundedPixel(menuX_), roundedPixel(menuY_), menuFacing_, input.fire);
-            menuSprite_ = garden_.spriteId();
-            menuGrounded_ = true;
-            menuSpeedX_ = menuSpeedY_ = 0;
-            playGardenTable(downwell::GardenGround::landingSound(
-                downwell::GardenGround::under(garden_.x(), garden_.y())));
+            // then soundLand while grounded. It moves from the next Step.
+            menuNapping_ = false;
+            (void)garden_->wakeGardenPlayer(input.fire);
+            menuSprite_ = garden_->player().spriteId();
         }
     } else if (!menuTeleport_) {
-        // W1.14: the full objPlayer_n Step (downwell::GardenMotion).
-        downwell::GardenMotion::Sound played[4];
-        const unsigned count = garden_.step(input, controlsLocked, played);
-        for (unsigned i = 0; i < count; ++i) {
-            if (played[i].table) playGardenTable(played[i].first);
-            else sounds_.play(played[i].first, played[i].priority, false, true);
-        }
-        menuX_ = garden_.xFixed();
-        menuY_ = garden_.yFixed();
-        menuSpeedX_ = garden_.speedXFixed();
-        menuFacing_ = garden_.facing();
-        menuGrounded_ = garden_.grounded();
-        menuSprite_ = garden_.spriteId();
         // objTeleportMain's 160x32 touch area spans the bottom of the shaft.
         if (menuY_ >= menuTeleportY && menuX_ >= 240 * fixedOne && menuX_ <= 400 * fixedOne) {
             menuTeleport_ = true;
             menuSpeedX_ = 0;
             menuSpeedY_ = 0;
+            if (garden_) garden_->hideGardenPlayer();
         }
     }
     if (menuNapping_ && menuImageSpeed_ != 0)
         menuImage_ = addPositiveFloat(menuImage_, menuImageSpeed_);
-
-    const bool inCameraLocker =
-        menuX_ >= 238 * fixedOne && menuX_ <= 418 * fixedOne &&
-        menuY_ >= 248 * fixedOne && menuY_ <= 648 * fixedOne;
-    long targetX = menuX_;
-    if (inCameraLocker) {
-        targetX = 328 * fixedOne;
-    } else if (menuSpeedX_ != 0) {
-        targetX += 16 * fixedOne * menuFacing_;
-    }
-    if (targetX < 80 * fixedOne) targetX = 80 * fixedOne;
-    if (targetX > 336 * fixedOne) targetX = 336 * fixedOne;
-    const long targetY = inCameraLocker
-                             ? menuCameraLockerY_
-                             : menuY_ - 32 * fixedOne;
-    menuCameraX_ += (targetX - menuCameraX_) /
-                    (inCameraLocker ? 15 : 10);
-    menuCameraY_ += (targetY - menuCameraY_) / 5;
-    if (menuCameraY_ < 142 * fixedOne)
-        menuCameraY_ = 142 * fixedOne;
 
     if (!menuNapping_ && menuTitleDelay_ < 0 && menuTitleImage_ == 0 &&
         menuCameraX_ > 324 * fixedOne && menuCameraX_ < 332 * fixedOne) {
@@ -351,12 +361,14 @@ void AmigaSceneRuntime::stepMenu(const downwell::Input& input)
         if (menuSequenceDelay_ > 0 && --menuSequenceDelay_ == 0) {
             menuEnterActive_ = true;
             sounds_.play(360, 80, false, true); // EnterSequence Create
+            if (garden_) garden_->releaseGardenRoomEnd(); // myCam.roomEnd = -1
         }
     }
     if (enterWasActive) {
         if (menuCameraLockerY_ < 1000 * fixedOne) {
             menuCameraLockerY_ += menuEnterSpeedY_;
             menuEnterSpeedY_ += 64;
+            if (garden_) garden_->setGardenLockerY(menuCameraLockerY_); // myLocker.pointery = y
         } else if (menuEnterBlackDelay_ < 0) {
             menuEnterBlackDelay_ = 5;
         } else if (menuEnterBlackDelay_ > 0) {

@@ -161,7 +161,7 @@ def main():
                 if scene == 0:
                     joystick(fire=sceneFrame % 60 == 0); continue
                 if scene == 1:
-                    # src/core/GardenMotion.h gardenRouteInput (the rim stops a walk).
+                    # src/core/GardenGround.h gardenRouteInput (the rim stops a walk).
                     joystick(right=sceneFrame > 40 and gardenX < 300,
                              fire=sceneFrame > 40 and 240 <= gardenX < 300); continue
                 if scene == 2:

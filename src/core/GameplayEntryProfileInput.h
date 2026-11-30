@@ -9,7 +9,7 @@ class GameplayEntryProfileInput {
 public:
     static constexpr unsigned gameplayFrames=120;
     // gardenX: the garden player's x. W1.14: the rim stops a walk, so after
-    // 40 frames the garden takes GardenMotion.h's gardenRouteInput.
+    // 40 frames the garden takes GardenGround.h's gardenRouteInput.
     Input sample(unsigned scene,int gardenX){
         if(scene!=scene_){scene_=scene;frame_=0;}
         const unsigned frame=++frame_;

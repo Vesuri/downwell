@@ -350,7 +350,7 @@ def main():
                 sceneFrame+=1
                 if scene==0: packed=4 if sceneFrame%60==0 else 0
                 elif scene==1:
-                    # src/core/GardenMotion.h gardenRouteInput: right until over
+                    # src/core/GardenGround.h gardenRouteInput: right until over
                     # the well, fire from x 240 (the rim stops a walk).
                     packed=(2 if gardenX<300 else 0)|(4 if 240<=gardenX<300 else 0) if sceneFrame>40 else 0
                     if gardenShot and gardenX>=272:

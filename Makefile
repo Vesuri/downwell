@@ -111,6 +111,8 @@ AMIGA_PLAYER_TEST_SOURCES := tests/core/PlayerMotionTest.cpp src/core/PlayerMoti
 AMIGA_PORT_TEST_TARGET := build/amiga-port-runtime-test
 AMIGA_PORT_TEST_SOURCES := tests/platform/amiga/AmigaPortRuntimeTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/ObjectPack.cpp src/core/RoomPack.cpp
 AMIGA_SCENE_TEST_TARGET := build/amiga-scene-runtime-test
+# The front-end runtime and the garden's GameplayWorld (W1.16).
+SCENE_RUNTIME_SOURCES := src/platform/amiga/AmigaSceneRuntime.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp
 AMIGA_SCENE_TEST_SOURCES := tests/platform/amiga/AmigaSceneRuntimeTest.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/platform/amiga/AmigaGameplayGeneration.cpp src/platform/amiga/AmigaTerrain.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/AreaOneBuilder.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp src/core/BuilderPatternPack.cpp
 AMIGA_MENU_TEST_TARGET := build/amiga-menu-test
 AMIGA_MENU_TEST_SOURCES := tests/platform/amiga/AmigaMenuTest.cpp src/platform/amiga/AmigaMenu.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp
@@ -1199,7 +1201,7 @@ build/encounter-coverage-test: tests/platform/amiga/GameplayEncounterCoverageTes
 verify-encounter-coverage: build/encounter-coverage-test
 	./$<
 test: verify-encounter-coverage
-build/entry-profile-input-test: tests/platform/amiga/AmigaEntryProfileInputTest.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/PlayerMotion.cpp src/core/GameplayEntryProfileInput.h
+build/entry-profile-input-test: tests/platform/amiga/AmigaEntryProfileInputTest.cpp $(SCENE_RUNTIME_SOURCES) src/core/GameplayEntryProfileInput.h
 	@mkdir -p build
 	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
@@ -2141,13 +2143,13 @@ test: build/standard-bullet-test
 test: build/crawler-motion-test
 test: build/snail-motion-test
 test: build/walking-enemy-test
-test: build/garden-motion-test
+test: build/garden-room-test
 test: build/enemy-motion-math-test
 
 
-build/garden-motion-test: tests/core/GardenMotionTest.cpp src/core/GardenMotion.h src/core/GardenGround.h src/core/PlayerMotion.cpp src/core/PlayerMotion.h
+build/garden-room-test: tests/core/GardenRoomTest.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/GardenMotionTest.cpp src/core/PlayerMotion.cpp
+	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
 build/walking-enemy-test: tests/core/WalkingEnemyMotionTest.cpp src/core/WalkingEnemyMotion.h src/core/SolidCollision.h src/core/EnemyContact.h src/core/GameMakerRounding.h
 	@mkdir -p build
@@ -2800,7 +2802,7 @@ test: generate-room-pack generate-object-pack generate-sprite-pack generate-font
 	./build/crawler-motion-test
 	./build/snail-motion-test
 	./build/walking-enemy-test
-	./build/garden-motion-test
+	./build/garden-room-test generated/downwell-rooms.dwrm generated/downwell-objects.dwob
 	./build/enemy-motion-math-test
 	python3 tools/verify-amiga-style-mask.py
 	./$(ALARM_TEST_TARGET)
@@ -3049,7 +3051,7 @@ test-amiga-selection-layer: generate-amiga-clear build/amiga-selection-layer-tes
 test: test-amiga-selection-layer
 
 .PHONY: test-amiga-style-scene
-build/amiga-style-scene-test: tests/platform/amiga/AmigaStyleSceneTest.cpp src/platform/amiga/AmigaStyleScene.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/PlayerMotion.cpp $(HOST_CHECK_HEADERS)
+build/amiga-style-scene-test: tests/platform/amiga/AmigaStyleSceneTest.cpp src/platform/amiga/AmigaStyleScene.cpp $(SCENE_RUNTIME_SOURCES) $(HOST_CHECK_HEADERS)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -DDOWNWELL_REFERENCE_STYLE_SPRITES -o $@ $(filter %.cpp,$^)
 test-amiga-style-scene: build/amiga-style-scene-test
@@ -3069,7 +3071,7 @@ test-amiga-splash-scenes: build/amiga-splash-scenes-test
 test: test-amiga-splash-scenes
 
 .PHONY: test-amiga-garden-scene
-build/amiga-garden-scene-test: tests/platform/amiga/AmigaGardenSceneTest.cpp src/platform/amiga/AmigaGardenScene.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/PlayerMotion.cpp src/platform/amiga/AmigaMenuScroll.cpp $(HOST_CHECK_HEADERS)
+build/amiga-garden-scene-test: tests/platform/amiga/AmigaGardenSceneTest.cpp src/platform/amiga/AmigaGardenScene.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/GameplayWorld.cpp src/core/PlayerMotion.cpp src/core/Replay.cpp src/core/GameMakerRandom.cpp src/core/RoomPack.cpp src/core/ObjectPack.cpp src/platform/amiga/AmigaMenuScroll.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 test-amiga-garden-scene: build/amiga-garden-scene-test
@@ -3268,7 +3270,7 @@ test-amiga-terrain-raster: build/amiga-terrain-raster-test
 test: test-amiga-terrain-raster
 
 .PHONY: test-amiga-style-retained
-build/amiga-style-retained-test: tests/platform/amiga/AmigaStyleRetainedTest.cpp tests/platform/amiga/SelectionBitmapStub.cpp src/platform/amiga/AmigaSelectionLayer.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/PlayerMotion.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
+build/amiga-style-retained-test: tests/platform/amiga/AmigaStyleRetainedTest.cpp tests/platform/amiga/SelectionBitmapStub.cpp src/platform/amiga/AmigaSelectionLayer.cpp $(SCENE_RUNTIME_SOURCES) src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
 test-amiga-style-retained: generate-amiga-game build/amiga-style-retained-test
@@ -3698,9 +3700,9 @@ SOUND_COVERAGE_ROUTES := world-one-v258-tour world-one-v173-tour world-one-v39-t
 # tests/data/sound-routes/<route>.summary (DOWNWELL_WRITE_SOUND_ROUTES=1
 # rewrites them; tools/sound-inventory.py reads them).
 .PHONY: test-sound-routes
-build/amiga-front-end-sound-test: tests/platform/amiga/AmigaFrontEndSoundTest.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/PlayerMotion.cpp src/platform/amiga/AmigaSceneRuntime.h tests/core/SoundRequestLog.h $(wildcard src/core/*.h src/verify/*.h) generated/sound-durations.inc generated/sound-gains.inc
+build/amiga-front-end-sound-test: tests/platform/amiga/AmigaFrontEndSoundTest.cpp $(SCENE_RUNTIME_SOURCES) src/platform/amiga/AmigaSceneRuntime.h tests/core/SoundRequestLog.h $(wildcard src/core/*.h src/verify/*.h) generated/sound-durations.inc generated/sound-gains.inc
 	@mkdir -p $(@D)
-	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaFrontEndSoundTest.cpp src/platform/amiga/AmigaSceneRuntime.cpp src/core/PlayerMotion.cpp
+	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaFrontEndSoundTest.cpp $(SCENE_RUNTIME_SOURCES)
 test-sound-routes: build/amiga-front-end-sound-test generate-room-pack generate-object-pack generate-builder-pattern-pack $(AMIGA_SCENE_TEST_TARGET)
 	@mkdir -p tmp
 	./build/amiga-front-end-sound-test

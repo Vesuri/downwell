@@ -141,8 +141,11 @@ def owner_scenes(owner):
 # on its objWall_n floor (foliage) and the nap wake's soundLand. W1.14 adds
 # the jump and wall kick (86), the hard-landing hop (88), and footsteps and
 # landings on the rim (rock: 55-58, 73-76) and the bench (metal: 59-62, 77-80).
+# W1.16 adds the garden's gun: the shot (18), the low-ammo blip (90), the
+# empty click (26), the landing recharge (27) and the wall hits on foliage
+# (29) and the well's rock (34, 35).
 GARDEN_SOUNDS = {51, 52, 53, 54, 69, 70, 71, 72, 86, 88,
-                 *range(55, 63), *range(73, 81)}
+                 *range(55, 63), *range(73, 81), 18, 26, 27, 29, 34, 35, 90}
 
 
 SCENE_ORDER = ['front', 'gameplay', 'shop', 'pause', 'clear', 'results']

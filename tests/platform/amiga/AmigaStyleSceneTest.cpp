@@ -1,4 +1,5 @@
 #include "platform/amiga/AmigaStyleScene.h"
+#include "GardenTestHost.h"
 #include "platform/amiga/AmigaSceneRuntime.h"
 #include "platform/amiga/framework/AmigaHardware.h"
 #include "platform/amiga/framework/Sprite.h"
@@ -45,6 +46,7 @@ int main() {
     UBYTE art[20]{};
     UWORD empty[4]{};Sprite sprite(empty,0); Palette palette;
     AmigaSceneRuntime runtime;
+    configureTestGarden(runtime);
     assert(runtime.enterResultsDestination(downwell::ResultsDestination::styleSelect));
     AmigaStyleScene scene(cache.data(),cache.size(),words[0],words[1],400,
         canvases.data(),canvases.data()+AmigaSelectionLayer::bytes,AmigaSelectionLayer::bytes);

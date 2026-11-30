@@ -146,8 +146,7 @@ route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 16. **Garden gun.** No room check stops `scrPlayerShootN` in `rmMenu`, and
     the garden's `objGrass` is a `parentShootableThing`, so an airborne
     press that is neither a wall kick nor the hard-landing re-jump fires
-    the gun in the original. The port holds such a press back until fire is
-    released (`GardenMotion`). Confirmed on the Windows build (29.11.2026):
+    the gun in the original. Confirmed on the Windows build (29.11.2026):
     the gun fires in the garden, and the HUD (health, gems, the ammo gauge
     and count) is drawn there too (persistent `objControlerN`, no room
     check in `scrDrawHud`). The machine gun at level 0 is in force:
@@ -158,12 +157,18 @@ route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
     recharge (111 effect, sound 27, `scrSShake(1, 2)`). Bullets hit
     `objWall_n` (foliage, 29) and the well's `objInvisWall`s (rock, 34/35);
     one bullet lays an `objGrass` down (`objHp` 1, `sprGrassLay` 634, no
-    mask); the bench, trees and well ignore bullets. Plan: a core garden
-    gun on a private RNG (the front end draws no game RNG), then a wide
-    garden display like gameplay's: the HUD-format overlay (HUD in the
-    side panels, effects in the aperture, pen 3 masking the edges), the
-    foreground on the scrolled plane and the sky redrawn per frame on the
-    other odd plane (three moving layers, two scroll registers).
+    mask); the bench, trees and well ignore bullets. The core runs the
+    garden as a `GameplayWorld` ground room (`enterGardenRoom`: freeCam,
+    camLocker, roomEnd, the grass), so the gun, casings, grass, wall
+    sounds, "EMPTY!" and the recharge are gameplay's own; the Amiga steps
+    it but still draws the old garden scene, so none of it shows. Left: the
+    garden on the gameplay display (fg and sky composited into the PF1 ring,
+    the HUD on PF2, actors and effects from the gameplay draw list, grass
+    animated and laid), its Chip partitions (the garden caches and the
+    style preparation overlap the gameplay rings) and the gameplay art
+    lease during the garden; then a natural garden gun route on the native
+    build. Gameplay's `scrRecharge` also lacks its 111 effect and
+    `scrSShake(1, 2)` (an RNG change: with item 31).
 17. **Disappearing gems leave white outlines.** A gem about to vanish skips
     its Draw every other update (`dflash`, `objCurrency` Step and Draw). On
     those updates the Amiga shows the gems as white outlines with black

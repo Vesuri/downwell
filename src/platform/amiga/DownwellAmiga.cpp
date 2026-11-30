@@ -68,6 +68,8 @@ extern "C" int amigaBlitterVerifyGamePlanes(const UBYTE*,UBYTE*);
 #include "AmigaMenu.h"
 #include "AmigaMenuCache.h"
 #include "AmigaGardenScene.h"
+#include "core/GardenGround.h"
+#include "core/GardenRoom.h"
 #include "AmigaGameplayRows.h"
 #include "AmigaGameplayScene.h"
 #include "AmigaGameplayGeneration.h"
@@ -1612,6 +1614,20 @@ static void buildReferencePicture(
 }
 
 static AmigaMenuDrawList menuDrawList;
+// W1.16: the garden runs as a ground room in its own GameplayWorld, from
+// public memory while the garden shows (core/GardenRoom.h's grass).
+static downwell::CompactGrassRecord gardenGrass[downwell::CompactScenery::grassCapacity];
+static unsigned gardenGrassCount;
+static GameplayWorld* createGardenWorld(void*) {
+    void* storage = AllocMem(sizeof(GameplayWorld), MEMF_PUBLIC);
+    if (!storage) return nullptr;
+    return new (storage) GameplayWorld(0, true, 0, true, {}, {}, {}, nullptr, nullptr,
+        GameplayWorld::PlayerBirthTiming::construction);
+}
+static void destroyGardenWorld(void*, GameplayWorld* world) {
+    world->~GameplayWorld();
+    FreeMem(world, sizeof(GameplayWorld));
+}
 
 
 static void drawFutureGameBlock(
@@ -2177,7 +2193,8 @@ __attribute__((noinline)) static int runDownwell(void) {
         !verificationReplay.valid() || verificationReplay.frameCount()>downwell::ReplayFrameTrace::capacity ||
 #endif
         !rooms.findRoom(11, mainRoom) ||
-        !amigaBuildMenuDrawList(rooms, objects, menuDrawList)) {
+        !amigaBuildMenuDrawList(rooms, objects, menuDrawList) ||
+        !downwell::collectGardenGrass(rooms, objects, gardenGrass, gardenGrassCount)) {
         platform.restore();
         FreeMem(startupCopperWords, 4 * sizeof(UWORD));
         memory.release();
@@ -2186,6 +2203,12 @@ __attribute__((noinline)) static int runDownwell(void) {
         return 20; // AmigaDOS RETURN_FAIL; diagnostic reason remains available.
     }
 #ifndef DOWNWELL_REPLAY_VERIFY
+    {
+        AmigaSceneRuntime::GardenHost gardenHost;
+        gardenHost.create = createGardenWorld;
+        gardenHost.destroy = destroyGardenWorld;
+        scenes.configureGarden(gardenHost, gardenGrass, gardenGrassCount);
+    }
     bool initialGameplayPrepared=false;
     const auto prepareInitialGameplay=[&](){
         DW_PROFILE_SCOPE(profileEntryRoomAdmission);
@@ -2731,6 +2754,7 @@ __attribute__((noinline)) static int runDownwell(void) {
         }
 #ifndef DOWNWELL_REPLAY_VERIFY // The replay verifier has no scene runtime.
         audio.drain(scenes.sounds().requests());
+        if (auto* garden = scenes.gardenSounds()) audio.drain(*garden);
 #endif
         audio.drain(port.soundRequests());
         audio.frame();
@@ -2938,6 +2962,10 @@ __attribute__((noinline)) static int runDownwell(void) {
             DW_PROFILE_PHASE(profileSimulation);
             if (!sceneResetRequested) scenes.step(liveInput,encounterSession.inputPublication());
 #ifndef DOWNWELL_REPLAY_VERIFY
+            // W1.16: the garden's own world must exist and stay healthy.
+            if (scenes.scene() == AmigaScene::menu && (!scenes.garden() || !scenes.gardenGood())) {
+                exitCode = downwellGameplayFailed(__LINE__); break;
+            }
             if (scenes.takeStyleConfirmed()) {
                 // PlayMenu: ini_write_real style, then hardMode.
                 saveState.style = scenes.playStyle(); saveState.hardMode = scenes.hardMode();

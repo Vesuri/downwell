@@ -91,6 +91,43 @@ struct MainCameraMotion {
         y += (targetY - y) / slowdownY;
         if (y < 142L * 4096) y = 142L * 4096;
     }
+
+    // scrSpawnCamera's freeCam (groundRoom: rmMenu, the garden). camMain
+    // Create: daop -32, xAhead 16, centered 1, at the player. Step: camPoint
+    // follows global.plx + plxDir * xAhead (clamped to roomw +- 80) and
+    // global.ply + daop, slowdowns 10 and 5; xAhead drops to 0 after the
+    // first Step until the player first moves; a camLocker under the player
+    // (global.pCamFocus) takes the point with slowdown 15; roomEnd clamps.
+    struct FreeCamera { int roomWidth = 480, xAhead = 16; bool centered = true; };
+    FreeCamera free{};
+    void resetFree(int px, int py, int roomWidth, int end) {
+        reset(px, py);
+        free = {}; free.roomWidth = roomWidth;
+        roomEnd = end; slowdownX = 1; slowdownY = 5;
+    }
+    // focus: the camLocker's pointerx/pointery (Q8), or nullptr.
+    void stepFree(long playerXQ8, long playerYQ8, int playerDirection, bool playerMoving,
+                  bool dead, const long* focus) {
+        if (!dead) {
+            long pointX = playerXQ8 * 16 + long(playerDirection) * free.xAhead * 4096;
+            if (pointX < 80L * 4096) pointX = 80L * 4096;
+            else if (pointX > (free.roomWidth - 80L) * 4096) pointX = (free.roomWidth - 80L) * 4096;
+            targetX = pointX;
+            targetY = (playerYQ8 - 32L * 256) * 16; // chasePlayer, daop -32
+            slowdownY = 5; slowdownX = 10;
+        }
+        if (free.centered && free.xAhead) free.xAhead = 0;
+        else if (!free.centered && !free.xAhead) free.xAhead = 16;
+        if (free.centered && playerMoving) { free.centered = false; free.xAhead = 16; }
+        if (focus) { targetY = focus[1] * 16; targetX = focus[0] * 16; slowdownX = 15; }
+        if (roomEnd > 0 && targetY > roomEnd * 4096L) {
+            targetY = roomEnd * 4096L;
+            if (y > targetY) y = targetY;
+        }
+        x += (targetX - x) / slowdownX;
+        y += (targetY - y) / slowdownY;
+        if (y < 142L * 4096) y = 142L * 4096;
+    }
 };
 } // namespace downwell
 #endif

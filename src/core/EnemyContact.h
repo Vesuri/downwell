@@ -52,6 +52,10 @@ constexpr ContactBounds contactSpriteBoundsReference(int sprite) {
         case 585: return {-8, 8, -8, 8};
         case 598: return {-5, 5, -5, 5};
         case 599: return {-7, 7, -8, 0};
+        case 635: return {-8, 9, 2, 8};
+        case 636: return {-12, 12, -3, 8};
+        case 637: return {-7, 8, 2, 8};
+        case 638: return {-10, 10, -1, 8};
         case 702: return {-8, 8, -10, 7};
         case 710: return {-2, 2, -2, 2};
         default: return {0, 0, 0, 0};
@@ -63,7 +67,7 @@ namespace detail {
 struct ContactSpriteTable {
     static constexpr int sprites = 712;
     unsigned char entry[sprites];
-    signed char edges[48][4];
+    signed char edges[52][4];
 };
 constexpr ContactSpriteTable makeContactSpriteTable() {
     ContactSpriteTable table{};

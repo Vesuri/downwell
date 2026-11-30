@@ -1,4 +1,5 @@
 #include "platform/amiga/AmigaGardenScene.h"
+#include "GardenTestHost.h"
 #include "platform/amiga/AmigaSceneRuntime.h"
 #include "platform/amiga/AmigaMenu.h"
 #include "platform/amiga/framework/Sprite.h"
@@ -39,6 +40,7 @@ int main() {
     Sprite blank(blankData,1); Palette palette;
     AmigaMenuDrawList list{};
     AmigaSceneRuntime runtime;
+    configureTestGarden(runtime);
     assert(runtime.enterResultsDestination(downwell::ResultsDestination::surface));
     AmigaGardenScene scene(foreground,background,entry,words[0],words[1],400);
     AmigaGardenScene::Frame frame;

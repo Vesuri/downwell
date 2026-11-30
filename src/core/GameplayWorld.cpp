@@ -1,4 +1,5 @@
 #include "GameplayWorld.h"
+#include "core/GardenGround.h"
 #include "PlayerBoxContact.h"
 #include "PlayerHorizontalBinary64.h"
 #include "DivideBinary64.h"
@@ -461,6 +462,71 @@ bool GameplayWorld::prepareNextAreaOneLevel(const downwell::Input& input, unsign
     ringOrigin_ = initialRingOrigin % ringHeight;
     playerBirthPending_=playerBirthTiming_==PlayerBirthTiming::authoredRoom;
     return playerBirthPending_||birthPlayerOwnership();
+}
+
+bool GameplayWorld::gardenSolid(void*,int x,int y){return downwell::GardenGround::solid(x+240,y+176);}
+int GameplayWorld::gardenLanding(void*,int x,int minimumY){
+    return downwell::GardenGround::landing(x+240,minimumY+176)-176;
+}
+
+bool GameplayWorld::enterGardenRoom(int x,int y,int facing,const downwell::CompactGrassRecord* grass,unsigned count){
+    if(!run_.effectsSucceeded||gardenRoom_||count>downwell::CompactScenery::grassCapacity||(count&&!grass))
+        return run_.effectsSucceeded=false;
+    gardenRoom_=gardenNapping_=true;gardenHidden_=false;
+    gardenLockerY_=downwell::GardenGround::lockerY*256L;
+    // rmMenu's walls reach x -24..439: the rmMain shaft limits do not apply.
+    horizontalLimit_=1000;
+    player_=PlayerMotion(true,0);
+    player_.place(long(x-240)*256,long(y-176)*256);
+    player_.face(facing);
+    configureSolidResolver(&GameplayWorld::gardenSolid,this);
+    configureLandingResolver(&GameplayWorld::gardenLanding,this);
+    generationStep_=nullptr;generationContext_=nullptr;
+    scenery_.clear();
+    for(unsigned i=0;i<count;++i)scenery_.grass[i]=grass[i];
+    scenery_.grassEnd=count;
+    // camMain Create at the player (scrSpawnCamera, then roomEndSetter).
+    followCamera_=true;
+    cameraMotion_.resetFree(x,y,downwell::GardenGround::roomWidth,downwell::GardenGround::roomEnd);
+    cameraShakeAlarm_=-1;
+    cameraPixelX_=cameraSteadyX_=cameraMotion_.pixelX()-240;
+    cameraY_=(cameraMotion_.y-176L*4096)/16;
+    cameraPixelY_=cameraMotion_.pixelY()-176;
+    return publishPlayerPosition(x,y)||(run_.effectsSucceeded=false);
+}
+
+bool GameplayWorld::wakeGardenPlayer(bool fireHeld){
+    if(!run_.effectsSucceeded||!gardenRoom_||!gardenNapping_)return run_.effectsSucceeded=false;
+    gardenNapping_=false;
+    const long x=player_.offsetXFixed(),y=player_.offsetYFixed();
+    const int facing=player_.facing();
+    player_=PlayerMotion(true,0);
+    player_.place(x,y);
+    player_.face(facing);
+    player_.initializeEntryInput(fireHeld);
+    configureSolidResolver(&GameplayWorld::gardenSolid,this);
+    configureLandingResolver(&GameplayWorld::gardenLanding,this);
+    run_.soundLand(enemyRandom_,playerFloorMaterial(),dead());
+    return run_.effectsSucceeded;
+}
+
+// soundBullet(thatWall) for a garden line: the floor's objWall_n (foliage)
+// precede the objInvisWall (rock) in rmMenu's instance order.
+int GameplayWorld::gardenWallMaterial(const downwell::ProjectileSegment& path)const{
+    const int left=path.x.pixel<path.endX.pixel?path.x.pixel:path.endX.pixel;
+    const int right=path.x.pixel>path.endX.pixel?path.x.pixel:path.endX.pixel;
+    const int top=path.y.pixel<path.endY.pixel?path.y.pixel:path.endY.pixel;
+    const int bottom=path.y.pixel>path.endY.pixel?path.y.pixel:path.endY.pixel;
+    for(int y=top;y<=bottom;++y)for(int x=left;x<=right;++x)
+        if(downwell::GardenGround::foliageWall(x+240,y+176)&&path.intersects(x,x+1,y,y+1))return 2;
+    return 3;
+}
+
+// objGrass Step (313, after Torch 296): laid down once objHp <= 0.
+bool GameplayWorld::stepGardenGrass(){
+    for(unsigned i=0;i<scenery_.grassEnd;++i){auto& r=scenery_.grass[i];
+        if(r.live&&r.birth!=tick_)r.step();}
+    return true;
 }
 
 GameplayWorld::GameplayWorld(unsigned initialRingOrigin,
@@ -1869,9 +1935,11 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     // (soundPlay(343, 80, 1, 1) once; stopped and forgotten otherwise).
     if(player_.jetpacking()){if(jetSound_<0)jetSound_=run_.soundPlay(343,80,true,true);}
     else if(jetSound_>=0){run_.stopSound(jetSound_);jetSound_=-1;}
-    PlayerMotionDelta motion = downwell::stepGameplayPlayer(player_, death_, run_,
+    // The garden's napping or teleported player keeps out of the Step.
+    const bool playerSteps=!gardenRoom_||gardenPlayerActive();
+    PlayerMotionDelta motion = !playerSteps ? PlayerMotionDelta{} : downwell::stepGameplayPlayer(player_, death_, run_,
         currencyAccount_, health_, enemyRandom_, input, 240, 176,
-        cameraMotion_.pixelX() - 80, cameraMotion_.pixelY() - 142,false,
+        cameraMotion_.pixelX() - 80, cameraMotion_.pixelY() - 142,gardenControlsLocked_,
         [this](int x,int y){return publishPlayerPosition(x,y);},
         [this](int value){
             if(!playerLifecycle_.integerTransform(playerHandle(),playerInstance_,downwell::RunnerTransformField::scaleX,
@@ -1892,7 +1960,8 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
             return run_.effectsSucceeded&&
                 playerTimeTransition_(playerTimeContext_,playerInstance_,motion,x,y)&&run_.effectsSucceeded;
         },[this](PlayerMotion& motion){
-            return run_.playPlayerSounds(motion,enemyRandom_,death_.active,[this]{return playerFloorMaterial();},run_.timeStopped,
+            return run_.playPlayerSounds(motion,enemyRandom_,death_.active,[this]{return playerFloorMaterial();},
+                run_.timeStopped||gardenRoom_, // fullStepGain: pTimeStop || groundRoom()
                 [this](PlayerMotion& player){
                     return compactRocketJump(240+int(downwell::roundGameMakerQ8(player.rocketX())),
                         176+int(downwell::roundGameMakerQ8(player.rocketY())),
@@ -1904,13 +1973,13 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     if(!run_.effectsSucceeded)return {};
     if(run_.shops.allocatedCount)createCompactShopSpeech();
     // levelBeginCue at an airborne landing precedes comboDone (scrWallCol).
-    if(player_.landings()!=landingsBefore)compactLevelBeginCue();
+    if(player_.landings()!=landingsBefore&&!gardenRoom_)compactLevelBeginCue(); // not in ground rooms
     if(run_.combo.completion.rewardCreated&&!createCompactComboReward())return {};
     if(run_.combo.completion.momentDelay)compactMomentDelay(); // comboDone
     // objJumpFx 95 and objJumpSmallerFx 94: image_speed 0.5, destroyed at
     // Animation End, no RNG. The smaller puff draws itself and a mirrored
     // copy (62094) unless emitTo selects one side.
-    for(unsigned i=0;i<player_.dustCount();++i){
+    for(unsigned i=0;playerSteps&&i<player_.dustCount();++i){
         const auto& d=player_.dust(i);
         const auto x=downwell::Fixed16::fromInteger(240+int(downwell::roundGameMakerQ8(d.x)));
         const auto y=downwell::Fixed16::fromInteger(176+int(downwell::roundGameMakerQ8(d.y)));
@@ -2065,6 +2134,15 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
         const int oldCameraSteadyX = cameraSteadyX_;
         DW_PROFILE_SCOPE(profileCamera);
         const int oldCameraPixelY = cameraPixelY_;
+        if (gardenRoom_) {
+            // objPlayer_n Begin Step's instance_place(xx, yy, camLocker)
+            // sets global.pCamFocus for camMain's Step.
+            const int px = 240 + player_.offsetX(), py = 176 + player_.offsetY();
+            const long focus[2] = {downwell::GardenGround::lockerX * 256L, gardenLockerY_};
+            cameraMotion_.stepFree(240L * 256 + player_.offsetXFixed(), 176L * 256 + player_.offsetYFixed(),
+                player_.facing(), player_.speedXFixed() != 0, dead(),
+                downwell::GardenGround::inLocker(px, py) ? focus : nullptr);
+        } else
         cameraMotion_.step(240L * 256 + player_.offsetXFixed(),
                            176L * 256 + player_.offsetYFixed(), dead(),
                            run_.sideCameraLockers.overlaps(cameraMotion_));
@@ -3192,6 +3270,7 @@ bool GameplayWorld::advanceCompactSceneryAnimation(){
     }
     if(compactDebris_.size()&&
        !compactDebris_.advanceAnimation(compactDebris_.beginPhase()))return run_.effectsSucceeded=false;
+    for(unsigned i=0;i<scenery_.grassEnd;++i)if(scenery_.grass[i].live)scenery_.grass[i].advanceImage();
     return true;
 }
 
@@ -3237,7 +3316,7 @@ bool GameplayWorld::stepCompactScenery(){
         if(ops.destroyed)r.placement=-1;
         if(ops.changed&&!publishSceneryRepaint(r.x,r.y+1))return false;
     }
-    return true;
+    return !sc.grassEnd||stepGardenGrass();
 }
 
 // Collision events with objPlayer_n, after the ordinary Step.
@@ -3297,6 +3376,13 @@ bool GameplayWorld::hitCompactShootable(const downwell::ProjectileSegment& path,
         if(module){consumed=true;return true;}
     }
     auto& sc=scenery_;
+    // objGrass (rmMenu): objHp 1, hitEffect 0; a laid grass has noMask.
+    for(unsigned i=0;i<sc.grassEnd;++i){
+        auto& r=sc.grass[i];
+        if(!r.live||!r.active||!downwell::contactBoundsOverlap(shot,downwell::contactPixelBounds(r.x,r.y,1,1,r.sprite)))continue;
+        if(r.objHp<=0)return true;
+        r.objHp-=damage;consumed=true;return true;
+    }
     for(unsigned i=0;i<sc.scatteredEnd;++i){
         auto& r=sc.scattered[i];
         if(!r.live||!downwell::contactBoundsOverlap(shot,downwell::contactPixelBounds(r.x,r.y,r.scaleX,1,550)))continue;
@@ -3449,6 +3535,10 @@ int GameplayWorld::breakableAt(int x,int y)const{
 // rock, boxes breakable, gem chunks rock,
 // thin platforms thin, walls foliage. Audio only: it picks the sample.
 int GameplayWorld::playerFloorMaterial()const{
+    if(gardenRoom_){ // rmMenu: foliage walls, rock rim and room ends, the metal bench
+        const auto m=downwell::GardenGround::under(240+player_.offsetX(),176+player_.offsetY());
+        return m==downwell::GardenGround::metal?4:m==downwell::GardenGround::rock?3:2;
+    }
     const int px=player_.offsetX(),y=player_.offsetY()+9;
     const int probes[]={px,px-4,px+3};
     for(const int x:probes){
@@ -3733,7 +3823,7 @@ bool GameplayWorld::bulletSolidContact(BulletState& bullet,const downwell::Proje
         if(hit)return true;
     }
     // An ordinary, non-wave bullet also stops at unbreakable walls.
-    if(segmentSolid(path)){consumed=true;return compactBulletWallHit(path);}
+    if(segmentSolid(path)){consumed=true;return compactBulletWallHit(path,gardenRoom_?gardenWallMaterial(path):2);}
     // W2.6: shopTable and objInvisWall are subparentSolidWall too.
     if(const int material=shopWallOn(path,false);material>=0){consumed=true;return compactBulletWallHit(path,material);}
     if((!scenery_.empty()||guns_.moduleEnd)&&!hitCompactShootable(path,bullet,consumed))return false;
@@ -4025,7 +4115,7 @@ bool GameplayWorld::stepCasings(){
             std::int32_t(c.xsp*16),std::int32_t(c.ysp*16));
         bool hit=false;
         hit=segmentSolid(path);
-        if(hit&&!compactBulletWallHit(path))return false;
+        if(hit&&!compactBulletWallHit(path,gardenRoom_?gardenWallMaterial(path):2))return false;
         if(!hit){const int material=shopWallOn(path,false);
             if(material>=0){hit=true;if(!compactBulletWallHit(path,material))return false;}}
         if(!hit&&scenery_.gemChunkEnd){bool chunk=false,consumed=false;
@@ -4033,6 +4123,14 @@ bool GameplayWorld::stepCasings(){
         if(!hit){
             const int block=breakableAt(path.endX.pixel,path.endY.pixel);
             if(block>=0&&path.intersects(breakables_[block].x-8,breakables_[block].x+8,breakables_[block].y-8,breakables_[block].y+8))hit=true;
+        }
+        // place_meeting(x, y, parentShootableThing): live grass takes bdmg
+        // 0 (objHp stays 1) and ends the casing.
+        if(!hit&&scenery_.grassEnd){
+            const auto mask=downwell::contactPixelBounds(int((c.x+(1L<<15))>>16),int((c.y+(1L<<15))>>16),1,1,c.sprite());
+            for(unsigned g=0;g<scenery_.grassEnd&&!hit;++g){auto& r=scenery_.grass[g];
+                if(r.live&&r.active&&r.objHp>0&&
+                   downwell::contactBoundsOverlap(mask,downwell::contactPixelBounds(r.x,r.y,1,1,r.sprite)))hit=true;}
         }
         if(hit){c.live=false;continue;}
         if(timeStopBound(c.sprite(),int((c.x+(1L<<15))>>16),int((c.y+(1L<<15))>>16))){c.x+=c.xsp;c.y+=c.ysp;}
@@ -4220,7 +4318,8 @@ bool GameplayWorld::beginCompactTimeStop(int publishedX,int publishedY){
     using Stop=decltype(timeStop_);
     const long xxQ8=240L*256+player_.offsetXFixed(),yyQ8=176L*256+player_.offsetYFixed();
     const int facing=player_.facing();
-    const bool outside=xxQ8<160L*256||xxQ8>320L*256;
+    // The side void is rmMain's (and rmTutorialMain's); rmMenu has none.
+    const bool outside=!gardenRoom_&&(xxQ8<160L*256||xxQ8>320L*256);
     // Mask 31 spans a dozen rows; the coarse test spares most updates' query.
     const bool inField=fieldNearY(int(yyQ8>>8),32)&&
         fieldAt(downwell::contactWorldBounds({xxQ8,yyQ8,facing,1,31})).hit;
@@ -4235,7 +4334,7 @@ bool GameplayWorld::beginCompactTimeStop(int publishedX,int publishedY){
         if(!pose.fromQ8(publishedX,publishedY,xxQ8,yyQ8,player_.speedXFixed(),player_.speedYFifths()))
             return run_.effectsSucceeded=false;
     }
-    const bool ok=timeStop_.beginStepWithAudioChecked(true,[&](bool& o){o=outside;return true;},pose,false,
+    const bool ok=timeStop_.beginStepWithAudioChecked(!gardenRoom_,[&](bool& o){o=outside;return true;},pose,false,
         enemyRandom_,[&](bool& hit){hit=inField;return true;},
         [&](downwell::RunnerImageValue,downwell::RunnerImageValue,std::int32_t& id,
             std::int32_t& fx,std::int32_t& fy){

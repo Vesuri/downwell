@@ -1,4 +1,5 @@
 #include "platform/amiga/AmigaSceneRuntime.h"
+#include "GardenTestHost.h"
 #include "../../core/OwnedTerrainFixture.h"
 #include "platform/amiga/AmigaPortRuntime.h"
 #include "platform/amiga/AmigaTerrain.h"
@@ -9,6 +10,7 @@
 #include "core/ObjectPack.h"
 #include "core/EnemyAlarmEvents.h"
 #include "core/Replay.h"
+#include "core/GardenGround.h"
 #include "core/RoomPack.h"
 #include "core/GameMakerRounding.h"
 #include "core/GameplayContactProfileInput.h"
@@ -194,6 +196,10 @@ LiveSceneWorld::EntryCheckpoint nativeEntryCheckpoint(unsigned seed) {
     std::exit(1);
 }
 
+// W1.16: the garden runs in its own world (core/GardenRoom.h's grass
+// omitted: these checks only walk and jump).
+void configureGarden(AmigaSceneRuntime& runtime) { configureTestGarden(runtime); }
+
 void pressFire(AmigaSceneRuntime& runtime) {
     downwell::Input fire;
     fire.fire = true;
@@ -320,6 +326,7 @@ void testDecodedScene(const char* roomPath, const char* objectPath,
     require(rooms.valid() && objects.valid() && patterns.valid(),
             "generated recovery packs are valid for the scene fixtures");
     AmigaSceneRuntime amiga;
+    configureGarden(amiga);
     downwell::Input fire;
     fire.fire = true;
     for (int stage = 0; stage < 5; ++stage) {
@@ -1893,6 +1900,7 @@ int main(int argc, char** argv) {
     }
     {
         AmigaSceneRuntime revisited;
+        configureGarden(revisited);
         require(!revisited.enterResultsDestination(downwell::ResultsDestination::none),
                 "no results destination leaves scene unchanged");
         for (int visit = 0; visit < 3; ++visit) {
@@ -1942,6 +1950,7 @@ int main(int argc, char** argv) {
                 "native splash reverses the recovered dither sequence");
     }
     AmigaSceneRuntime runtime;
+    configureGarden(runtime);
     require(runtime.scene() == AmigaScene::splash &&
             runtime.splashStage() == 1, "startup begins at splash stage one");
     for (int stage = 2; stage <= 6; ++stage) {

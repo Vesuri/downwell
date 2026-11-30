@@ -127,6 +127,12 @@ public:
         ammo_ = ammoCapacity_;
     }
     bool grounded() const { return grounded_; }
+    // Places a fresh player at a Q8 offset (rmMenu's objPlayer_n stands
+    // where the room puts it, not at the rmMain entry).
+    void place(long xQ8, long yQ8) {
+        x_ = frameStartX_ = xQ8; y_ = frameStartY_ = yQ8;
+        pixelX_ = fixedToPixel(xQ8); pixelY_ = fixedToPixel(yQ8);
+    }
     int facing() const { return facing_; }
     void face(int direction) { facing_ = direction < 0 ? -1 : 1; }
     int spriteId(bool dead = false) const;

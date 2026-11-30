@@ -5,8 +5,10 @@
 #include "core/ShopInteraction.h"
 #include "core/ResultsDestination.h"
 #include "core/FrontEndSounds.h"
-#include "core/GardenMotion.h"
 #include <cstdint>
+
+class GameplayWorld;
+namespace downwell { struct CompactGrassRecord; class SoundRequests; }
 
 enum class AmigaScene {
     splash,
@@ -18,6 +20,27 @@ enum class AmigaScene {
 class AmigaSceneRuntime {
 public:
     AmigaSceneRuntime();
+    ~AmigaSceneRuntime();
+    AmigaSceneRuntime(const AmigaSceneRuntime&) = delete;
+    AmigaSceneRuntime& operator=(const AmigaSceneRuntime&) = delete;
+    // W1.16: the garden (rmMenu) runs as a ground room in its own
+    // GameplayWorld, created on entering the garden and destroyed on
+    // leaving it. create returns a fresh world (construction birth, follow
+    // camera, no entry rooms); grass is objGrass's survivors
+    // (core/GardenRoom.h), kept by the caller. Without a host the garden
+    // player naps forever.
+    struct GardenHost {
+        void* context = nullptr;
+        GameplayWorld* (*create)(void* context) = nullptr;
+        void (*destroy)(void* context, GameplayWorld* world) = nullptr;
+    };
+    void configureGarden(const GardenHost& host, const downwell::CompactGrassRecord* grass, unsigned count) {
+        gardenHost_ = host; gardenGrass_ = grass; gardenGrassCount_ = count;
+    }
+    // The garden world while the garden runs (its sounds, draw state, HUD).
+    const GameplayWorld* garden() const { return garden_; }
+    downwell::SoundRequests* gardenSounds();
+    bool gardenGood() const;
     void step(const downwell::Input& input);
     void step(const downwell::Input& input,const downwell::ShopInteraction::Input& edges);
     // Scene-local state only; caller must retire DMA and restore resources,
@@ -37,8 +60,8 @@ public:
     int menuPlayerFacing() const { return menuFacing_; }
     int menuPlayerSprite() const { return menuSprite_; }
     unsigned menuPlayerFrame() const;
-    int menuCameraX() const { return roundedPixel(menuCameraX_); }
-    int menuCameraY() const { return roundedPixel(menuCameraY_); }
+    int menuCameraX() const;
+    int menuCameraY() const;
     int menuTitleFrame() const { return menuTitleFrame_; }
     int menuTitleY() const;
     bool menuTeleportActive() const { return menuTeleport_; }
@@ -137,13 +160,12 @@ private:
     bool hardUnlocked_ = false, hardMode_ = false, styleConfirmed_ = false;
     bool firstBoot_ = false; // global.firstBoot: the title sting plays once
     downwell::FrontEndSounds sounds_;
-    // W2.6: the garden's footstep and landing sample choice. The front end
-    // has no game RNG (the first run starts from the builder checkpoint), so
-    // irandom_range(1, 4) uses its own stream; it only picks the sample.
-    std::uint32_t gardenSoundRandom_ = 0x2545f491u;
-    void playGardenTable(int first);
-    // W1.14: the awake garden player (objPlayer_n's Step on rmMenu's solids).
-    downwell::GardenMotion garden_;
+    void createGarden();
+    void releaseGarden();
+    GardenHost gardenHost_{};
+    const downwell::CompactGrassRecord* gardenGrass_ = nullptr;
+    unsigned gardenGrassCount_ = 0;
+    GameplayWorld* garden_ = nullptr;
 };
 
 #endif

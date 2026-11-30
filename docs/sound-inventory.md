@@ -21,7 +21,7 @@ A sound used in several scenes is counted in each.
 
 | Scene | Sounds | KiB | Long (> 2 s) or cut, KiB | The rest, KiB |
 |---|---:|---:|---:|---:|
-| front | 33 | 99.9 | 29.7 | 70.2 |
+| front | 40 | 109.0 | 29.7 | 79.2 |
 | gameplay | 124 | 779.1 | 493.8 | 285.2 |
 | shop | 18 | 36.0 | 0.0 | 36.0 |
 | pause | 5 | 6.1 | 0.0 | 6.1 |
@@ -44,7 +44,7 @@ upgrade screen between levels), results (death and results).
 | 14 | `sndCoinbounce1` | 1,392 | 0.17 |  | gameplay | objCurrency |  |  | drop: unreachable: fxCasing never plays its bounceSnd, objCurrency replaces it before a bounce |
 | 15 | `sndShotwall` | 928 | 0.11 |  | gameplay | bulletLaser | 404 | 1 | keep |
 | 16 | `sndEnemyhurt` | 1,488 | 0.18 |  | gameplay | bulletLaser | 531 | 1 | keep |
-| 18 | `sfxGunM` | 1,952 | 0.23 |  | gameplay | objControlerN, objPlayer_n | 1,453 | 1 | keep |
+| 18 | `sfxGunM` | 1,952 | 0.23 |  | front, gameplay | objControlerN, objPlayer_n | 1,453 | 1 | keep |
 | 19 | `sfxGunMB` | 2,016 | 0.24 |  | gameplay | objControlerN, objPlayer_n | 902 | 1 | keep |
 | 20 | `sfxGunL` | 3,360 | 0.40 |  | gameplay | objControlerN, objPlayer_n | 138 | 1 | keep |
 | 21 | `sfxGunLB` | 2,832 | 0.34 |  | gameplay | objControlerN, objPlayer_n | 1,347 | 1 | keep |
@@ -52,16 +52,16 @@ upgrade screen between levels), results (death and results).
 | 23 | `sfxGunSB` | 3,760 | 0.45 |  | gameplay | objControlerN, objPlayer_n | 12 | 1 | keep |
 | 24 | `sfxGun3` | 3,040 | 0.36 |  | gameplay | objControlerN, objPlayer_n | 30 | 1 | keep |
 | 25 | `sfxGun3B` | 3,088 | 0.37 |  | gameplay | objControlerN, objPlayer_n | 223 | 1 | keep |
-| 26 | `sfxGunEmpty` | 1,439 | 0.17 |  | gameplay | objControlerN, objPlayer_n | 3,536 | 1 | keep |
-| 27 | `sfxGunRecharge` | 1,439 | 0.17 |  | gameplay | Scattered16, TorchFire, enmBat, enmCrawler, enmEyefish, enmFrog +8 | 1,362 | 1 | keep |
+| 26 | `sfxGunEmpty` | 1,439 | 0.17 |  | front, gameplay | objControlerN, objPlayer_n | 3,536 | 1 | keep |
+| 27 | `sfxGunRecharge` | 1,439 | 0.17 |  | front, gameplay | Scattered16, TorchFire, enmBat, enmCrawler, enmEyefish, enmFrog +8 | 1,362 | 1 | keep |
 | 28 | `sfxPickupWeapon` | 2,368 | 0.28 |  | gameplay | GunModule | 21 | 1 | keep |
-| 29 | `sfxBhitGeneral` | 803 | 0.10 |  | gameplay | bulletBlast, bulletCasing, bulletDrone, bulletExplosion1, bulletRanged, explosionSmall | 2,342 | 2 | keep |
+| 29 | `sfxBhitGeneral` | 803 | 0.10 |  | front, gameplay | bulletBlast, bulletCasing, bulletDrone, bulletExplosion1, bulletRanged, explosionSmall | 2,342 | 2 | keep |
 | 30 | `sfxBhitInvincible1` | 2,000 | 0.24 |  | gameplay | bulletCasing, bulletDrone, bulletLaser, bulletRanged | 185 | 1 | keep |
 | 31 | `sfxBhitInvincible2` | 1,968 | 0.24 |  | gameplay | bulletCasing, bulletDrone, bulletLaser, bulletRanged | 202 | 1 | keep |
 | 32 | `sfxBhitMetal1` | 1,696 | 0.20 |  | gameplay | bulletCasing, bulletDrone, bulletRanged | 179 | 1 | keep |
 | 33 | `sfxBhitMetal2` | 1,424 | 0.17 |  | gameplay | bulletCasing, bulletDrone, bulletRanged | 189 | 1 | keep |
-| 34 | `sfxBhitRock1` | 1,408 | 0.17 |  | gameplay | bulletCasing, bulletDrone, bulletRanged | 7 | 1 | keep |
-| 35 | `sfxBhitRock2` | 1,312 | 0.16 |  | gameplay | bulletCasing, bulletDrone, bulletRanged | 3 | 1 | keep |
+| 34 | `sfxBhitRock1` | 1,408 | 0.17 |  | front, gameplay | bulletCasing, bulletDrone, bulletRanged | 7 | 1 | keep |
+| 35 | `sfxBhitRock2` | 1,312 | 0.16 |  | front, gameplay | bulletCasing, bulletDrone, bulletRanged | 3 | 1 | keep |
 | 41 | `sfxGunN` | 1,248 | 0.15 |  | gameplay | objControlerN, objPlayer_n | 95 | 1 | keep |
 | 42 | `sfxGunNB` | 1,865 | 0.22 |  | gameplay | objControlerN, objPlayer_n | 655 | 1 | keep |
 | 43 | `sfxGunP` | 2,624 | 0.31 |  | gameplay | objControlerN, objPlayer_n | 40 | 1 | keep |
@@ -108,7 +108,7 @@ upgrade screen between levels), results (death and results).
 | 86 | `sfxPlayerJump1` | 1,360 | 0.16 |  | front, gameplay | objPlayer_n | 683 | 1 | keep |
 | 88 | `sfxPlayerTurn` | 816 | 0.10 |  | front, gameplay | objPlayer_n | 623 | 1 | keep |
 | 89 | `sfxDeath` | 10,032 | 1.20 |  | gameplay | objPlayer_n | 4 | 1 | keep |
-| 90 | `sfxNotifLowAmmo` | 944 | 0.11 |  | gameplay | objControlerN, objPlayer_n | 2,070 | 1 | keep |
+| 90 | `sfxNotifLowAmmo` | 944 | 0.11 |  | front, gameplay | objControlerN, objPlayer_n | 2,070 | 1 | keep |
 | 91 | `sfxEnmExplode1` | 3,360 | 0.40 |  | gameplay | Scattered16, TorchFire, bulletExplosion1, enmBat, enmEyefish, enmFrog +4 | 41 | 1 | keep |
 | 92 | `sfxEnmExplode2` | 2,528 | 0.30 |  | gameplay | Scattered16, TorchFire, bulletExplosion1, enmBat, enmEyefish, enmFrog +4 | 46 | 1 | keep |
 | 93 | `sfxEnmExplode3` | 3,024 | 0.36 |  | gameplay | Scattered16, TorchFire, bulletExplosion1, enmBat, enmEyefish, enmFrog +4 | 45 | 1 | keep |

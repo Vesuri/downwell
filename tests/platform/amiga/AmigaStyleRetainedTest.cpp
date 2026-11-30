@@ -1,4 +1,5 @@
 #include "platform/amiga/AmigaStyleDrawList.h"
+#include "GardenTestHost.h"
 #include "platform/amiga/AmigaRenderer.h"
 #include <cassert>
 #include <cstdio>
@@ -14,6 +15,7 @@ int main(int argc,char** argv) {
     std::vector<UBYTE> pack{std::istreambuf_iterator<char>(file),{}};
     assert(pack.size()>20);
     AmigaSceneRuntime runtime;
+    configureTestGarden(runtime);
     assert(runtime.enterResultsDestination(downwell::ResultsDestination::styleSelect));
     AmigaSelectionLayer layers[2];
     AmigaStyleDrawList last[2],list;

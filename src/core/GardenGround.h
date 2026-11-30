@@ -1,6 +1,8 @@
 #ifndef DOWNWELL_CORE_GARDEN_GROUND_H
 #define DOWNWELL_CORE_GARDEN_GROUND_H
 
+#include "core/Input.h"
+
 // W1.14: rmMenu's solids, as the garden's objPlayer_n meets them. Room
 // coordinates in pixels; all boxes are inclusive.
 // - 162 objWall_n 60 (sprTile1, origin 8), material foliage: columns
@@ -44,6 +46,21 @@ struct GardenGround {
         return x >= 424 && x <= 439 && y >= -320 && y <= 1279;
     }
 
+    // soundBullet(thatWall)'s wall: the floor's objWall_n are foliage, the
+    // rim, room ends and shaft are objInvisWall (rock). The floor's walls
+    // precede the invisible walls in rmMenu's instance order.
+    static bool foliageWall(int x, int y) { return y >= 520 && y <= 615 && floorColumns(x, x); }
+
+    // camLocker 104227 at (328,448), sprCamLocker (100x160, origin 50,80)
+    // scaled 1.8 x 2.5: instance_place(xx, yy, camLocker) with the player's
+    // mask sets global.pCamFocus to its pointerx/pointery.
+    static constexpr int lockerX = 328, lockerY = 448;
+    static bool inLocker(int x, int y) {
+        return x + 4 > 238 && x - 4 < 418 && y + 8 > 248 && y - 4 < 648;
+    }
+    // roomEndSetter 104219 at y 624: camMain.roomEnd = y - 160 - 16.
+    static constexpr int roomEnd = 448, roomWidth = 416;
+
     // The standing y of the highest support at or below minimumY for a
     // player at x: the floor, the rim tops, or the bench from above.
     static int landing(int x, int minimumY) {
@@ -67,6 +84,17 @@ struct GardenGround {
         return foliage;
     }
 };
+
+// The garden's natural input-only route for the verifiers and replays (also
+// in tools/verify-world-one-native.py and tools/verify-menus-native.py):
+// right until over the well; fire held from x 240 until then, so one jump
+// carries the player over the rim before it drops into the gap.
+inline Input gardenRouteInput(int x) {
+    Input input;
+    input.right = x < 300;
+    input.fire = x >= 240 && x < 300;
+    return input;
+}
 
 } // namespace downwell
 

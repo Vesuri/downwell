@@ -2268,7 +2268,7 @@ public:
             const auto& runtime = *static_cast<GameplayWorld*>(opaque);
             return (runtime.solidResolver_ && runtime.solidResolver_(runtime.solidResolverContext_, x, y)) ||
                 runtime.run_.shops.playerSolidAt(x + 240, y + 176);
-        } : static_cast<SolidResolver>(nullptr), this, -236, 236,
+        } : static_cast<SolidResolver>(nullptr), this, -horizontalLimit_, horizontalLimit_,
         resolver && mask ? [](void* opaque, int x, int y) {
             const auto& runtime = *static_cast<GameplayWorld*>(opaque);
             return runtime.maskResolver_(runtime.solidResolverContext_, x, y) ||
@@ -2849,6 +2849,26 @@ public:
     bool prepareNextAreaOneLevel(const downwell::Input& input, unsigned initialRingOrigin);
     // Result Alarm 1 / scrNextLevel, stopping before rmMain loads area 2.
     bool finishWorldOneSlice();
+    // rmMenu, the garden, as a ground room (W1.16). It runs in its own
+    // world, constructed for it (construction birth, no entry rooms) and
+    // destroyed before the run, so nothing it does reaches the run.
+    // objPlayer_n naps at (x, y) room pixels on GardenGround's solids;
+    // camMain is scrSpawnCamera's freeCam; grass is objGrass's survivors.
+    bool enterGardenRoom(int x,int y,int facing,const downwell::CompactGrassRecord* grass,unsigned count);
+    // playerSpriteControl's nap wake: napping = 0 where it slept (a fresh
+    // Step: fire held through the wake is not a jump), then soundLand.
+    bool wakeGardenPlayer(bool fireHeld);
+    // objTeleportMain's touch: the player leaves the room's Step.
+    void hideGardenPlayer(){gardenHidden_=true;}
+    // EnterSequence: camLocker.pointery follows it, and myCam.roomEnd = -1.
+    void setGardenLockerY(long yQ8){gardenLockerY_=yQ8;}
+    void releaseGardenRoomEnd(){cameraMotion_.roomEnd=-1;}
+    // global.noControl while the garden's player may not move (the first
+    // 30 Steps, the teleport).
+    void setGardenControlsLocked(bool locked){gardenControlsLocked_=locked;}
+    const downwell::MainCameraMotion& mainCamera()const{return cameraMotion_;}
+    bool gardenRoom()const{return gardenRoom_;}
+    bool gardenPlayerActive()const{return gardenRoom_&&!gardenNapping_&&!gardenHidden_;}
     template<class Builder>
     bool initializeAreaOneBuilder(Builder& builder, int x, int y, unsigned style = 0) {
         return resetAreaOneBuilder(builder,x,y,style)&&createRoomStartField();
@@ -3339,6 +3359,14 @@ private:
     bool collideCompactBlood();
     bool checkKnifeAndFork();
     downwell::CompactScenery scenery_;
+    // W1.16 garden room state (see enterGardenRoom).
+    bool gardenRoom_=false,gardenNapping_=false,gardenHidden_=false,gardenControlsLocked_=false;
+    long gardenLockerY_=0;
+    int horizontalLimit_=236;
+    static bool gardenSolid(void*,int x,int y);
+    static int gardenLanding(void*,int x,int minimumY);
+    bool stepGardenGrass();
+    int gardenWallMaterial(const downwell::ProjectileSegment& path)const;
     int sceneryRepaintX_[downwell::gameplaySceneryRepaintCapacity]{};
     int sceneryRepaintY_[downwell::gameplaySceneryRepaintCapacity]{};
     unsigned sceneryRepaintCount_=0;
