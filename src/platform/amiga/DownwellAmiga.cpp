@@ -1014,10 +1014,15 @@ static unsigned shownUpgradeCount=0;
 static void redrawUpgradeIcons(AmigaRenderer* renderer, const downwell::UpgradeInventory& upgrades) {
     static const UWORD icons[23]={524,528,512,520,518,521,522,506,507,508,509,510,511,
                                   516,523,525,529,530,531,532,533,534,535};
+    // Repaint the margins' opaque black (pen 3, as buildHudPicture), short
+    // of sprTabletBorder (x 106-109 and 270-273): pen 0 here made the rows
+    // transparent and erased the border, showing the terrain beneath.
+    enum { iconRowsLeftWidth = downwellPlayfieldX - 5,
+           iconRowsRightX = downwellPlayfieldX + downwellPlayfieldWidth + 4 };
     amigaRendererClearClipRect(renderer);
-    amigaRendererFillRect(renderer, 0, 260, downwellPlayfieldX, 24, 0);
-    amigaRendererFillRect(renderer, downwellPlayfieldX + downwellPlayfieldWidth, 260,
-                          downwellDmaWidth - downwellPlayfieldX - downwellPlayfieldWidth, 24, 0);
+    amigaRendererFillRect(renderer, 0, 260, iconRowsLeftWidth, 24, 3);
+    amigaRendererFillRect(renderer, iconRowsRightX, 260,
+                          downwellVisibleWidth - iconRowsRightX, 24, 3);
     for (unsigned i = 1; i <= upgrades.count && i < sizeof(upgrades.order); ++i) {
         const unsigned id = upgrades.order[i];
         if (id >= sizeof(icons) / sizeof(icons[0])) continue;

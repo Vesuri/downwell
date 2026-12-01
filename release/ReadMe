@@ -123,6 +123,8 @@
  - Fixed: the GAME OVER fade left the bottom of the screen stale, and the
    results screen flickered.
  - Fixed: SURFACE showed a corrupted garden.
+ - Fixed: from level 1-2 the lines beside the well stopped short of the
+   bottom, and the well's walls showed through.
 
  version 0.1 (26.11.2026):
  - First release: the world 1 slice, from the start to the end of level
