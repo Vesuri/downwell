@@ -736,7 +736,7 @@ static void exposeGameplayFrame(const AmigaMemory& memory, const Bitmap& display
                     const auto& bullet = port.bulletAt(i);
                     const int x = 80 + bullet.x - port.cameraSteadyOffsetX();
                     const int y = gameplayPlayerStartY + bullet.y - port.cameraOffsetY();
-                    if (bullet.active && bullet.gemHigh && bullet.animation.frame() != 0 &&
+                    if (bullet.active && bullet.gemHigh && bullet.drawFrame() != 0 &&
                             x >= 8 && x < 152 && y >= 8 && y < 276)
                         ++visible;
                 }

@@ -143,21 +143,6 @@ RNG, and the host reference keeps the pre-W1.14 walk straight into the well
 Every world-1 upgrade works in play, each on an `upgrade-<ids>-v<variant>`
 route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 
-18. **Gameplay display checks fail.** The six emulator pixel checks
-    (`verify-amiga-gameplay-frame`, `-active-frame`, `-laser-frame`,
-    `-gemhigh-frame`, `-ammo-frame`, `-recharge-frame`) now run on
-    `a1200-fast`, like the terrain cache check: their verification builds
-    carry about 2.8 MB of reference state the 4 MB target cannot hold. Their
-    native raster and display-ring oracles pass. What fails:
-    - the comparison with the SDL host's frame went with the old host
-      (C4); before that it differed by 324 to 3,605 pixels because the
-      host reference lacked the world-1 features the Amiga draws;
-    - gem-high never reaches its capture (a visible gem-high shot after
-      the fixture's combo of 8 at landing), within 45 s or 240 s; the gdb
-      "target is running" message is the timeout's interrupt.
-    Decide what these checks compare against (native frames reviewed and
-    pinned, or the SDL gameplay viewer's frame for the same updates), then
-    find why the gem-high fixture no longer reaches gem high.
 19. **The compact bullets can run out.** `birthBullet` fails the whole
     gameplay step when all `gameplayCompactBulletCapacity` (32) slots are
     live: the world-one slice at `DOWNWELL_SLICE_VARIANT=154` stops at 1-3

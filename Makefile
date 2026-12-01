@@ -131,7 +131,13 @@ AMIGA_CREDITS_FRAME_SHA256 := 9e7137cae00e1925f0a61c045f23ed1571358e9e02451b2acf
 AMIGA_MENU_WAKE_FRAME_SHA256 := e23a51ac8fabe418d3559193e0fdcc56a9295b1944acaad6f5f8eed68c9e8dca
 AMIGA_MENU_TITLE_FRAME_SHA256 := e976a12287c67665377883212a7a6a2fc20d9137622fb337b94989d28ab2b275
 AMIGA_MENU_ENTRY_FRAME_SHA256 := 073052e17b79d5297b2691f6b3e95daa4c319095c72de210bffaad569359814f
-AMIGA_GAMEPLAY_FRAME_SHA256 := ac1ce0c2494d731bf8bca49240464b28c92d9ebbf1c3917214f18921f91203ce
+# W1.18: native gameplay frames, reviewed and pinned (no host reference).
+AMIGA_GAMEPLAY_FRAME_SHA256 := 540a7e4d8ae48ad0a0be6f41e076bb28adf1ceafd470a39a0f35157c016c6843
+AMIGA_GAMEPLAY_ACTIVE_FRAME_SHA256 := b4b0289d06e996b8177c415b2a9d79c1335bc4245614b4d137afab6e915e9646
+AMIGA_GAMEPLAY_LASER_FRAME_SHA256 := 10b16ccbe0283ea380efb2cb17b1c3df5148bcbc816d4f489f529276fd3c5e28
+AMIGA_GAMEPLAY_AMMO_FRAME_SHA256 := e99b5a9df38f8d972e909089a8180d21cf5848ed2408cfe904fcac16e5f44871
+AMIGA_GAMEPLAY_RECHARGE_FRAME_SHA256 := 4f3b66e71f75175a0df2b8215f7eb6e4270b8b66800b08b809a326f26735294c
+AMIGA_GAMEPLAY_GEMHIGH_FRAME_SHA256 := 7d6ed4f55cc1d693001397844198278bc0c006ca5eef970a8c897d6367cc2269
 TEST_TARGETS := $(ALARM_TEST_TARGET) $(INSTANCE_TEST_TARGET) $(EVENT_TEST_TARGET) $(ROOM_TEST_TARGET) $(ROOM_PACK_TEST_TARGET) $(OBJECT_PACK_TEST_TARGET) $(SPRITE_PACK_TEST_TARGET) $(FONT_PACK_TEST_TARGET) $(BUILDER_PATTERN_PACK_TEST_TARGET) $(DEFERRED_INSTANCE_TEST_TARGET) $(RANDOM_TEST_TARGET) $(PLAYER_COLLISION_TEST_TARGET) $(HUD_NUMBER_TEST_TARGET) $(AMIGA_PLAYER_TEST_TARGET) $(AMIGA_PORT_TEST_TARGET) $(AMIGA_SCENE_TEST_TARGET) $(AMIGA_MENU_TEST_TARGET) $(AMIGA_MENU_SCROLL_TEST_TARGET) $(AMIGA_RENDERER_TEST_TARGET)
 
 .PHONY: all run test extract verify-extraction generate-room-pack verify-room-pack generate-object-pack verify-object-pack generate-sprite-pack verify-sprite-pack generate-font-pack verify-font-pack generate-builder-pattern-pack verify-builder-pattern-pack generate-amiga-hud verify-amiga-hud generate-amiga-game verify-amiga-game verify-amiga-startup verify-amiga-menu-title verify-amiga-menu-entry verify-amiga-menu-wake-frame verify-amiga-menu-title-frame verify-amiga-menu-entry-frame verify-amiga-gameplay-frame verify-amiga-gameplay-active-frame verify-amiga-splash-frame verify-amiga-controls-frame verify-amiga-credits-frame verify-amiga-style-frame verify-amiga-locked-style-frame verify-amiga-selected-style-frame verify-amiga-scenes verify-cross-replay amiga clean
@@ -3450,6 +3456,7 @@ verify-amiga-gameplay-frame:
 verify-amiga-gameplay-laser-frame:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga LASER_VERIFY=1 SKIP_TO_GAME=1' ; } && \
 	{ bash -c '. amiga/env.sh && MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_gameplay_ammo_frame.gdb READY_MARKER=DOWNWELL_GAMEPLAY_AMMO_FRAME_READY READY_DESCRIPTION="Laser Sight gameplay frame" VERIFY_TIMEOUT_SECONDS=45 amiga/verify_startup.sh' ; } && \
+	{ printf '%s  %s\n' '$(AMIGA_GAMEPLAY_LASER_FRAME_SHA256)' 'amiga/.run/gameplay-ammo-frame.bin' | shasum -a 256 -c - ; } && \
 	{ python3 tools/decode-amiga-gameplay-frame.py amiga/.run/gameplay-ammo-frame.bin build/amiga-laser-frame.png ; } && \
 	{ bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga' ; }
 
@@ -3457,23 +3464,27 @@ verify-amiga-gameplay-laser-frame:
 verify-amiga-gameplay-recharge-frame:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga SCENE_VERIFY=1 SKIP_TO_GAME=1' ; } && \
 	{ bash -c '. amiga/env.sh && MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_gameplay_recharge_frame.gdb READY_MARKER=DOWNWELL_GAMEPLAY_RECHARGE_FRAME_READY READY_DESCRIPTION="gameplay gauge during recharge" amiga/verify_startup.sh' ; } && \
+	{ printf '%s  %s\n' '$(AMIGA_GAMEPLAY_RECHARGE_FRAME_SHA256)' 'amiga/.run/gameplay-recharge-frame.bin' | shasum -a 256 -c - ; } && \
 	{ python3 tools/decode-amiga-gameplay-frame.py amiga/.run/gameplay-recharge-frame.bin build/amiga-gameplay-recharge-frame.png ; } && \
 	{ bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga' ; }
 
 verify-amiga-gameplay-ammo-frame:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga SCENE_VERIFY=1 SKIP_TO_GAME=1' ; } && \
 	{ bash -c '. amiga/env.sh && MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_gameplay_ammo_frame.gdb READY_MARKER=DOWNWELL_GAMEPLAY_AMMO_FRAME_READY READY_DESCRIPTION="gameplay gauge during a shot" amiga/verify_startup.sh' ; } && \
+	{ printf '%s  %s\n' '$(AMIGA_GAMEPLAY_AMMO_FRAME_SHA256)' 'amiga/.run/gameplay-ammo-frame.bin' | shasum -a 256 -c - ; } && \
 	{ python3 tools/decode-amiga-gameplay-frame.py amiga/.run/gameplay-ammo-frame.bin build/amiga-gameplay-ammo-frame.png ; } && \
 	{ bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga' ; }
 
 verify-amiga-gameplay-active-frame:
 	$(AMIGA_SERIAL) { bash -c 'set -e; . amiga/env.sh; trap "$(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga -j4" EXIT; $(AMIGA_MAKE) -C amiga clean; $(AMIGA_MAKE) -C amiga -j4 SCENE_DESCENT_VERIFY=1 SKIP_TO_GAME=1; MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_gameplay_active_frame.gdb READY_MARKER=DOWNWELL_GAMEPLAY_ACTIVE_FRAME_READY READY_DESCRIPTION="scrolled gameplay raster with an awake enemy" VERIFY_TIMEOUT_SECONDS=$${VERIFY_TIMEOUT_SECONDS:-120} amiga/verify_startup.sh' ; } && \
+	{ printf '%s  %s\n' '$(AMIGA_GAMEPLAY_ACTIVE_FRAME_SHA256)' 'amiga/.run/gameplay-active-frame.bin' | shasum -a 256 -c - ; } && \
 	{ python3 tools/decode-amiga-gameplay-frame.py amiga/.run/gameplay-active-frame.bin build/amiga-gameplay-active-frame.png ; }
 
 .PHONY: verify-amiga-gameplay-gemhigh-frame
 verify-amiga-gameplay-gemhigh-frame:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga SCENE_VERIFY=1 GEMHIGH_VERIFY=1 SKIP_TO_GAME=1' ; } && \
 	{ bash -c '. amiga/env.sh && MACHINE=$${MACHINE:-a1200-fast} VERIFY_TIMEOUT_SECONDS=$${VERIFY_TIMEOUT_SECONDS:-45} GDB_SOURCE=verify_gameplay_gemhigh_frame.gdb READY_MARKER=DOWNWELL_GAMEPLAY_GEMHIGH_FRAME_READY READY_DESCRIPTION="visible gem-high projectile" amiga/verify_startup.sh' ; } && \
+	{ printf '%s  %s\n' '$(AMIGA_GAMEPLAY_GEMHIGH_FRAME_SHA256)' 'amiga/.run/gameplay-gemhigh-frame.bin' | shasum -a 256 -c - ; } && \
 	{ python3 tools/decode-amiga-gameplay-frame.py amiga/.run/gameplay-gemhigh-frame.bin build/amiga-gameplay-gemhigh-frame.png ; } && \
 	{ bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga' ; }
 
