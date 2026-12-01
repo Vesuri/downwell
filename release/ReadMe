@@ -31,11 +31,9 @@
  - After level 1-3 the slice ends: world 2 is not in this version.
 
  Known problems:
- - The first level appears with a hard cut instead of the original's
-   dithered reveal.
- - Gems about to vanish can show as white outlines.
- - With many shotgun pellets in the air at once (the shotgun and some
-   upgrades), the game can stop: it has room for 32 bullets.
+ - A few small effects are missing: the smoke of the shot that empties the
+   gun, the recharge effect and its screen shake, and the flicker of the
+   garden's moon.
 
  Please report problems at https://github.com/Vesuri/downwell/issues
 
@@ -110,6 +108,22 @@
 
  History:
  --------
+ version 0.2 (01.12.2026):
+ - Each level opens with the original's dithered reveal.
+ - The garden at the start plays as in the original: you can shoot there,
+   and the grass sways and lies down when hit.
+ - Keyboard controls: A and D move, right Shift jumps and shoots.
+ - The game no longer stops with many bullets in the air (the shotgun and
+   some upgrades).
+ - Fixed: the player could get stuck in a wall and could not jump.
+ - Fixed: gems about to vanish showed as white outlines.
+ - Fixed: "EMPTY!" appeared one press after the gun ran out.
+ - Fixed: garbage and torn frames over the shop's item preview, and the
+   level title cutting holes in the shop menu.
+ - Fixed: the GAME OVER fade left the bottom of the screen stale, and the
+   results screen flickered.
+ - Fixed: SURFACE showed a corrupted garden.
+
  version 0.1 (26.11.2026):
  - First release: the world 1 slice, from the start to the end of level
    1-3, with sound effects and no music.
