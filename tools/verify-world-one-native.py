@@ -97,7 +97,7 @@ def main():
         def checked(command):
             out=g.cmd(command,timeout=60)
             out='\n'.join(line for line in out.splitlines() if not line.startswith('warning:'))
-            if any(word in out for word in ('No symbol','not defined','Cannot','Error','error:','syntax error')):
+            if any(word in out for word in ('No symbol','There is no member','not defined','Cannot','Error','error:','syntax error')):
                 raise RuntimeError(command+'\n'+out)
             return out
         # LTO renames file-local statics (.lto_priv.N) from link to link.

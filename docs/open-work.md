@@ -143,14 +143,6 @@ RNG, and the host reference keeps the pre-W1.14 walk straight into the well
 Every world-1 upgrade works in play, each on an `upgrade-<ids>-v<variant>`
 route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 
-21. **The world-one route driver fails without an end tick.** `CENSUS=1
-    ROUTE=world-one bash amiga/profile.sh route` stops at its first
-    sound-voice sample (`verify-world-one-native.py` `sampleVoices`: the
-    `VOICES` line is missing), before gameplay, at `6095f6cf` and with
-    either ring size; with `ROUTE_END_TICK` it skips the sampling and
-    passes. Find why the voice format no longer prints, so the route runs to
-    the hand-off with its witnesses and sounds checked.
-
 Reported from a play session on the Amiga (27.11.2026; the user's screen
 recording `Screen Recording 2026-11-27 at 15.05.49.mov`, times in it):
 
