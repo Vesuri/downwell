@@ -160,6 +160,37 @@ Seen on the Windows build (29.11.2026):
     change every route that empties the gun or recharges, so add them
     together with a route re-search.
 
+Reported from the Amiga (1.12.2026):
+
+33. **The HUD's fade-in before the garden.** All the splash stages run in
+    `rmInit`, and `objControlerN`'s Draw GUI puts the HUD (`scrDrawHud4x3`,
+    the tablet border) under the splash. So stage 6 (`sprDitherFade` tiled
+    from x -300, `splashDithFrame` +0.3 per step up to 11) uncovers the HUD
+    over an empty, black playfield. The Amiga's stage 6 (`controlsScene`)
+    dithers only to black, without the HUD.
+34. **The garden's own dither fade-in.** `rmMenu`'s Create makes
+    `ditherFade`: it waits 30 steps (alarm 0), then animates
+    `sprDitherFade` at 0.2 frames per step into `surfaceDissipate`, the
+    160-pixel playfield only (drawn by `objControlerN` Draw after
+    `surfaceFx`), and frees the controls at its animation end (Other 7).
+    The Amiga garden appears at once.
+35. **The title's smoke.** `objTitle` (made by `objWell`'s Create) emits
+    `emitMovingFx` puffs of sprite 655 or 656: half its steps while it
+    rises (`choose(0, 1)`, x ±66, y ±16, speed 0.1–0.5), then 20 at once
+    at its last frame (Alarm 0: x ±70, speed 0.035–0.2, image speed
+    0.1–0.2). The port only spends their RNG draws
+    (`TitleParticleRandom.h`); it draws no puffs.
+36. **Standing on a block's edge one pixel short.** The player stood in a
+    one-cell gap, its mask one pixel clear of the block below-left
+    (`FS-UAE_Full_261201-2258_00.png`). `PlayerMotion` asks the landing
+    resolver at the truncated x (`fixedToPixel`), but `place_meeting`
+    rounds the mask (`PlayerBoxContact::terrainCentre`, W1.15's horizontal
+    test), and the sprite is drawn at the rounded x. At x .5-.9 the landing
+    test therefore covers one pixel left of the mask: the player stands on
+    a block it misses, and falls past one it should land on at the right.
+    Round the landing x as well. That moves every gameplay route, so search
+    the routes again, as W1.15 did.
+
 ### WM. Music (deferred)
 
 The songs (`bgmOverworld` 193, `bgmArea1` 194, `bgmShopCave` 192 for the
