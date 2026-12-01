@@ -143,13 +143,6 @@ RNG, and the host reference keeps the pre-W1.14 walk straight into the well
 Every world-1 upgrade works in play, each on an `upgrade-<ids>-v<variant>`
 route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 
-17. **Disappearing gems leave white outlines.** A gem about to vanish skips
-    its Draw every other update (`dflash`, `objCurrency` Step and Draw). On
-    those updates the Amiga shows the gems as white outlines with black
-    interiors; `sprGemM`'s four frames are all red-filled and gem high draws
-    no outlines. Also seen: partly drawn gems beside `EMPTY!`. Seen with a
-    `gemChunk`'s ten gems on the floor of a side room during gem high.
-    Check first whether it predates the uncommitted 5 C row-restore queue.
 18. **Gameplay display checks fail.** The six emulator pixel checks
     (`verify-amiga-gameplay-frame`, `-active-frame`, `-laser-frame`,
     `-gemhigh-frame`, `-ammo-frame`, `-recharge-frame`) now run on
