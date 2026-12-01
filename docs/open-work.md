@@ -155,7 +155,6 @@ recording `Screen Recording 2026-11-27 at 15.05.49.mov`, times in it):
     laser sight, though the host was under load. Measure the laser route
     (`upgrade-12-v2`, W3.14) before changing anything.
 25. **The shop selector gem is cut off at the top (2:44).**
-29. **SURFACE shows a corrupted garden (4:48),** like a wrong modulo.
 32. **`verify-amiga-gameplay-shop` fails at `3dc23964`:** `Live shop failed:
     coverage=255 failures=0 frames=11 pixel_failures=168`, the same with and
     without the W1.26 scratch compose. Find which HUD bytes the retained

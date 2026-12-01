@@ -3346,6 +3346,20 @@ __attribute__((noinline)) static int runDownwell(void) {
                     if (presentedScene == AmigaScene::menu) {
                         if (!gardenScene.prepare(menuDrawList,frontPack,frontPackEnd)) break;
                         ++gDownwellGardenPreparations;
+#ifdef DOWNWELL_RESULTS_RESTART_VERIFY
+                        {
+                            // W1.29: the caches after a run equal a render into
+                            // fresh cleared Chip (gameplay reused their storage).
+                            const ULONG bytes=menuPlaneBytes*2+amigaMenuEntryPlaneBytes;
+                            UBYTE* fresh=static_cast<UBYTE*>(AllocMem(bytes,MEMF_CHIP|MEMF_CLEAR));
+                            bool same=fresh&&amigaRenderMenuCache(menuDrawList,frontPack,frontPackEnd,
+                                fresh,fresh+menuPlaneBytes,fresh+2*menuPlaneBytes);
+                            for(ULONG i=0;same&&i<bytes;++i)same=fresh[i]==memory.menuForeground()[i];
+                            if(!same)++gDownwellResultsGardenFailures;
+                            ++gDownwellResultsGardenChecks;
+                            if(fresh)FreeMem(fresh,bytes);
+                        }
+#endif
                         if (!enterGardenDisplay()) { exitCode=downwellGameplayFailed(__LINE__); break; }
                     }
                 }

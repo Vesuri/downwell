@@ -68,6 +68,14 @@ bool amigaRenderMenuCache(const AmigaMenuDrawList& list,
                             amigaMenuCacheHeight, 1, false);
     Bitmap entryBitmap(entry, amigaMenuEntryWidth,
                        amigaMenuEntryHeight, 1, false);
+    // W1.29: gameplay reuses these planes (staging ring, HUD and overlay
+    // banks), so a garden after a run must not draw over its leftovers.
+    // The entry plane is taller than one blit (1,024 rows): two halves.
+    foregroundBitmap.clear(0, 0, 0, 0);
+    backgroundBitmap.clear(0, 0, 0, 0);
+    entryBitmap.clear(0, 0, amigaMenuEntryWidth, amigaMenuEntryHeight / 2);
+    entryBitmap.clear(0, amigaMenuEntryHeight / 2, amigaMenuEntryWidth, amigaMenuEntryHeight / 2);
+    AmigaHardware::blitterDrain(); // the clears are queued; the draws may be the CPU's
     for (unsigned i = 0; i < list.count; ++i) {
         const AmigaMenuDrawItem& item = list.items[i];
         // W1.16: objGrass sways and is laid down by bullets; the garden

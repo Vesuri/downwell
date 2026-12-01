@@ -58,6 +58,7 @@ volatile ULONG gDownwellEncounterDrawRejected;
 volatile ULONG gDownwellEncounterFailurePublications;
 volatile ULONG gDownwellResultsHudChecks, gDownwellResultsHudFailures;
 volatile ULONG gDownwellResultsBankChecks, gDownwellResultsBankFailures;
+volatile ULONG gDownwellResultsGardenChecks, gDownwellResultsGardenFailures;
 __attribute__((noinline, used)) void downwellResultsRestartReady() { __asm__ volatile("" ::: "memory"); }
 #endif
 #endif

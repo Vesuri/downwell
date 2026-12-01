@@ -80,6 +80,10 @@ if gDownwellResultsBankChecks != 4 || gDownwellResultsBankFailures != 0
     printf "Unrelated overlay bank resident on gameplay entry: checks=%lu failures=%lu\n", gDownwellResultsBankChecks, gDownwellResultsBankFailures
     quit 1
 end
+if gDownwellResultsGardenChecks != 1 || gDownwellResultsGardenFailures != 0
+    printf "SURFACE garden caches differ from a fresh render: checks=%lu failures=%lu\n", gDownwellResultsGardenChecks, gDownwellResultsGardenFailures
+    quit 1
+end
 printf "Results artwork: four gameplay entries have no unrelated overlay bank\n"
 if gDownwellStackGuardReady != 1
     quit 1
