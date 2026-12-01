@@ -237,6 +237,8 @@ struct PreparedFieldOps {
 #include "AmigaTimerHud.h"
 #include "AmigaLevelTitleHud.h"
 #include "AmigaControlsScene.h"
+#include "AmigaHudScratch.h"
+#include "AmigaResultsBackdrop.h"
 #include "AmigaShopMenu.h"
 #ifdef DOWNWELL_SHOP_VERIFY
 #include "AmigaShopVerification.h"
@@ -1072,34 +1074,72 @@ static void composeDeathFlash(AmigaRenderer* renderer, bool visible) {
     amigaRendererFillRect(renderer, downwellPlayfieldX, 0, 160, 284, visible ? 1 : 0);
 }
 
+// W1.28: DeathMenu's bands are composed in a scratch copy of the HUD layer
+// (AmigaHudScratch), as the pause menus are, and the well's columns of the
+// changed rows are copied over the shown layer once the frame's changes are
+// all drawn. The beam never shows a band cleared to black between its fill
+// and its art (static rows flickered whenever a row slid in, the count or
+// the bar moved or the cursor bounced), nor the rows without the unlock
+// notice over them. Held from the results' first frame until they hand off;
+// without it the bands are drawn on the shown layer.
+static UBYTE* resultsScratch = nullptr;
+// W1.27: with the scratch layer the backdrop's tiles come from row patterns.
+static AmigaResultsBackdrop resultsBackdrop;
+// The shop menu's scratch layer, held while its pack is resident.
+static UBYTE* shopScratch = nullptr;
+static void releaseShopScratch() {
+    if (shopScratch) { FreeMem(shopScratch, AmigaHudScratch::bytes); shopScratch = nullptr; }
+}
+static int resultsDirtyTop = downwellDisplayHeight, resultsDirtyBottom = 0;
+static void markResults(int top, int bottom) {
+    if (top < resultsDirtyTop) resultsDirtyTop = top;
+    if (bottom > resultsDirtyBottom) resultsDirtyBottom = bottom;
+}
+static void releaseResultsScratch() {
+    resultsBackdrop.invalidate();
+    if (resultsScratch) { FreeMem(resultsScratch, AmigaHudScratch::bytes); resultsScratch = nullptr; }
+}
+class ResultsCompose {
+public:
+    ResultsCompose(AmigaRenderer* renderer, bool opening) : renderer_(renderer) {
+        resultsDirtyTop = downwellDisplayHeight; resultsDirtyBottom = 0;
+        if (opening && !resultsScratch)
+            resultsScratch = static_cast<UBYTE*>(AllocMem(AmigaHudScratch::bytes, MEMF_ANY));
+        if (!resultsScratch) return;
+        AmigaHardware::blitterDrain();
+        if (opening) copyWell(renderer->hud, resultsScratch, 0, downwellDisplayHeight);
+        hud_ = renderer->hud; blitter_ = renderer->blitterEnabled;
+        if (renderer->target == hud_) renderer->target = resultsScratch;
+        renderer->hud = resultsScratch; renderer->blitterEnabled = 0;
+    }
+    ~ResultsCompose() {
+        if (!hud_) return;
+        renderer_->hud = hud_; renderer_->blitterEnabled = blitter_;
+        if (renderer_->target == resultsScratch) renderer_->target = hud_;
+        if (resultsDirtyTop < resultsDirtyBottom)
+            copyWell(resultsScratch, hud_, resultsDirtyTop, resultsDirtyBottom);
+    }
+private:
+    // The well's pixels only: the side HUD columns keep their own owners.
+    static void copyWell(const UBYTE* from, UBYTE* to, int top, int bottom) {
+        AmigaHudScratch::copy(from, to, downwellPlayfieldX, top, downwellPlayfieldX + downwellPlayfieldWidth, bottom);
+    }
+    AmigaRenderer* renderer_;
+    UBYTE* hud_ = nullptr;
+    int blitter_ = 0;
+};
+
 static void composeResultsBackdrop(AmigaRenderer* renderer,
                                     int offset, int viewX, int viewY,
                                     int top = 0, int bottom = 284) {
+    markResults(top, bottom);
     invalidateHudText();
     invalidateTitle();
-    UBYTE* saved = renderer->target;
-    amigaRendererSetClipRect(renderer, downwellPlayfieldX, top, 160, bottom - top);
-    renderer->target = renderer->hud;
-    amigaRendererFillRect(renderer, downwellPlayfieldX, top, 160, bottom - top, 0);
-    struct Sink {
-        AmigaRenderer* renderer;
-        void sprite(int frame, int x, int y) {
-            amigaRendererDrawAsset(renderer, gDownwellResultsPack,
-                gDownwellResultsPack + gDownwellResultsAssetBytes, 733, frame,
-                downwellPlayfieldX + x, y, 0);
-        }
-        void blackRect(int x, int y, int w, int h) {
-            amigaRendererFillRect(renderer, downwellPlayfieldX + x, y, w, h, 3);
-        }
-        void title(int x, int y, bool black) {
-            amigaRendererDrawAssetPen(renderer, gDownwellResultsPack,
-                gDownwellResultsPack + gDownwellResultsAssetBytes, 65300, 0,
-                downwellPlayfieldX + x, y, 0, black ? 3 : 1);
-        }
-    } sink{renderer};
-    downwell::drawDeathResultsBackdrop(sink, offset, viewX, viewY, top, bottom);
-    amigaRendererClearClipRect(renderer);
-    renderer->target = saved;
+    const UBYTE* pack = gDownwellResultsPack;
+    const UBYTE* end = gDownwellResultsPack + gDownwellResultsAssetBytes;
+    const bool patterns = resultsScratch && renderer->hud == resultsScratch && resultsBackdrop.ready();
+    if (patterns) resultsBackdrop.compose(renderer->hud, viewX, viewY, top, bottom);
+    AmigaResultsBackdrop::draw(renderer, pack, end, offset, viewX, viewY, top, bottom, !patterns, true);
 }
 
 static bool redrawResultsBackdrop(AmigaRenderer* renderer, const AmigaPortRuntime& port, bool force = false) {
@@ -1122,6 +1162,7 @@ static void composeResultsRows(AmigaRenderer* renderer,
     amigaRendererSetClipRect(renderer, downwellPlayfieldX, 0, 160, 284);
     renderer->target = renderer->hud;
     // Include the first icon's upper half and time bounce; progress starts at 148.
+    markResults(80, 148);
     amigaRendererFillRect(renderer, downwellPlayfieldX, 80, 160, 68, 3);
     struct Sink {
         AmigaRenderer* renderer;
@@ -1165,6 +1206,7 @@ static void composeResultsProgress(AmigaRenderer* renderer,
     UBYTE* saved = renderer->target;
     amigaRendererSetClipRect(renderer, downwellPlayfieldX, 0, 160, 284);
     renderer->target = renderer->hud;
+    markResults(148, 186);
     amigaRendererFillRect(renderer, downwellPlayfieldX, 148, 160, 38, 3);
     struct Sink {
         AmigaRenderer* renderer;
@@ -1219,6 +1261,7 @@ struct ResultsNotice {
 static ResultsNotice resultsNotice, shownResultsNotice;
 static void composeResultsNotice(AmigaRenderer* renderer, const ResultsNotice& notice, unsigned goal) {
     if (notice.stage < 2) return;
+    markResults(80, 222);
     UBYTE* saved = renderer->target;
     amigaRendererSetClipRect(renderer, downwellPlayfieldX, 0, 160, 284);
     renderer->target = renderer->hud;
@@ -1272,7 +1315,7 @@ static void composeResultsNotice(AmigaRenderer* renderer, const ResultsNotice& n
 static void composeResultsChoices(AmigaRenderer* renderer,
         const downwell::DeathMenuSequence& menu, int viewX, int viewY) {
     // SURFACE overlaps the lower dither: restore that region, not a black box.
-    composeResultsBackdrop(renderer, menu.titleOffset, viewX, viewY, 186, 222);
+    composeResultsBackdrop(renderer, menu.titleOffset, viewX, viewY, 186, 222); // marks the band
     UBYTE* saved = renderer->target;
     amigaRendererSetClipRect(renderer, downwellPlayfieldX, 186, 160, 36);
     renderer->target = renderer->hud;
@@ -3912,7 +3955,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                     !port.deathSequence().flashVisible();
                 if ((pauseKeys & 1) && !pauseMenu.open() && (port.dead() || port.deathResults().active)) {
                     // Escape on the death screens still leaves the game.
-                    syncRunRecords(port); flushSave(platform);
+                    syncRunRecords(port); flushSave(platform); releaseResultsScratch();
                     (void)encounterFrame.finish(); exitCode = 0; break;
                 }
                 bool opened = false;
@@ -4000,6 +4043,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                         downwell::DeathMenuSequence::Action::Retry : downwell::DeathMenuSequence::Action::StyleSelect,
                         newRunSeed, initialRingOrigin);
                     soundBanks.scene(downwell::AmigaSoundBanks::none);
+                    releaseResultsScratch();
                     if (!scenes.enterResultsDestination(destination)) break;
                     newRunWorldPending = true;
                     sceneResetRequested = true;
@@ -4102,6 +4146,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                 drainSounds();
                 const auto destination = port.restartFromResults(resultsAction, newRunSeed, initialRingOrigin);
                 soundBanks.scene(downwell::AmigaSoundBanks::none);
+                releaseResultsScratch();
                 if (!scenes.enterResultsDestination(destination)) break;
 #ifdef DOWNWELL_RESULTS_RESTART_VERIFY
                 gDownwellResultsRestartMask |= 1u << (static_cast<unsigned>(resultsAction) - 1);
@@ -4223,6 +4268,9 @@ __attribute__((noinline)) static int runDownwell(void) {
                 break;
             }
             if (!port.deathResults().active && !port.deathSequence().flashVisible() && gDownwellShopPack) {
+                // Without the scratch layer the menu is drawn on the shown one.
+                if (!shopScratch) shopScratch = static_cast<UBYTE*>(AllocMem(AmigaHudScratch::bytes, MEMF_ANY));
+                shopMenuOverlay.retireBlits = &AmigaHardware::blitterDrain;
                 if (streakViewChanged)
                     shopMenuOverlay.invalidateStreak(previousStreakOffset,streakYOffset);
                 if (!shopMenuOverlay.draw(&renderer, gDownwellShopPack,
@@ -4230,7 +4278,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                         mainViewX + port.cameraSteadyOffsetX(), mainInitialViewY + port.cameraOffsetY(),
                         port.currency(), [](AmigaRenderer* target, void* context) {
                             composeStreak(target, *static_cast<const AmigaGemStreakHud::View*>(context));
-                        }, &streakView)) { exitCode=downwellGameplayFailed(__LINE__); break; }
+                        }, &streakView, shopScratch)) { exitCode=downwellGameplayFailed(__LINE__); break; }
             } else shopMenuOverlay.reset();
 #if defined(DOWNWELL_SHOP_VERIFY) || defined(DOWNWELL_NATURAL_VERIFY)
 #define DOWNWELL_VERIFY_PART 29
@@ -4241,6 +4289,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                 // draw(nullptr) above repairs the old menu footprint first.
                 AmigaHardware::blitterDrain();
                 overlayBank.release();
+                releaseShopScratch();
                 gDownwellShopPack = nullptr; gDownwellShopAssetBytes = 0;
             }
             if (port.deathResults().active && !port.exitDither().active) {
@@ -4257,6 +4306,12 @@ __attribute__((noinline)) static int runDownwell(void) {
                 }
 #endif
                 if (!selectOverlayAssetBank(false)) { exitCode=downwellGameplayFailed(__LINE__); break; }
+                ResultsCompose resultsCompose(&renderer, !resultsWasActive);
+                // The tile rows are read back in the scratch; the forced
+                // backdrop below repaints the rows that used.
+                if (!resultsWasActive && renderer.hud == resultsScratch)
+                    (void)resultsBackdrop.prepare(&renderer, gDownwellResultsPack,
+                        gDownwellResultsPack + gDownwellResultsAssetBytes);
                 const bool backdropChanged = redrawResultsBackdrop(&renderer, port,
 #ifndef DOWNWELL_REPLAY_VERIFY
                     !resultsWasActive

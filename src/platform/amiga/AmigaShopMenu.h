@@ -1,10 +1,12 @@
 #ifndef DOWNWELL_AMIGA_SHOP_MENU_H
 #define DOWNWELL_AMIGA_SHOP_MENU_H
+#include "AmigaHudScratch.h"
 #include "AmigaRenderer.h"
 #include "core/ShopMenuText.h"
 
 // Retained overlay commands: redraw only the union of changed asset bounds.
-// The pristine world/ring is never touched. This object belongs in static/Fast
+// The pristine world/ring is never touched. With a scratch layer the union is
+// composed there and copied over the shown HUD (AmigaHudScratch, W1.26). This object belongs in static/Fast
 // storage rather than the small Amiga task stack.
 struct AmigaShopMenu {
     struct Command {
@@ -19,6 +21,8 @@ struct AmigaShopMenu {
     bool valid = true;
     bool hudDirty = false;
     int hudTop=44,hudBottom=68;
+    // Retires queued blits before the CPU copies a composed scratch over the HUD.
+    void (*retireBlits)() = nullptr;
     void reset() { previousCount = count = 0; valid = true; hudDirty = false; }
     void invalidateStreak(int oldOffset=0,int newOffset=0) {
         const int top=44+(oldOffset<newOffset?oldOffset:newOffset);
@@ -43,7 +47,7 @@ struct AmigaShopMenu {
     bool draw(AmigaRenderer* renderer, const UBYTE* pack, const UBYTE* end,
               const downwell::ShopWorld::Instance* shop, int viewX, int viewY,
               unsigned currency, void (*overlay)(AmigaRenderer*, void*) = nullptr,
-              void* overlayContext = nullptr) {
+              void* overlayContext = nullptr, UBYTE* scratch = nullptr) {
         count = 0; valid = true;
         if (shop && !downwell::drawShopMenu(*shop, viewX, viewY, 284, currency, *this)) return false;
         if (!valid) return false;
@@ -70,22 +74,33 @@ struct AmigaShopMenu {
         if (right > 160) right = 160;
         if (bottom > 284) bottom = 284;
         if (left < right && top < bottom) {
-            UBYTE* saved = renderer->target;
-            amigaRendererSetClipRect(renderer, downwellPlayfieldX + left, top, right-left, bottom-top);
-            renderer->target = renderer->hud;
-            amigaRendererFillRect(renderer, downwellPlayfieldX + left, top, right-left, bottom-top, 0);
+            AmigaRenderer off;
+            AmigaRenderer* to = renderer;
+            // The rows' whole width: the overlay's art may reach past the
+            // union (its publish clears the clip), as on the shown layer.
+            const int wellLeft = downwellPlayfieldX, wellRight = downwellPlayfieldX + downwellPlayfieldWidth;
+            if (scratch) {
+                if (retireBlits) retireBlits();
+                AmigaHudScratch::copy(renderer->hud, scratch, wellLeft, top, wellRight, bottom);
+                off = AmigaHudScratch::offscreen(*renderer, scratch); to = &off;
+            }
+            UBYTE* saved = to->target;
+            amigaRendererSetClipRect(to, downwellPlayfieldX + left, top, right-left, bottom-top);
+            to->target = to->hud;
+            amigaRendererFillRect(to, downwellPlayfieldX + left, top, right-left, bottom-top, 0);
             for (unsigned i = 0; i < count; ++i) {
                 const auto& c = current[i];
-                if (c.pen) amigaRendererDrawAssetPen(renderer, pack, end, c.id, c.frame,
+                if (c.pen) amigaRendererDrawAssetPen(to, pack, end, c.id, c.frame,
                     downwellPlayfieldX+c.x, c.y, 0, c.pen);
-                else amigaRendererDrawAsset(renderer, pack, end, c.id, c.frame,
+                else amigaRendererDrawAsset(to, pack, end, c.id, c.frame,
                     downwellPlayfieldX+c.x, c.y, 0);
             }
             // HUD Draw follows world/shop Draw. Restore intersecting HUD art
             // inside this same clip, without clearing the menu underneath it.
-            if (overlay) overlay(renderer, overlayContext);
-            amigaRendererClearClipRect(renderer);
-            renderer->target = saved;
+            if (overlay) overlay(to, overlayContext);
+            amigaRendererClearClipRect(to);
+            to->target = saved;
+            if (scratch) AmigaHudScratch::copy(scratch, renderer->hud, wellLeft, top, wellRight, bottom);
         }
         previousCount = count;
         hudDirty = false;

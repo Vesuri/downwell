@@ -3185,6 +3185,14 @@ generated/amiga-hud-text.h: build/generate-amiga-hud-text tools/generate-amiga-h
 build/amiga-prepared-hud-test: tests/platform/amiga/AmigaPreparedHudTextTest.cpp src/platform/amiga/AmigaPreparedHudText.h generated/amiga-hud-text.h $(HOST_CHECK_HEADERS)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaPreparedHudTextTest.cpp src/platform/amiga/AmigaRenderer.c
+build/amiga-results-backdrop-test: tests/platform/amiga/AmigaResultsBackdropTest.cpp src/platform/amiga/AmigaResultsBackdrop.h src/core/DeathResultsBackdrop.h src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
+	@mkdir -p build
+	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaResultsBackdropTest.cpp src/platform/amiga/AmigaRenderer.c
+# W1.27: the results backdrop's row patterns against every tile drawn.
+.PHONY: test-amiga-results-backdrop
+test-amiga-results-backdrop: build/amiga-results-backdrop-test generate-amiga-results
+	./build/amiga-results-backdrop-test generated/amiga-results.dwap
+test: test-amiga-results-backdrop
 .PHONY: test-amiga-prepared-hud
 test-amiga-prepared-hud: build/amiga-prepared-hud-test
 	./build/amiga-prepared-hud-test generated/amiga-hud.dwap generated/amiga-game.dwap generated/amiga-cavern.dwap
