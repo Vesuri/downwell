@@ -97,6 +97,17 @@ struct AmigaLevelTitleHud {
         return true;
     }
 
+    // Another HUD writer repainted rows under the title (the shop menu, W1.32):
+    // draw the shown title over them again, without erasing. surfaceFx is
+    // published by the controller (-300000), in front of the Shop's Draw.
+    bool overlay(AmigaRenderer* renderer) {
+        if (!published_ || !renderer || !renderer->hud) return true;
+        if (!compose(&shown_, 0, frameWords_ - 1)) return false;
+        amigaRendererPublishHudStage(renderer, &stage_, nullptr);
+        return true;
+    }
+    bool shown() const { return published_; }
+
 private:
     void forget() { published_ = false; shown_ = {}; frameWords_ = 0; }
     // Letter i's bordered picture: pixels anchor - 5 .. anchor + 4, rows
@@ -114,9 +125,8 @@ private:
         }
         return true;
     }
-    // Compose v (or nothing) into frame words w0..w1, merge the erase of what
-    // was visible there, publish, and record the new visible pixels.
-    bool publish(AmigaRenderer* renderer, const View* v, int w0, int w1) {
+    // Stage v (or nothing) in frame words w0..w1: its letters' pixels only.
+    bool compose(const View* v, int w0, int w1) {
         const int x0 = frameX_ + 16 * w0;
         const unsigned words = unsigned(w1 - w0 + 1);
         if (!amigaHudStageBegin(&stage_, x0, rowsTop, words, rows)) return false;
@@ -144,6 +154,13 @@ private:
                     }
                 }
             }
+        return true;
+    }
+    // Compose v (or nothing) into frame words w0..w1, merge the erase of what
+    // was visible there, publish, and record the new visible pixels.
+    bool publish(AmigaRenderer* renderer, const View* v, int w0, int w1) {
+        if (!compose(v, w0, w1)) return false;
+        const unsigned words = unsigned(w1 - w0 + 1);
         for (unsigned r = 0; r < rows; ++r)
             for (unsigned w = 0; w < words; ++w) {
                 UWORD& shown = visible_[r][w0 + int(w)];

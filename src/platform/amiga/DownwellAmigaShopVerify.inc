@@ -17,6 +17,7 @@
                         gDownwellShopPack + gDownwellShopAssetBytes, activeShop,
                         mainViewX + port.cameraSteadyOffsetX(), mainInitialViewY + port.cameraOffsetY(),
                         port.currency())) ++gDownwellShopLiveFailures;
+                titleHud.overlay(&oracle);
                 composeStreak(&oracle, streakView);
                 for (unsigned i = 0; i < downwellLayerBytes; ++i)
                     if (expected[i] != renderer.hud[i]) ++gDownwellShopLivePixelFailures;

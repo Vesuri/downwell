@@ -4252,6 +4252,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                 streakView=nextStreakView;
                 if(!redrawStreak(&renderer,streakView)){exitCode=downwellGameplayFailed(__LINE__);break;}
             }
+            bool titleChanged = false;
             // The death flash covers the playfield; the title returns after it.
             if ((port.compactLevelTitle().live || titleView.length) && activeGamePack &&
                 !port.deathSequence().flashVisible() && !port.deathResults().active) {
@@ -4261,6 +4262,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                     if (!titleHud.bind(activeGamePack, activeGamePackEnd) || !titleHud.draw(&renderer, titleView)) {
                         exitCode=downwellGameplayFailed(__LINE__);break;
                     }
+                    titleChanged = true;
                 }
             }
             // W1.10 timerNumber: global.gameTime is the run clock.
@@ -4287,10 +4289,18 @@ __attribute__((noinline)) static int runDownwell(void) {
                 shopMenuOverlay.retireBlits = &AmigaHardware::blitterDrain;
                 if (streakViewChanged)
                     shopMenuOverlay.invalidateStreak(previousStreakOffset,streakYOffset);
+                // W1.32: the title's update erases its old letters to pen 0,
+                // through the menu box; the menu recomposes its rows under it.
+                if (titleChanged && (activeShop || shopMenuOverlay.previousCount))
+                    shopMenuOverlay.invalidate(0, AmigaLevelTitleHud::rowsTop, downwellPlayfieldWidth,
+                                               AmigaLevelTitleHud::rowsTop + AmigaLevelTitleHud::rows);
                 if (!shopMenuOverlay.draw(&renderer, gDownwellShopPack,
                         gDownwellShopPack + gDownwellShopAssetBytes, activeShop,
                         mainViewX + port.cameraSteadyOffsetX(), mainInitialViewY + port.cameraOffsetY(),
                         port.currency(), [](AmigaRenderer* target, void* context) {
+                            // surfaceFx (the title) is published by the controller in front of
+                            // the Shop's Draw; the streak is the later HUD Draw.
+                            titleHud.overlay(target);
                             composeStreak(target, *static_cast<const AmigaGemStreakHud::View*>(context));
                         }, &streakView, shopScratch)) { exitCode=downwellGameplayFailed(__LINE__); break; }
             } else shopMenuOverlay.reset();

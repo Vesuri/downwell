@@ -3,7 +3,10 @@ set confirm off
 target remote 127.0.0.1:2345
 break downwellShopLiveReady
 continue
-if gDownwellShopLiveCoverage != 255 || gDownwellShopLiveFailures != 0 || gDownwellShopLiveFrames < 13 || gDownwellShopLivePixelFailures != 0
+# Frames are compared while the shop's art bank is bound: from the menu's
+# opening update to its closing one. The bank is released while the menu is
+# closed (before the first opening, after each closing), so 11 of the 14.
+if gDownwellShopLiveCoverage != 255 || gDownwellShopLiveFailures != 0 || gDownwellShopLiveFrames < 11 || gDownwellShopLivePixelFailures != 0
     printf "Live shop failed: coverage=%lu failures=%lu frames=%lu pixel_failures=%lu\n", gDownwellShopLiveCoverage, gDownwellShopLiveFailures, gDownwellShopLiveFrames, gDownwellShopLivePixelFailures
     quit 1
 end

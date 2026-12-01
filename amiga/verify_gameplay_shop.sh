@@ -10,6 +10,9 @@ restore() {
 trap restore EXIT
 make clean
 make -j4 SKIP_TO_GAME=1 SHOP_VERIFY=1
+# SHOP_VERIFY builds the scene verifier too and outgrows 4 MB Fast, like
+# the other scene-verify targets: verify on 8 MB.
+export MACHINE="${MACHINE:-a1200-fast}"
 VERIFY_TIMEOUT_SECONDS="${VERIFY_TIMEOUT_SECONDS:-120}" \
 GDB_SOURCE=verify_gameplay_shop.gdb READY_MARKER=DOWNWELL_GAMEPLAY_SHOP_READY \
 READY_DESCRIPTION="live shop purchase and retained overlay" bash verify_startup.sh
