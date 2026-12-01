@@ -3726,6 +3726,7 @@ test-sound-routes: build/amiga-front-end-sound-test generate-room-pack generate-
 	./build/amiga-front-end-sound-test
 	DOWNWELL_VERIFY_WORLD_ONE_SLICE=1 DOWNWELL_SLICE_OUTPUT=tmp/sound-route-world-one ./$(AMIGA_SCENE_TEST_TARGET) generated/downwell-rooms.dwrm generated/downwell-objects.dwob generated/downwell-builder-patterns.dwbp
 	DOWNWELL_SLICE_HARD=1 DOWNWELL_VERIFY_WORLD_ONE_SLICE=1 DOWNWELL_SLICE_OUTPUT=tmp/sound-route-hard-mode-death ./$(AMIGA_SCENE_TEST_TARGET) generated/downwell-rooms.dwrm generated/downwell-objects.dwob generated/downwell-builder-patterns.dwbp
+	DOWNWELL_SLICE_HARD=1 DOWNWELL_SLICE_CONTACT=1 DOWNWELL_VERIFY_WORLD_ONE_SLICE=1 DOWNWELL_SLICE_OUTPUT=tmp/sound-route-hard-mode-death-contact ./$(AMIGA_SCENE_TEST_TARGET) generated/downwell-rooms.dwrm generated/downwell-objects.dwob generated/downwell-builder-patterns.dwbp
 	@set -e; for route in $(SOUND_COVERAGE_ROUTES); do \
 	  hard=; case $$route in hard-*) hard=DOWNWELL_SLICE_HARD=1;; esac; \
 	  tour=; case $$route in *-tour) tour=DOWNWELL_SLICE_SHOP_TOUR=1;; esac; \

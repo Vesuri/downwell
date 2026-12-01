@@ -746,6 +746,13 @@ void testWorldOneSlice(const char* roomPath, const char* objectPath, const char*
     // W2.3 hard-mode route: the same policy after style select's hard mode
     // (objPlayer_n Create's styleUpdate), as the Amiga build applies it.
     const bool hardRoute=std::getenv("DOWNWELL_SLICE_HARD")!=nullptr;
+    // DOWNWELL_SLICE_CONTACT (with DOWNWELL_SLICE_HARD): a short death route
+    // for the results screens. It never presses the button, so it neither
+    // jumps nor shoots, and walks into the nearest enemy level with or above
+    // the player while keeping out of stomping reach of one below. It meets
+    // only the death route's checks.
+    const bool contactDeath=hardRoute&&std::getenv("DOWNWELL_SLICE_CONTACT")!=nullptr;
+    unsigned contactHold=0;
     if(hardRoute){
         require(game.beginRun(0,true),"hard-mode slice begins the run");
         live.builder.applyRunStyle(0,true);
@@ -1018,6 +1025,28 @@ void testWorldOneSlice(const char* roomPath, const char* objectPath, const char*
                     if(grounded){if(tourAir)++tourLandings;tourAir=false;if(!lastFire)tourHold=8;}
                     else{tourAir=true;input.fire=updates%4<2;input.left=x>tourX+66;input.right=x<tourX+62;}
                 }
+            }
+            if(contactDeath){
+                input={};
+                int toward=0,away=0,best=1<<30;
+                for(unsigned i=0;i<game.enemyCount();++i){
+                    const auto& e=game.enemyAt(i);
+                    if(!e.active||e.health<=0)continue;
+                    const int dx=240+e.x-x,dy=176+e.y-y;
+                    if(dy>8&&dy<=64&&std::abs(dx)<=20)away=dx>0?-1:1;
+                    else if(dy<=8&&dy>=-120&&std::abs(dx)+std::abs(dy)<best){best=std::abs(dx)+std::abs(dy);toward=dx>2?1:dx<-2?-1:0;}
+                }
+                const int step=away?away:toward?toward:(target>x+2?1:target<x-2?-1:0);
+                input.left=step<0;input.right=step>0;
+                // Out of a pit or off a ledge: a grounded press jumps; it is
+                // held through the jump. A press in the air shoots: only on a
+                // floor it cannot leave otherwise (no deeper for 60 updates),
+                // straight down through the blocks.
+                if(game.player().grounded()){
+                    contactHold=0;
+                    if(stuck>=30&&!lastFire){input.fire=true;contactHold=1;}
+                }else if(contactHold&&contactHold<16&&lastFire){input.fire=true;++contactHold;}
+                else{contactHold=0;if(stuck>=60&&!away&&!toward){input={};input.fire=updates%4<2;}}
             }
             // Release the style-confirm button before the first gameplay press.
             if(level==1&&updates==0)input={};
@@ -1425,21 +1454,24 @@ void testWorldOneSlice(const char* roomPath, const char* objectPath, const char*
     if(variant!=defaultVariant||shopTour||moduleShot||upgradeRoute)routeName+="-v"+std::to_string(variant);
     if(shopTour)routeName+="-tour";
     if(moduleShot)routeName+="-shot";
+    if(contactDeath)routeName+="-contact";
     sounds.flush(); // complete even when a check below fails (route sweeps)
     std::cout<<"World one slice sounds: "<<sounds.requests()<<" requests, "<<sounds.kinds(downwell::SoundRequest::play)
         <<" plays, peak "<<sounds.peakVoices()<<" voices, dropped "<<sounds.dropped()<<'\n';
     require(sounds.dropped()==0,"the slice never overflows the sound request ring");
     // Group 1: jumps, landings, footsteps, the recharge, wall hits.
-    require(sounds.plays(86)&&sounds.plays(27)&&sounds.plays(29),"the route jumps, recharges and hits walls");
-    bool landed=false,stepped=false;
-    for(int id=66;id<=82;++id)landed|=sounds.plays(id)!=0;
-    for(int id=48;id<=65;++id)stepped|=sounds.plays(id)!=0;
-    require(landed&&stepped,"the route lands and runs on terrain");
+    if(!contactDeath){
+        require(sounds.plays(86)&&sounds.plays(27)&&sounds.plays(29),"the route jumps, recharges and hits walls");
+        bool landed=false,stepped=false;
+        for(int id=66;id<=82;++id)landed|=sounds.plays(id)!=0;
+        for(int id=48;id<=65;++id)stepped|=sounds.plays(id)!=0;
+        require(landed&&stepped,"the route lands and runs on terrain");
+    }else require(died,"the contact route dies");
     std::string reason;
     if(died)require(sounds.plays(89)&&sounds.plays(5)&&sounds.plays(319)&&sounds.plays(328),
         "the death route hurts, dies, opens the results and fills the bar");
     std::cout<<"Slice lowHealthRed="<<routeLowHealthRed<<" laserWall="<<routeLaserWall<<std::endl;
-    if(hardRoute){
+    if(hardRoute&&!contactDeath){
         std::cout<<"Slice hard enemies";
         for(const char* k:{"eyefish","eyefishDead","neon","neonDead"})std::cout<<' '<<k<<'='<<hardWitness[k];
         std::cout<<std::endl;
