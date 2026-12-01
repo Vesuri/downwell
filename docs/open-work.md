@@ -143,14 +143,6 @@ RNG, and the host reference keeps the pre-W1.14 walk straight into the well
 Every world-1 upgrade works in play, each on an `upgrade-<ids>-v<variant>`
 route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 
-19. **The compact bullets can run out.** `birthBullet` fails the whole
-    gameplay step when all `gameplayCompactBulletCapacity` (32) slots are
-    live: the world-one slice at `DOWNWELL_SLICE_VARIANT=154` stops at 1-3
-    tick 8671 firing the shotgun (sprite 473) after picking upgrade 5. The
-    original has no such limit. Find the live-bullet bound per gun, style
-    and upgrade (pellets per shot, lifetime, fire rate) and size the pool
-    from it, or retire the oldest bullet as an explicit, documented
-    approximation.
 21. **The world-one route driver fails without an end tick.** `CENSUS=1
     ROUTE=world-one bash amiga/profile.sh route` stops at its first
     sound-voice sample (`verify-world-one-native.py` `sampleVoices`: the

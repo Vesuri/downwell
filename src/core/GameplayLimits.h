@@ -4,14 +4,25 @@
 namespace downwell {
 // Simulation storage must not depend on the target's hardware sprite count.
 constexpr unsigned gameplayBulletCapacity = 16;
-// The compact world's seven guns: a gem-high SHOTGUN shot alone is sixteen
-// bulletRanged pellets, alive for about two dozen Steps.
-constexpr unsigned gameplayCompactBulletCapacity = 32;
+// W1.19: the original has no bullet limit. A gem-high SHOTGUN shot is
+// sixteen bulletRanged pellets living up to about 30 Steps (Laser Sight's
+// decTimer 6, nine 0.8 decelerations below speed 3, six frames at image_speed
+// 0.4) against its rof of 15, so a stomp-recharged flight keeps three volleys
+// (48) alive; Drone shots and Gunpowder Blocks box chains add bulletDrones
+// that the gun table does not bound. 64 covers both and the measured peak
+// (40 over 300 Gunpowder Blocks slices); a birth into a full pool is dropped
+// (GameplayWorld::allocateBullet), an explicit approximation. The shared
+// collision routing (GameplayCollisionView, 4 KiB) allows about 71.
+constexpr unsigned gameplayCompactBulletCapacity = 64;
 constexpr unsigned gameplayGemCapacity = 64;
-// Background cells repainted after one update: a box per bullet, the
-// player's head break, and scenery whose builder art changed.
+// Background cells repainted after one update: boxes broken this update,
+// the player's head break, and scenery whose builder art changed. Boxes in
+// view, not bullets, bound the first (a world-one level holds 3 to 65 boxes
+// in all), so W1.19's larger bullet pool leaves it at 32. GameplayFrame
+// carries these arrays by value and the Amiga task stack is 8 KB.
+constexpr unsigned gameplayBoxRepaintCapacity = 32;
 constexpr unsigned gameplaySceneryRepaintCapacity = 32;
-constexpr unsigned gameplayRepaintCapacity = gameplayCompactBulletCapacity + 1 + gameplaySceneryRepaintCapacity;
+constexpr unsigned gameplayRepaintCapacity = gameplayBoxRepaintCapacity + 1 + gameplaySceneryRepaintCapacity;
 // Compact scrEffectSpawn (219) and emitMovingFx (220) records per room. A
 // gem-high SHOTGUN burst alone spawns one 602 per pellet (sixteen).
 constexpr unsigned gameplayCompactNoLoopCapacity = 32, gameplayCompactMovingCapacity = 48;

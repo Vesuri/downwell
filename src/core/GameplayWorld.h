@@ -3107,6 +3107,7 @@ private:
     bool bulletIdentitySlots_[bulletCapacity]{};
     BulletLifecycleBinding bulletLifecycle_{};
     std::uint32_t nextBulletLifetimeId_ = 1;
+    bool lastBirthDropped_ = false;
     std::uint32_t nextEnemyLifetimeId_ = 1, nextGemLifetimeId_ = 1;
     unsigned bulletSlotEnd_ = 0, gemSlotEnd_ = 0;
     EnemyState enemies_[enemyCapacity];
@@ -3389,6 +3390,10 @@ private:
     unsigned burstCount_=0;
     bool gunsActive_()const{return compactGunsAdmitted;}
     const downwell::GunStats& currentGun()const{return downwell::gunStats(run_.gunType,run_.gemHigh);}
+    // A free record and identity, or nullptr: with the pool full the birth is
+    // dropped (lastBirthDropped_; effects still succeed, W1.19), otherwise
+    // it is a failure.
+    BulletState* allocateBullet();
     BulletState* birthBullet(int x,int y,int sprite);
     bool emitPlayerBullets(int muzzleX,int muzzleY,int playerY,int angle,bool lastGetsLaserSight);
     bool createCompactBullet(int x,int y,int angle,bool laserSight);

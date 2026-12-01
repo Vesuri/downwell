@@ -50,7 +50,7 @@ bool GameplayWorld::advanceCompactDroneAlarm(){
     const int x=int((drone_.x+0x8000)>>16),y=int((drone_.y+0x8000)>>16);
     if(!compactEffects_.spawnNoLoop(downwell::Fixed16::fromInteger(x),downwell::Fixed16::fromInteger(y+12),603,half,
         downwell::Fixed16::fromInteger(270)))return run_.effectsSucceeded=false;
-    if(!createDroneBullet(x,y+8,270,4))return false;
+    if(!createDroneBullet(x,y+8,270,4)&&!run_.effectsSucceeded)return false;
     run_.soundPlay(47,60,false,true);
     drone_.shooting=false;
     return run_.effectsSucceeded;

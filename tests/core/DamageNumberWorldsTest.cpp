@@ -38,28 +38,29 @@ int main(){
         assert(encounter.bulletAt(0).y==failure.bulletY);
     }
     {
-        // Capacity fault fixture: retain emitted shots outside all collision
+        // Capacity fixture: retain emitted shots outside all collision
         // geometry and refill ammo. This is not a natural combat replay.
+        // W1.19: a shot into the full pool is dropped; play goes on.
         GameplayWorld encounter(0,true,0,false);
         unsigned generationCalls=0;
         encounter.configureGenerationStep([](void* context,GameplayWorld&,GameMakerRandom&,int){
             ++*static_cast<unsigned*>(context);return true;
         },&generationCalls);
-        unsigned beforeFailure=0;
-        for(unsigned tick=0;tick<1000&&encounter.effectsSucceeded();++tick){
+        unsigned fullTicks=0,shotsWhileFull=0;
+        for(unsigned tick=0;tick<1000;++tick){
             const_cast<PlayerMotion&>(encounter.player()).increaseAmmoCapacity(1);
             for(unsigned i=0;i<encounter.bulletSlotEnd();++i){
                 auto& bullet=const_cast<GameplayWorld::BulletState&>(encounter.bulletAt(i));
                 if(bullet.active){bullet.x=1000;bullet.y=0;bullet.trajectory.reset(1000,0,false);}
             }
-            beforeFailure=generationCalls;
+            const bool full=encounter.bulletCount()==GameplayWorld::bulletCapacity;
+            const auto shots=encounter.player().shots(),before=generationCalls;
             encounter.step(tick%10<5?4:0);
+            assert(encounter.effectsSucceeded()&&generationCalls==before+1);
+            assert(encounter.bulletCount()<=GameplayWorld::bulletCapacity);
+            if(full){++fullTicks;shotsWhileFull+=encounter.player().shots()-shots;}
         }
-        assert(!encounter.effectsSucceeded()&&encounter.bulletCount()==GameplayWorld::bulletCapacity);
-        assert(generationCalls==beforeFailure); // No later builder/actor work.
-        assert(encounter.bulletAt(0).y==0);
-        const auto stoppedTick=encounter.tick();encounter.step(4);
-        assert(encounter.tick()==stoppedTick&&generationCalls==beforeFailure);
+        assert(fullTicks>0&&shotsWhileFull>0);
     }
     {
         RunSession session;

@@ -2023,22 +2023,11 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
         const int muzzleOffset = emitter_.nextOffset();
         // Marked records remain resolvable until Draw cleanup; never compact
         // them away merely because gameplay/rendering has stopped using them.
-        unsigned index=0;
-        for(unsigned read=0;read<bulletSlotEnd_;++read)if(bullets_[read].identitySlot<bulletCapacity){
-            if(index!=read)bullets_[index]=bullets_[read];++index;
-        }
-        bulletSlotEnd_ = index;
-        if (index >= bulletCapacity || !nextBulletLifetimeId_) {
-            run_.effectsSucceeded = false;
-            return {};
-        }
-        BulletState& bullet = bullets_[index];
-        unsigned identity=0;while(identity<bulletCapacity&&bulletIdentitySlots_[identity])++identity;
-        if(identity==bulletCapacity){run_.effectsSucceeded=false;return {};}
-        bullet={};bullet.identitySlot=identity;bulletIdentitySlots_[identity]=true;
-        bullet.lifetimeId=nextBulletLifetimeId_++;
-        bullet.active = true;
-        bulletSlotEnd_ = index + 1;
+        BulletState* allocated=allocateBullet();
+        if(!run_.effectsSucceeded)return {};
+        if(allocated){ // else dropped from a full pool
+        BulletState& bullet=*allocated;
+        const unsigned identity=bullet.identitySlot;
         bullet.x = muzzleX + muzzleOffset;
         bullet.y = muzzleY;
         bullet.gemHigh = run_.gemHigh;
@@ -2057,6 +2046,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
             run_.effectsSucceeded=false;return {};
         }
         bulletChanged = true;
+        }
     }
 
     // Alarms follow Begin Step movement, before builder Step/Create events.
@@ -3480,8 +3470,8 @@ bool GameplayWorld::stepCompactBox(unsigned index){
     if(run_.upgrades.levels[5]){
         if(!refresh())return fail();
         BulletState* shot=createDroneBullet(x,y,270,4);
-        if(!shot)return fail();
-        shot->shot.direction=downwell::RangedShot::degreesToTurns(90);shot->damage=20;
+        if(!run_.effectsSucceeded)return false;
+        if(shot){shot->shot.direction=downwell::RangedShot::degreesToTurns(90);shot->damage=20;}
         run_.soundPlay(342,50,false,true);
         const int dx[]={0,16,0,-16},dy[]={-16,0,16,0};
         for(unsigned n=0;n<4;++n){
@@ -3553,7 +3543,7 @@ int GameplayWorld::playerFloorMaterial()const{
     return 1; // Landed with no wall below: a thin platform.
 }
 
-GameplayWorld::BulletState* GameplayWorld::birthBullet(int x,int y,int sprite){
+GameplayWorld::BulletState* GameplayWorld::allocateBullet(){
     // Marked records remain resolvable until Draw cleanup; never compact
     // them away merely because gameplay/rendering has stopped using them.
     unsigned index=0;
@@ -3561,14 +3551,27 @@ GameplayWorld::BulletState* GameplayWorld::birthBullet(int x,int y,int sprite){
         if(index!=read)bullets_[index]=bullets_[read];++index;
     }
     bulletSlotEnd_=index;
-    if(index>=bulletCapacity||!nextBulletLifetimeId_){run_.effectsSucceeded=false;return nullptr;}
-    BulletState& bullet=bullets_[index];
+    lastBirthDropped_=false;
+    if(!nextBulletLifetimeId_){run_.effectsSucceeded=false;return nullptr;}
+    // Every compacted record holds an identity, so a full array is a full
+    // identity map. The original keeps every instance; dropping the newest
+    // leaves the live ones and their handles untouched (W1.19).
+    if(index>=bulletCapacity){lastBirthDropped_=true;return nullptr;}
     unsigned identity=0;while(identity<bulletCapacity&&bulletIdentitySlots_[identity])++identity;
     if(identity==bulletCapacity){run_.effectsSucceeded=false;return nullptr;}
+    BulletState& bullet=bullets_[index];
     bullet={};bullet.identitySlot=identity;bulletIdentitySlots_[identity]=true;
     bullet.lifetimeId=nextBulletLifetimeId_++;
     bullet.active=true;
     bulletSlotEnd_=index+1;
+    return &bullet;
+}
+
+GameplayWorld::BulletState* GameplayWorld::birthBullet(int x,int y,int sprite){
+    BulletState* allocated=allocateBullet();
+    if(!allocated)return nullptr;
+    BulletState& bullet=*allocated;
+    const unsigned identity=bullet.identitySlot;
     bullet.x=x;bullet.y=y;bullet.gemHigh=run_.gemHigh;bullet.sprite=sprite;
     bullet.trajectory.reset(x,y,false);
     const downwell::InstanceHandle handle{identity,bullet.lifetimeId};
@@ -3586,7 +3589,7 @@ GameplayWorld::BulletState* GameplayWorld::birthBullet(int x,int y,int sprite){
 bool GameplayWorld::createCompactBullet(int x,int y,int angle,bool laserSight){
     const auto& gun=currentGun();
     BulletState* bullet=birthBullet(x,y,gun.sprite);
-    if(!bullet)return false;
+    if(!bullet)return run_.effectsSucceeded; // dropped from a full pool
     bullet->damage=gun.damage;
     if(gun.object==260){
         // bulletLaser Create: x/y rounded, xxx = x + irandom_range(-2,2).
@@ -3623,7 +3626,7 @@ bool GameplayWorld::emitPlayerBullets(int muzzleX,int muzzleY,int playerY,int an
         }else if(!createCompactBullet(emitX+spread,muzzleY-2,angle,false)||
                  !createCompactBullet(emitX-spread,muzzleY-2,angle,false))return false;
     }
-    if(lastGetsLaserSight&&run_.upgrades.levels[12]!=0){
+    if(lastGetsLaserSight&&run_.upgrades.levels[12]!=0&&!lastBirthDropped_){
         BulletState& last=bullets_[bulletSlotEnd_-1];
         last.shot.zeroSpread=true;
         // bulletRanged Create already lengthened decTimer for every bullet.
