@@ -43,7 +43,7 @@ def check(capture, scene="wake"):
     items = {i["id"]: i for i in resources["texturePageItems"]}
     pages = {}
     geometry = {"foreground": (512, 384, 0, 284), "background": (512, 384, 0, 0),
-                "entry": (192, 1152, 240, 0)}
+                "entry": (192, 1152, 240, 0), "moonless": (512, 384, 0, 0)}
     expected = {name: bytearray(w * h // 8) for name, (w, h, _, _) in geometry.items()}
 
     def draw(name, sprite_id, frame_id, anchor_x, anchor_y):
@@ -100,6 +100,10 @@ def check(capture, scene="wake"):
         for name in (("background",) if obj == 312 else ("foreground", "entry")):
             draw(name, sprite_id, frame_id, 120 if obj == 312 else anchor_x,
                  129 if obj == 312 else anchor_y)
+        if obj == 312:
+            # W1.30: the moon shows two steps in three; its third step is
+            # bgNightsky frame 2, which differs only in the moon's box.
+            draw("moonless", sprite_id, 2, 120, 129)
     if not title_drawn:
         raise ValueError("title layer boundary not reached")
     payload = capture.read_bytes()
@@ -112,6 +116,10 @@ def check(capture, scene="wake"):
         actual = payload[offset:offset+len(expected[name])]
         offset += len(actual)
         errors = [(i, a ^ b) for i, (a, b) in enumerate(zip(actual, expected[name])) if a != b]
+        if errors and name == "background":
+            errors = [(i, a ^ b) for i, (a, b) in enumerate(zip(actual, expected["moonless"])) if a != b]
+            if not errors:
+                print(f"Garden {scene} sky: the moon is hidden (bgNightsky frame 2)")
         if errors:
             first, bits = errors[0]
             raise ValueError(f"{name}: {len(errors)} differing bytes; first at "

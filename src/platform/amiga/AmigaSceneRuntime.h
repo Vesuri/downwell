@@ -64,6 +64,11 @@ public:
     int menuCameraX() const;
     int menuCameraY() const;
     int menuTitleFrame() const { return menuTitleFrame_; }
+    // W1.30: objBgNightsky's bgNightsky shows the moon in frames 0 and 1,
+    // not in frame 2. Its Create sets image_speed 0, yet on Windows the moon
+    // shows two steps in three (seen 1.12.2026), as if the sprite advanced
+    // one frame per rmMenu step: after step n it draws frame n mod 3.
+    bool menuMoonVisible() const { return menuTicks_ % 3 != 2; }
     int menuTitleY() const;
     bool menuTeleportActive() const { return menuTeleport_; }
     bool menuEnterSequenceActive() const { return menuEnterActive_; }

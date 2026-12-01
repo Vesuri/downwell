@@ -14,6 +14,11 @@ class AmigaGardenScene {
     const UBYTE *pack_ = nullptr, *end_ = nullptr;
     bool ready_ = false;
     int title_ = -1;
+    // W1.30: the sky cache's bytes under bgNightsky's moon (the only box
+    // where its frames 0 and 2 differ), kept to restore it.
+    enum { moonLeftByte = 15, moonBytes = 5, moonTop = 53, moonRows = 30 };
+    UBYTE moon_[moonRows * moonBytes];
+    bool moonShown_ = true, moonSaved_ = false;
     // objGrass in draw-list order (it overlaps only earlier items and
     // other grass, so drawing it last in this order is the room's order).
     struct GrassAt { int x, y; };
@@ -27,6 +32,10 @@ public:
     bool prepare(const AmigaMenuDrawList& list,const UBYTE* pack,const UBYTE* end);
     // sprTitleFade's frame drawn into both foregrounds when it changes.
     bool updateTitle(const AmigaSceneRuntime& scenes);
+    // The moon shown or cleared in the sky cache when its phase changes;
+    // the caller first retires the blits that read the sky (moonChanges).
+    bool moonChanges(const AmigaSceneRuntime& scenes) const;
+    void updateMoon(const AmigaSceneRuntime& scenes);
     unsigned grassCount() const { return grassCount_; }
     // The world's grass (its sway frame, or sprGrassLay once laid) drawn
     // into the composed plane at the composite's cache-to-screen mapping.

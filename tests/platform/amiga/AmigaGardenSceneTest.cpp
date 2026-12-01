@@ -2,6 +2,7 @@
 #include "GardenTestHost.h"
 #include "platform/amiga/AmigaSceneRuntime.h"
 #include "platform/amiga/AmigaMenu.h"
+#include "platform/amiga/AmigaMenuScroll.h"
 #include <cassert>
 #include <cstdio>
 
@@ -54,6 +55,37 @@ static void grass() {
     for(unsigned i=0;i<=downwell::CompactScenery::grassCapacity;++i) add(313,int(i),0);
     assert(!scene.prepare(list,art,art+20));
 }
+static void moon() {
+    // W1.30: the moon shows after rmMenu steps 0 and 1 of every three and is
+    // cleared after step 2; its box's neighbouring bits stay as prepared.
+    static UBYTE sky[amigaMenuCacheBytesPerRow*amigaMenuCacheHeight];
+    UBYTE foreground[8]{}, entry[8]{}, art[20]{};
+    AmigaMenuDrawList list{};
+    AmigaSceneRuntime runtime;
+    configureTestGarden(runtime);
+    assert(runtime.enterResultsDestination(downwell::ResultsDestination::surface));
+    AmigaGardenScene scene(foreground,sky,entry);
+    for(auto& b:sky) b=0xff;
+    assert(!scene.moonChanges(runtime));
+    assert(scene.prepare(list,art,art+20));
+    UBYTE* row=sky+53*amigaMenuCacheBytesPerRow+15;
+    const UBYTE hidden[5]={0xfc,0,0,0,0x0f};
+    unsigned hides=0, shows=0;
+    for(unsigned step=1;step<=9;++step) {
+        runtime.step(downwell::Input{});
+        const bool shown=runtime.menuMoonVisible();
+        assert(shown==(step%3!=2));
+        const bool changes=scene.moonChanges(runtime);
+        scene.updateMoon(runtime);
+        assert(!scene.moonChanges(runtime));
+        if(changes) (shown?shows:hides)++;
+        for(unsigned y=0;y<30;++y) for(unsigned i=0;i<5;++i)
+            assert(row[y*amigaMenuCacheBytesPerRow+i]==(shown?0xff:hidden[i]));
+        assert(row[-1]==0xff && row[5]==0xff && row[-int(amigaMenuCacheBytesPerRow)]==0xff &&
+               row[30*amigaMenuCacheBytesPerRow]==0xff);
+    }
+    assert(hides==3 && shows==3);
+}
 int main() {
     UBYTE foreground[8]{}, background[8]{}, entry[8]{}, art[20]{};
     AmigaMenuDrawList list{};
@@ -79,5 +111,7 @@ int main() {
     assert(scene.prepare(list,art,art+20));
     assert(scene.updateTitle(runtime));
     grass();
-    std::puts("Garden scene retains artwork and redraws the title only when it changes; grass draws in room order");
+    moon();
+    std::puts("Garden scene retains artwork and redraws the title only when it changes; grass draws in room order; "
+              "the moon shows two steps in three");
 }

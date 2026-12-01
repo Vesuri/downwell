@@ -3,6 +3,7 @@
 #include "AmigaMenuCache.h"
 #include "AmigaProfile.h"
 #include "AmigaMenu.h"
+#include "AmigaMenuScroll.h"
 
 bool AmigaGardenScene::prepare(const AmigaMenuDrawList& list,const UBYTE* pack,const UBYTE* end) {
     ready_=false; title_=-1; grassCount_=0;
@@ -13,8 +14,30 @@ bool AmigaGardenScene::prepare(const AmigaMenuDrawList& list,const UBYTE* pack,c
     }
     if(!foreground_ || !background_ || !entry_ || !pack || !end ||
         !amigaRenderMenuCache(list,pack,end,foreground_,background_,entry_)) return false;
-    pack_=pack; end_=end; ready_=true;
+    pack_=pack; end_=end; ready_=true; moonShown_=true; moonSaved_=false;
     return true;
+}
+
+bool AmigaGardenScene::moonChanges(const AmigaSceneRuntime& scenes) const {
+    return ready_ && scenes.menuMoonVisible()!=moonShown_;
+}
+
+void AmigaGardenScene::updateMoon(const AmigaSceneRuntime& scenes) {
+    if(!moonChanges(scenes)) return;
+    const bool shown=scenes.menuMoonVisible();
+    // The moon box: sky x 126..155 (bgNightsky 125..154 at the cache's
+    // anchor 120 less its origin 119), rows 53..82; frame 2 leaves it empty.
+    // The bytes' other bits (x 120..125, 156..159) are restored as saved.
+    static const UBYTE box[moonBytes]={0x03,0xff,0xff,0xff,0xf0};
+    UBYTE* row=background_+moonTop*amigaMenuCacheBytesPerRow+moonLeftByte;
+    for(unsigned y=0;y<moonRows;++y,row+=amigaMenuCacheBytesPerRow)
+        for(unsigned i=0;i<moonBytes;++i) {
+            UBYTE& saved=moon_[y*moonBytes+i];
+            if(!moonSaved_) saved=row[i]; // the first hide follows prepare()
+            row[i]=shown?saved:UBYTE(saved&~box[i]);
+        }
+    moonSaved_=true;
+    moonShown_=shown;
 }
 
 bool AmigaGardenScene::updateTitle(const AmigaSceneRuntime& scenes) {

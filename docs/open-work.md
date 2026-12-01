@@ -152,11 +152,6 @@ recording `Screen Recording 2026-11-27 at 15.05.49.mov`, times in it):
 
 Seen on the Windows build (29.11.2026):
 
-30. **The garden moon should flicker.** In the original the moon is drawn
-    only every other frame; the Amiga garden draws it every frame. The
-    backdrop owner `objBgNightsky` only follows the view (its Step), so
-    find the draw that alternates (the moon's object or its room layer)
-    before changing the front end.
 31. **The emptying shot's smoke.** On the shot that spends the last
     charge `scrPlayerShootN` also emits two `fxSmoke` puffs (315 and 225,
     speed 4) at the player; the compact world only plays sound 26 there.

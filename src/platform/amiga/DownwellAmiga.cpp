@@ -3652,6 +3652,10 @@ __attribute__((noinline)) static int runDownwell(void) {
                 if (presentedScene == AmigaScene::menu) {
                     if(!encounterFrame.beginDraw())break;
                     if (!gardenScene.updateTitle(scenes)) break;
+                    if (gardenScene.moonChanges(scenes)) {
+                        AmigaHardware::blitterDrain(); // the composite reads the sky
+                        gardenScene.updateMoon(scenes);
+                    }
                     if (!renderGardenFrame(back, menuEntry)) { exitCode=downwellGameplayFailed(__LINE__); break; }
 #ifdef DOWNWELL_SCENE_VERIFY
                     const auto menuScroll = menuEntry

@@ -32,8 +32,7 @@
 
  Known problems:
  - A few small effects are missing: the smoke of the shot that empties the
-   gun, the recharge effect and its screen shake, and the flicker of the
-   garden's moon.
+   gun, and the recharge effect and its screen shake.
 
  Please report problems at https://github.com/Vesuri/downwell/issues
 
@@ -126,6 +125,7 @@
  - Fixed: from level 1-2 the lines beside the well stopped short of the
    bottom, and the well's walls showed through.
  - Fixed: the dead player stood up instead of lying down.
+ - The garden's moon flickers as in the original.
 
  version 0.1 (26.11.2026):
  - First release: the world 1 slice, from the start to the end of level
