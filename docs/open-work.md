@@ -146,11 +146,6 @@ route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 Reported from a play session on the Amiga (27.11.2026; the user's screen
 recording `Screen Recording 2026-11-27 at 15.05.49.mov`, times in it):
 
-23. **Stuck inside a wall without a jump (1:56).** The player can end up
-    inside a wall and then cannot jump. The original never sticks to a wall
-    (checked 29.11.2026). The truncated horizontal test that let x creep
-    into the last free pixel now rounds like `scrWallCol`; check on the
-    Amiga whether this is gone.
 24. **The laser sight may cost too much (2:19).** Play felt slower with the
     laser sight, though the host was under load. Measure the laser route
     (`upgrade-12-v2`, W3.14) before changing anything.
