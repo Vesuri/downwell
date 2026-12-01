@@ -149,10 +149,6 @@ recording `Screen Recording 2026-11-27 at 15.05.49.mov`, times in it):
 24. **The laser sight may cost too much (2:19).** Play felt slower with the
     laser sight, though the host was under load. Measure the laser route
     (`upgrade-12-v2`, W3.14) before changing anything.
-25. **The shop selector gem is cut off at the top (2:44).** Not reproduced
-    on 1.12.2026: the HUD dumps of the live shop route hold the whole arrow,
-    case gem and rotated back arrow in every menu frame. Probably the torn
-    frames of item 26 (the menu was drawn on the shown layer); watch for it.
 
 Seen on the Windows build (29.11.2026):
 
