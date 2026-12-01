@@ -520,8 +520,9 @@ int main() {
 
     PlayerMotion corpse;
     require(corpse.spriteId(true) == 0 && corpse.spriteFrame(true) == 0 &&
-                corpse.spriteFrame(true, 0) == 1 && corpse.spriteFrame(true, -1) == 0,
-            "death pose uses sprite zero and source deathani guards for grounded resting frame");
+                corpse.spriteFrame(true, 0) == 1 && corpse.spriteFrame(true, -1) == 1 &&
+                corpse.spriteFrame(true, -2) == 1,
+            "death pose uses sprite zero; GameMaker !deathani (<= 0.5) rests the grounded corpse");
     corpse.stompBounce();
     require(corpse.spriteId(true) == 0 && corpse.spriteFrame(true, 0) == 0 &&
                 corpse.spriteId() == 1,

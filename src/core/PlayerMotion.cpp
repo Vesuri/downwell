@@ -672,8 +672,11 @@ unsigned PlayerMotion::spriteFrame(bool dead, int deathAnimation) const
     // The phases stay below 160 (every writer is a modulus or a small
     // multiple of another phase), so 16-bit division is exact.
     // Source death branch is not an animated living/spinning pose. Its second
-    // frame requires grounded, abs(xsp)<0.5 and deathani==0, all together.
-    if (dead) return grounded_ && speedX_ > -128 && speedX_ < 128 && deathAnimation == 0 ? 1 : 0;
+    // frame, the corpse, requires grounded, abs(xsp)<0.5 and !deathani, all
+    // together. GameMaker truth is > 0.5, so the alarm's deathani -1 and -2
+    // count as false: the corpse lies once alarm[0] (room_speed 20 * 1.5,
+    // so 30 steps) has run.
+    if (dead) return grounded_ && speedX_ > -128 && speedX_ < 128 && deathAnimation <= 0 ? 1 : 0;
     if (grounded_)
         return running_ ? std::uint16_t(runPhaseTenths_) / 10
                         : balancing_ ? balancePhaseQuarters_ / 4

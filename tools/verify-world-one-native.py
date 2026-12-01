@@ -291,6 +291,7 @@ def main():
         # READY_MARKER=DOWNWELL_WORLD_ONE_CAPTURE_READY) checks the route up to
         # that simulation tick, saves captures/world-one-<tick>, and stops.
         shotTick=int(os.environ.get('DOWNWELL_CAPTURE_TICK','-1'))
+        deathShot=int(os.environ.get('DOWNWELL_DEATH_CAPTURE_SAMPLE','-1'))
         def shot(name):
             capture=Path(f'../tmp/{name}.bin')
             profile(g,2,capture)
@@ -382,6 +383,19 @@ def main():
                     deathSamples+=1
                     notice=checked('printf "NOTICE %d %u\\n", $w->run_.results.menu.goalNotice,$w->run_.results.progress.goal')
                     if deathSamples%50==0: print(notice,flush=True)
+                    # Evidence run: DOWNWELL_DEATH_CAPTURE_SAMPLE=150 (with
+                    # READY_MARKER=DOWNWELL_WORLD_ONE_DEATH_CAPTURE_READY)
+                    # saves captures/world-one-death that many samples into
+                    # the death sequence, with the player's presented pose,
+                    # and traces the corpse's inputs every 10 samples before.
+                    if deathShot>0 and deathSamples%10==0:
+                        print(checked('printf "DEATH TRACE '+str(deathSamples)+' frames=%u ani=%d grounded=%d xsp=%ld y=%ld x=%ld land=%ld frame=%u\\n", $w->death_.frames,$w->death_.animation,$w->player_.grounded_,$w->player_.speedX_,$w->player_.y_,$w->player_.x_,$w->player_.landingY_,$w->presentedPose_.frame'),flush=True)
+                    if deathSamples==deathShot:
+                        print(checked('printf "DEATH POSE sprite=%d frame=%u\\n", $w->presentedPose_.sprite,$w->presentedPose_.frame'),flush=True)
+                        shot('world-one-death')
+                        print('DOWNWELL_WORLD_ONE_DEATH_CAPTURE_READY',flush=True)
+                        Path('.run/gdb-ready.marker').touch()
+                        return
                     stage=int(re.search(r'NOTICE (-?\d+)',notice)[1])
                     if 330 in nativeStarts:
                         if not retryRoute: dumpCensus()
