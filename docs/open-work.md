@@ -315,8 +315,6 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     - Actor drawing, about 9 ms in the side room (CPU-drawn assets 5.1 ms,
       bordered glyphs 1.6 ms), the time-field overlay about 3 ms, terrain
       rows 2.4 ms, collection 1.7 ms.
-    - Time shards (5.25 ms in the side room): one swept-region check for
-      empty cells could answer all three `sParentSolid` meetings at once.
     - The work W1 added, to measure when its workload is profiled: Hot
       Casing against every active enemy; Heart Balloon's string climb (up to
       21 point tests, five binary64 divisions) and enemy test; the blast and
@@ -326,21 +324,11 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       afterimages, streak block, `currencyText` and the Timer's HUD rows;
       up to 16 corpses with their `TimeStopBound` and wall queries; the 1-HP
       flicker; shop speech glyphs.
-
-    **Fixed point instead of binary64 (decided 2026-11-25).** Replace
-    core's software binary64 owner by owner with `FixedPoint.h` (Q16.16,
-    table trig); bit-exact VM agreement is given up (about 1e-4 px per
-    lengthdir, 0.002 degrees per point_direction). Each owner keeps its VM
-    form as a `...Reference` oracle compared in `make test-fixed-point`,
-    converts its stored state (positions and speeds as Q16) with its
-    producers and readers together (converting only at a boundary does not
-    pay), and re-searches any sound route whose autopilot no longer survives
-    (`DOWNWELL_SLICE_VARIANT`). W3.20 finished it on 28.11.2026: the
-    shipping executable links no binary64 arithmetic and no binary64 hooks.
 13. **W3.13 Scene handoffs,** judged by total latency through the first
-    interactive frame and by visible stalls: gameplay entry (1,406 ms),
-    level transitions (1,091–1,116 ms) and shop re-entry, the clear and
-    upgrade screens, results and Retry, and the pause menus. Measure the
+    interactive frame and by visible stalls: gameplay entry (763 ms of work,
+    783 ms span on 2.12.2026 after W1.39, was 1,406 ms), level transitions
+    (1,088–1,089 ms) and shop re-entry, the clear and upgrade
+    screens, results and Retry. Measure the
     last style frame and the first gameplay frame together
     (`profile.sh entry`); the remaining synchronous work includes the
     initial terrain raster and backing and HUD setup. Move immutable
@@ -352,7 +340,8 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
 14. **W3.14 The other workloads,** each a separate census once the normal
     run meets its target:
     - hard mode (`ROUTE=hard-mode-death`, to its death in 1-3 and the
-      results), last measured before the fixed-point work; re-measure;
+      results): on 1.12.2026, gameplay 6,582 updates at a mean of 37.3 ms
+      (5,770 over 20 ms), the side-room camera 1,090 at 46.9 ms;
     - the upgrade routes that add per-update work (`UPGRADE_ROUTES`: Hot
       Casing `upgrade-8-v166`, Heart Balloon `upgrade-15-v40`, Gunpowder and
       Drone `upgrade-5-9-v113`, Rocket Jump `upgrade-0-18-v196`, the laser
@@ -375,10 +364,6 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       `verify-natural-exit` (which `generate-shop-profile` needs) reaches
       level 2 on seed 4 and fails "ordinary input reaches the generated
       second-level shop" at update 1499. Check the overflow witness too.
-shop tape (`profile.sh shop`). The last two wait for the host
-      reference's W1.4 shot (section 3): `verify-contact-profile` fails at
-      frame 13, `generate-shop-profile` at parity frame 3 (camera X 159
-      against 160) and the overflow witness at frame 7, group 1.
 16. **W3.16 AGA fetch mode, as an optional fast path.** The game must keep
     working on ECS, so this is a second display setup chosen at start when
     the chipset is AGA (`GfxBase` `ChipRevBits0`), with today's FMODE 0
