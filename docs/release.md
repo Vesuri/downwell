@@ -96,3 +96,22 @@ starting the installed game with the build's tables.
 | `Downwell-0.2.lha`, 670,559 bytes | `fecf28d7095be895897c710db1ca72b9004edadd1ccfe90ff1f226b13bcc087d` |
 | `Downwell` (exe) | `066459fed89d463c68debffea4e2cacddfcb7d1ca7a1301fe3c7735c504e662c` |
 | `DownwellInstallData` | `e7cedb4ce8fd30aa5b933c3f3c0d945a2696724de6ae5dd0aa445552b303ee1b` |
+
+## 0.3
+
+World 1 with the fixes reported after 0.2: the faster pause menu, the HUD
+and garden fade-ins without flicker, the HUD kept through the well jump and
+style select, and a faster side-room exit (W1.37–W1.41). The converted data
+is 0.2's; the converter's program changed (it links `src/core`), so its
+`$VER` moved to 0.3. Gate: `make release` and `make test-installer` (every
+mode, both starts).
+
+Built by `make release` from `5c985d95` on 02.12.2026. A first 0.3 archive
+(SHA-256 `635a6d3c…edfbc77bb6`), built from `e7cd8c77`, was never published:
+its converter still said 0.2.
+
+| Artifact | SHA-256 |
+|---|---|
+| `Downwell-0.3.lha`, 675,247 bytes | `05f2f265e323a51b0b45b136eb1cdcd7243645312e2316c736573a395bff0237` |
+| `Downwell` (exe) | `16cbe631d6e6321c29947882665dde3fa3a7e7457d580009daea7aff7005601b` |
+| `DownwellInstallData` | `ccdf84784e7279ba655eabcd2304a8eeeb98ffda5fb5c5f17a04d12589d9449f` |
