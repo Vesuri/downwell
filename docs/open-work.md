@@ -145,12 +145,6 @@ route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 
 Reported from the Amiga (2.12.2026, after 0.2):
 
-- **W1.37 HUD fade-in.** Splash stage 6's HUD dither flickers and runs
-  slow: `AmigaGardenComposite::ditherHud` rewrites the shown HUD layer a
-  byte at a time (27 KB) at any beam position on every tile change.
-- **W1.38 Garden fade-in.** The garden's ditherFade (W1.34) runs slow:
-  `AmigaGardenComposite::dither` rewrites the frame's aperture a byte at a
-  time on the CPU every garden frame while the tile is shown.
 - **W1.39 HUD through the well and style select.** Jumping into the well
   must keep the HUD on screen throughout, style select included, with no
   blank frames between scenes. Style select borrows the HUD layer

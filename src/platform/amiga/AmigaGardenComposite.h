@@ -158,35 +158,54 @@ struct AmigaGardenComposite {
     // playfield's top left (surfaceDissipate), in opaque black over the
     // playfield. tile[y] holds a row's opaque pixels, bit 7 leftmost. The
     // composed frame's pen 0 is black, so both planes clear under the tile.
-    // Bytes 13..33 (x 104..271) cover the aperture; their bits outside it
-    // lie under PF2's opaque margins.
+    // W1.38: it runs on every garden frame while the tile shows, so it
+    // clears the composite's own longwords 3..8 (x 96..287; their bits
+    // outside the aperture lie under PF2's opaque margins) a long at a time,
+    // and skips the tile's empty rows. The tile repeats every eight pixels,
+    // so one byte replicated is the whole row's mask in any byte order.
     static void dither(std::uint8_t* plane0, std::uint8_t* plane1, const std::uint8_t tile[8]) {
-        constexpr int firstByte = apertureX / 8, lastByte = (apertureX + apertureWidth - 1) / 8;
         // Frame byte b's leftmost pixel is playfield x 8b - 110, so the
         // tile's bit (8b - 110) mod 8 = 2 comes first: rotate left by 2.
         constexpr unsigned phase = unsigned(-apertureX) & 7u;
         for (int y = 0; y < rows; ++y) {
-            const unsigned m = tile[y & 7];
-            const std::uint8_t keep = std::uint8_t(~(((m << phase) | (m >> (8 - phase))) & 0xffu));
-            std::uint8_t* a = plane0 + y * rowBytes;
-            std::uint8_t* b = plane1 + y * rowBytes;
-            for (int x = firstByte; x <= lastByte; ++x) { a[x] &= keep; b[x] &= keep; }
+            const std::uint32_t clear = rowMask(tile[y & 7], phase);
+            if (!clear) continue;
+            clearLongs(plane0 + y * rowBytes + 4 * firstLong, clear, longCount);
+            clearLongs(plane1 + y * rowBytes + 4 * firstLong, clear, longCount);
         }
     }
     // W1.33: splash stage 6 tiles sprDitherFade from GUI x -300 over the
     // whole HUD (objControlerN's Draw GUI). The HUD layer's byte b starts at
     // GUI x 8b - 110, so the tile's bit (8b + 190) mod 8 = 6 comes first.
     // layer = pristine with the tile's opaque pixels cleared, in every plane.
+    // W1.37: a long at a time, and both planes of a row before the next row,
+    // so a pass begun at the top of the field stays ahead of the beam.
     static void ditherHud(std::uint8_t* layer, const std::uint8_t* pristine, const std::uint8_t tile[8],
                           int planes, int layerRows) {
         constexpr unsigned phase = unsigned(300 - apertureX) & 7u;
-        for (int plane = 0; plane < planes; ++plane)
-            for (int y = 0; y < layerRows; ++y) {
-                const unsigned m = tile[y & 7];
-                const std::uint8_t keep = std::uint8_t(~(((m << phase) | (m >> (8 - phase))) & 0xffu));
+        static_assert(rowBytes % 4 == 0, "whole longwords per row");
+        for (int y = 0; y < layerRows; ++y) {
+            const std::uint32_t keep = ~rowMask(tile[y & 7], phase);
+            for (int plane = 0; plane < planes; ++plane) {
                 const std::size_t row = (std::size_t(plane) * layerRows + y) * rowBytes;
-                for (int x = 0; x < rowBytes; ++x) layer[row + x] = std::uint8_t(pristine[row + x] & keep);
+                const Long* from = reinterpret_cast<const Long*>(pristine + row);
+                Long* to = reinterpret_cast<Long*>(layer + row);
+                for (int x = 0; x < rowBytes / 4; ++x) to[x] = from[x] & keep;
             }
+        }
+    }
+private:
+    // A long at an even address, read directly (the masks are a byte
+    // repeated, so any byte order; memcpy is a byte-loop call on the target).
+    typedef std::uint32_t __attribute__((may_alias, aligned(2))) Long;
+    // The tile row's opaque pixels, rotated left by phase, in all four bytes.
+    static std::uint32_t rowMask(unsigned tileRow, unsigned phase) {
+        const unsigned m = ((tileRow << phase) | (tileRow >> (8 - phase))) & 0xffu;
+        return std::uint32_t(m) * 0x01010101u;
+    }
+    static void clearLongs(std::uint8_t* p, std::uint32_t clear, int count) {
+        Long* l = reinterpret_cast<Long*>(p);
+        for (int i = 0; i < count; ++i) l[i] &= ~clear;
     }
 };
 

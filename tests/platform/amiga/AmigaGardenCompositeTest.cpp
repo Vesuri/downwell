@@ -125,7 +125,7 @@ int main() {
                     const int px = x - C::apertureX;
                     const bool opaque = (tile[y & 7] >> (7 - (px & 7))) & 1;
                     require(set0 == !opaque, "the tile is tiled from the playfield's left");
-                } else if (x < 104 || x >= 272) require(set0, "the dither stays in the aperture's bytes");
+                } else if (x < 96 || x >= 288) require(set0, "the dither stays in the composite's longs");
             }
     }
     {   // W1.33: the HUD's dither is tiled from GUI x -300 over every byte.
