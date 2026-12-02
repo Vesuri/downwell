@@ -7,10 +7,11 @@ X-Wing's (`docs/release.md` there) and Wing Commander 2's, on AmigaXDev's
 `amigaxdev.release`.
 
 - **Version:**
-  - `VERSION` holds `0.2`.
-  - The literal version and date 01.12.2026 appear in `release/Install`'s
-    `$VER`, in the converter's `$VER` (`tools/install-data/install_config.h`)
-    and in the ReadMe's History. `tools/package_release.py` stamps the
+  - `VERSION` holds `0.3`.
+  - The literal version and date 02.12.2026 appear in `release/Install`'s
+    `$VER` and in the ReadMe's History. The converter's `$VER`
+    (`tools/install-data/install_config.h`) follows the release in which
+    the converter last changed: 0.2 (01.12.2026). `tools/package_release.py` stamps the
     archive with that DOS date, and `tools/check_release.py` asserts them.
 - **Program:** the stripped shipping build (`make -C amiga clean`, then
   `STRIP=1`): no verify, probe, profile or reference code.

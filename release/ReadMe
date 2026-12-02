@@ -103,6 +103,16 @@
 
  History:
  --------
+ version 0.3 (02.12.2026):
+ - The pause menu opens and moves its cursor much faster, without its
+   screen being drawn piece by piece.
+ - The HUD's fade-in at the end of the splash no longer flickers, and the
+   garden's fade-in runs at full speed.
+ - Fixed: broken frames between the HUD's fade-in and the garden's.
+ - The HUD stays on screen through the jump into the well and the style
+   select, as in the original.
+ - Leaving a side room after its time-stop is faster.
+
  version 0.2 (01.12.2026):
  - Each level opens with the original's dithered reveal.
  - The garden at the start plays as in the original: you can shoot there,
