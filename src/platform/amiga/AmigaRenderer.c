@@ -1532,6 +1532,23 @@ int amigaRendererAssetBounds(const UBYTE* pack, const UBYTE* packEnd,
     return 1;
 }
 
+const UBYTE* amigaRendererAssetPixels(const UBYTE* pack, const UBYTE* packEnd,
+                                      UWORD sprite, UWORD frame, int* originX,
+                                      int* originY, int* width, int* height,
+                                      int* planeBytes) {
+    const UBYTE* record = findAsset(pack, packEnd, sprite, frame);
+    const UBYTE* data;
+    if (!record) return 0;
+    data = pack + readLong(record + 16);
+    if (data < pack || data + readLong(record + 20) > packEnd) return 0;
+    *originX = (WORD)readWord(record + 4);
+    *originY = (WORD)readWord(record + 6);
+    *width = readWord(record + 8);
+    *height = readWord(record + 10);
+    *planeBytes = readWord(record + 12) >> 3;
+    return data;
+}
+
 void amigaRendererDrawAsset(AmigaRenderer* renderer,
                             const UBYTE* pack, const UBYTE* packEnd,
                             UWORD sprite, UWORD frame,

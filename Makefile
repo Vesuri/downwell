@@ -808,6 +808,14 @@ build/pause-menu-test: tests/core/PauseMenuTest.cpp $(wildcard src/core/*.h src/
 test-pause-menu: build/pause-menu-test
 	./build/pause-menu-test
 test: test-pause-menu
+# W1.40: the pause overlay's fast composition against the plain one.
+build/amiga-pause-overlay-test: tests/platform/amiga/AmigaPauseOverlayTest.cpp src/platform/amiga/AmigaPauseOverlay.h src/platform/amiga/AmigaPausePlainComposition.h src/platform/amiga/AmigaRenderer.c src/platform/amiga/AmigaRenderer.h src/core/PauseMenu.h generated/downwell-menu-text.h generated/downwell-palettes.h
+	@mkdir -p build
+	$(CXX_LINK) -Isrc -Igenerated -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tests/platform/amiga/AmigaPauseOverlayTest.cpp src/platform/amiga/AmigaRenderer.c
+.PHONY: test-amiga-pause-overlay
+test: test-amiga-pause-overlay
+test-amiga-pause-overlay: build/amiga-pause-overlay-test generate-amiga-pause generated/amiga-game.dwap
+	./build/amiga-pause-overlay-test generated/amiga-pause.dwap generated/amiga-game.dwap
 build/level-number-test: tests/core/LevelNumberTest.cpp src/core/FontPack.cpp generated/downwell-area-titles.h generated/downwell-title-glyphs.h generated/downwell-fonts.dwfn $(wildcard src/core/*.h src/verify/*.h)
 	@mkdir -p build
 	$(CXX_LINK) $(CPPFLAGS) $(CXXFLAGS) -o $@ $< src/core/FontPack.cpp
@@ -3404,6 +3412,11 @@ verify-amiga-clear-scene:
 	{ bash -c '. amiga/env.sh && GDB_SOURCE=verify_clear.gdb READY_MARKER=DOWNWELL_CLEAR_READY READY_DESCRIPTION="two native clears and third-level reentry" VERIFY_TIMEOUT_SECONDS=$${VERIFY_TIMEOUT_SECONDS:-360} amiga/verify_startup.sh' ; } && \
 	{ bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga -j4' ; }
 .PHONY: verify-amiga-exit-wipe
+# W1.40: every pause screen composed on the target both ways (the plain
+# composition and AmigaPauseOverlay's), byte-identical, with their times.
+.PHONY: verify-amiga-pause
+verify-amiga-pause:
+	$(AMIGA_SERIAL) { bash -c 'set -e; . amiga/env.sh; trap "$(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga -j4" EXIT; $(AMIGA_MAKE) -C amiga clean; $(AMIGA_MAKE) -C amiga -j4 SKIP_TO_GAME=1 PAUSE_VERIFY=1; MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_pause.gdb READY_MARKER=DOWNWELL_PAUSE_VERIFY_READY READY_DESCRIPTION="pause screens composed both ways" VERIFY_TIMEOUT_SECONDS=$${VERIFY_TIMEOUT_SECONDS:-180} amiga/verify_startup.sh' ; }
 .PHONY: verify-amiga-entry-wipe
 verify-amiga-entry-wipe:
 	$(AMIGA_SERIAL) { bash amiga/verify_entry_wipe.sh ; }

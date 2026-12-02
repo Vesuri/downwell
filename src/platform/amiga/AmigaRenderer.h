@@ -179,6 +179,12 @@ int amigaRendererAssetBounds(const UBYTE* pack, const UBYTE* packEnd,
                              UWORD sprite, UWORD frame, int anchorX,
                              int anchorY, int flipX, int* x, int* y,
                              int* width, int* height);
+/* An unflipped asset's planar pixels: its origin, size and the bytes per
+   plane row (planes follow each other, height rows apart); null if absent. */
+const UBYTE* amigaRendererAssetPixels(const UBYTE* pack, const UBYTE* packEnd,
+                                      UWORD sprite, UWORD frame, int* originX,
+                                      int* originY, int* width, int* height,
+                                      int* planeBytes);
 void amigaRendererDrawAssetPen(AmigaRenderer* renderer,
                                const UBYTE* pack, const UBYTE* packEnd,
                                UWORD sprite, UWORD frame,

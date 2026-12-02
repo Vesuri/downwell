@@ -30,6 +30,7 @@ PLANE_VERIFY ?= 0
 EXIT_WIPE_VERIFY ?= 0
 ENTRY_WIPE_VERIFY ?= 0
 CLEAR_VERIFY ?= 0
+PAUSE_VERIFY ?= 0
 NATURAL_VERIFY ?= 0
 SKIP_INTRO ?= 0
 SKIP_TO_GAME ?= 0
@@ -241,6 +242,9 @@ ifeq ($(EXIT_WIPE_VERIFY),1)
 $(error ENTRY_WIPE_VERIFY and EXIT_WIPE_VERIFY are mutually exclusive)
 endif
 CFLAGS += -DDOWNWELL_ENTRY_WIPE_VERIFY
+endif
+ifeq ($(PAUSE_VERIFY),1)
+CFLAGS += -DDOWNWELL_PAUSE_VERIFY
 endif
 ifeq ($(CLEAR_VERIFY),1)
 CFLAGS += -DDOWNWELL_CLEAR_VERIFY -DDOWNWELL_SCENE_VERIFY
@@ -709,6 +713,7 @@ obj/startup-options: FORCE_STARTUP_OPTIONS
 	@printf '%s\n' '$(BLIT_CENSUS)' >> $@.tmp
 	@printf '%s\n' '$(CENSUS_PARTS)' >> $@.tmp
 	@printf '%s\n' '$(EFFECT_CLEAR_VERIFY)' >> $@.tmp
+	@printf '%s\n' '$(PAUSE_VERIFY)' >> $@.tmp
 	@printf '%s\n' '$(EFFECT_PIXEL_VERIFY)' >> $@.tmp
 	@printf '%s\n' '$(DRAW_ORDER_AUDIT)' >> $@.tmp
 	@printf '%s\n' '$(LOCAL_DRAW_CAPTURE)' >> $@.tmp

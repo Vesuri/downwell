@@ -572,6 +572,12 @@ __attribute__((noinline, used)) int downwellGameplayFailed(unsigned line) {
 volatile ULONG gDownwellEntryWipeFrames,gDownwellEntryWipeFailures,gDownwellEntryWipeReuses,gDownwellEntryLifetimeChecks;
 __attribute__((noinline, used)) void downwellEntryWipeReady(){__asm__ volatile("" ::: "memory");}
 #endif
+#ifdef DOWNWELL_PAUSE_VERIFY
+#include "AmigaPausePlainComposition.h"
+#define DOWNWELL_VERIFY_PART 1
+#include "DownwellAmigaPauseVerify.inc"
+#undef DOWNWELL_VERIFY_PART
+#endif
 #ifdef DOWNWELL_EXIT_WIPE_VERIFY
 volatile ULONG gDownwellExitWipeFrames, gDownwellExitWipeFailures;
 __attribute__((noinline, used)) void downwellExitWipeReady() { __asm__ volatile("" ::: "memory"); }
@@ -670,6 +676,8 @@ static UBYTE* pauseScratch = nullptr;
 static bool pauseTextReady = false;
 static AmigaPauseOverlay::Key pauseKey;
 static unsigned pauseRunQuarters = ~0u;
+// W1.40: a composed pause screen waiting for the next VBlank's copy.
+static bool pausePublishPending = false;
 static void loadSave(AmigaPlatform& platform) {
     char text[downwell::SaveFile::formatCapacity * 2];
     const LONG read = platform.loadFile("PROGDIR:save.ini", (UBYTE*)text, sizeof text);
@@ -4049,6 +4057,11 @@ __attribute__((noinline)) static int runDownwell(void) {
                     syncRunRecords(port); flushSave(platform); releaseResultsScratch();
                     (void)encounterFrame.finish(); exitCode = 0; break;
                 }
+#ifdef DOWNWELL_PAUSE_VERIFY
+#define DOWNWELL_VERIFY_PART 2
+#include "DownwellAmigaPauseVerify.inc"
+#undef DOWNWELL_VERIFY_PART
+#endif
                 bool opened = false;
                 if (!pauseMenu.open() && pauseKeys && pausable &&
                     (pauseScratch || (pauseScratch = static_cast<UBYTE*>(
@@ -4062,11 +4075,18 @@ __attribute__((noinline)) static int runDownwell(void) {
                     port.pauseAllSounds();
                     port.playUiSound(pauseMenu.sound);
                     pauseKey = {};
+                    pausePublishPending = false;
                     pausePrior = liveInput;
                     opened = true;
                 }
                 if (pauseMenu.open()) {
                     fenceDisplay();
+                    // The previous iteration's screen, just after this field's
+                    // VBlank: the copy stays ahead of the beam.
+                    if (pausePublishPending) {
+                        AmigaPauseOverlay::publish(&renderer, pauseScratch);
+                        pausePublishPending = false;
+                    }
                     using Menu = downwell::PauseMenu;
                     Menu::Action action = Menu::Action::none;
                     const auto unlock = downwell::UnlockProgress::from(saveState.totalGems);
@@ -4104,8 +4124,9 @@ __attribute__((noinline)) static int runDownwell(void) {
                             view.hard = port.hardMode();
                             AmigaHardware::blitterDrain();
                             AmigaPauseOverlay::compose(&renderer, pauseScratch, {bank.data, bank.data + bank.bytes,
-                                activeGamePack, activeGamePackEnd}, pauseMenu, view, 0, 284);
+                                activeGamePack, activeGamePackEnd}, pauseMenu, view);
                             pauseKey = key;
+                            pausePublishPending = true;
                         }
                         if(!encounterFrame.finish())break;
                         continue;
@@ -4113,6 +4134,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                     // Closing: give the well back to the HUD's own overlays.
                     AmigaHardware::blitterDrain();
                     AmigaPauseOverlay::clear(&renderer);
+                    pausePublishPending = false;
                     FreeMem(pauseScratch, AmigaPauseOverlay::scratchBytes); pauseScratch = nullptr;
                     overlayBank.release();
                     invalidateHudText(); gemStreakHud.invalidate(); streakView = {}; invalidateTitle();
