@@ -10,13 +10,16 @@ GameMaker bytecode and resources were studied and reimplemented in C and C++ for
 the Amiga, and the port is tested against them. It keeps the original's well,
 art and palettes, and plays the sound effects on Paula.
 
-Current Amiga release: **0.2 (01.12.2026), an early alpha**.
+Current Amiga release: **0.3 (02.12.2026), an early alpha**.
 
-## What to expect from 0.2
+## What to expect from 0.3
 
-0.2 is the **world 1 slice**: the game from its start to the end of level 1-3,
-now with world 1's gameplay and visuals complete. It is for people who want to
-try the port early and report what they find.
+0.3 is the **world 1 slice**: the game from its start to the end of level 1-3,
+with world 1's gameplay and visuals complete. It is for people who want to try
+the port early and report what they find. Since 0.2 the pause menu is much
+faster, the HUD and garden fade in without flicker, and the HUD stays on screen
+through the jump into the well and the style select. The
+[release ReadMe's History](release/ReadMe) lists every version's changes.
 
 - **In this version:** the menus and the garden, the style select with all five
   styles, gameplay with the world's enemies, guns, combos and gem high, the shops,
@@ -48,12 +51,18 @@ were doing when they happened.
   1.0.5. Copy its `Downwell` drawer (`Steam\steamapps\common\Downwell`) to the
   Amiga or to a medium the Amiga can read.
 
-Extract `Downwell-0.1.lha`, open its **Downwell Install** drawer and run
-**Install**. Choose where the `Downwell` drawer goes, then select your Steam
-Downwell drawer. Every file is checked, and other versions are refused. The
-installer converts the game's graphics, rooms and sounds from your files into the
-port's own data files: about an hour on an A1200, about eight minutes on a 50 MHz
-68030. Updating keeps your saved game.
+Download `Downwell-0.3.lha` from the
+[latest release](https://github.com/Vesuri/downwell/releases/latest), extract it,
+open its **Downwell Install** drawer and run **Install**. Choose the drawer the
+`Downwell` drawer goes in, then select your Steam Downwell drawer. Every file is
+checked, and other versions are refused. The installer converts the game's
+graphics, rooms and sounds from your files into the port's own data files: about
+an hour on an A1200, about eight minutes on a 50 MHz 68030.
+
+To update, choose the same drawer and **Keep**. The converted data has not
+changed since 0.2, so updating from 0.2 can use the existing data (the default)
+and skip the conversion; from 0.1, choose Replace. The saved game is kept in
+every case.
 
 Start the installed **Downwell** icon, or `Downwell` from a Shell in its drawer.
 
