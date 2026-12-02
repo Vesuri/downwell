@@ -10,12 +10,13 @@ GameMaker bytecode and resources were studied and reimplemented in C and C++ for
 the Amiga, and the port is tested against them. It keeps the original's well,
 art and palettes, and plays the sound effects on Paula.
 
-Current Amiga release: **0.1 (26.11.2026), an early alpha**.
+Current Amiga release: **0.2 (01.12.2026), an early alpha**.
 
-## What to expect from 0.1
+## What to expect from 0.2
 
-0.1 is the **world 1 slice**: the game from its start to the end of level 1-3.
-It is for people who want to try the port early and report what they find.
+0.2 is the **world 1 slice**: the game from its start to the end of level 1-3,
+now with world 1's gameplay and visuals complete. It is for people who want to
+try the port early and report what they find.
 
 - **In this version:** the menus and the garden, the style select with all five
   styles, gameplay with the world's enemies, guns, combos and gem high, the shops,
@@ -29,12 +30,6 @@ It is for people who want to try the port early and report what they find.
   slows down when the screen gets busy and in the side rooms. A faster processor
   helps. Full speed on a PAL Amiga is 50 updates a second, against the
   original's 60.
-- **Known problems:**
-  - the first level appears with a hard cut instead of the original's dithered
-    reveal;
-  - gems about to vanish can show as white outlines;
-  - with many shotgun pellets in the air at once, the game can stop: it has
-    room for 32 bullets.
 - **Testing:** on an emulated A1200 with 4 MB Fast RAM, and on a real A1200 with a
   68040 at 40 MHz ([video](https://www.youtube.com/watch?v=4q3sZ8uSJLg)).
 
