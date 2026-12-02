@@ -33,6 +33,10 @@ public:
     bool updateCopper(unsigned slot, const Frame& frame,
                       const Sprite& nullSprite, const Palette& palette);
     DownwellStyleCopperList& copper(unsigned slot) { return lists_[slot]; }
+    // W1.39: the second frame's Chip RAM (style select's own buffer: the
+    // HUD layer stays on screen), and the HUD layer its display shows.
+    void setSecondTarget(UBYTE* second);
+    void setHud(const UBYTE* hud) { if (hud_ != hud) { hud_ = hud; built_[0] = built_[1] = false; } }
 private:
     UBYTE* cache_;
     unsigned cacheBytes_;
@@ -42,6 +46,7 @@ private:
     bool preparing_ = false;
     AmigaStylePreparation preparation_;
     UBYTE* targets_[2];
+    const UBYTE* hud_ = nullptr;
     unsigned frameBytes_;
     AmigaSelectionLayer layers_[2];
     AmigaStyleDrawList drawList_;

@@ -49,7 +49,7 @@ bool AmigaStyleScene::prepareIcons(unsigned slot,int top,Frame& frame){
     }
     for(unsigned i=0;i<used;++i){const auto& c=drawList_.commands[commands[i]];const auto& icon=icons_[indices[i]];
         Sprite sprite(icon.data[slot],UWORD(icon.height));
-        sprite.setX(UWORD(amigaMenuDisplayHStart+c.x-icon.x));
+        sprite.setX(UWORD(downwellDisplayHStart+downwellPlayfieldX+c.x-icon.x));
         sprite.setY(UWORD(downwellDisplayVStart+c.y-top-icon.y));
         frame.sprites[used-1-i]=icon.data[slot];
     }
@@ -69,12 +69,20 @@ AmigaStyleScene::AmigaStyleScene(UBYTE* cache, unsigned cacheBytes,
       lists_{DownwellStyleCopperList(firstList,listWords,AmigaSelectionLayer::planeBytes),
              DownwellStyleCopperList(secondList,listWords,AmigaSelectionLayer::planeBytes)} {}
 
+void AmigaStyleScene::setSecondTarget(UBYTE* second) {
+    if (targets_[1] == second) return;
+    targets_[1] = second;
+    layers_[1].invalidate();
+    built_[1] = false;
+}
+
 bool AmigaStyleScene::beginPrepare(const UBYTE* pack,const UBYTE* end) {
     prepared_ = preparing_ = false;
     layers_[0].invalidate(); layers_[1].invalidate();
     built_[0] = built_[1] = false;
+    // The frames are bound by render(): the second is style select's own.
     if (!cache_ || cacheBytes_ < amigaStyleCacheBytes || !pack || !end ||
-        !targets_[0] || !targets_[1] || targets_[0]==targets_[1] || frameBytes_<AmigaSelectionLayer::bytes) return false;
+        frameBytes_<AmigaSelectionLayer::bytes) return false;
     pack_ = pack; end_ = end; preparation_ = {}; preparing_ = true;
 #ifndef DOWNWELL_REFERENCE_STYLE_SPRITES
     if(!bindIcons()){preparing_=false;return false;}
@@ -106,32 +114,48 @@ bool AmigaStyleScene::prepare(const UBYTE* pack,const UBYTE* end,bool borderPres
 bool AmigaStyleScene::render(unsigned slot, const AmigaSceneRuntime& scenes,
     Frame& frame) {
     frame = {};
-    if (!prepared_ || slot >= 2) return false;
+    if (!prepared_ || slot >= 2 || !targets_[slot] || targets_[0] == targets_[1]) return false;
     const int top=AmigaStyleDrawList::baseView-scenes.styleYOffset();
     if(top<0 || top>int(AmigaSelectionLayer::height-284) || !drawList_.build(scenes)) return false;
     const auto* border = cache_ + amigaStyleFrameBytes*2;
+    const UBYTE* const mask = scenes.styleDitherY() < 684 || scenes.styleSelected()
+        ? amigaStyleMask(cache_,scenes) : nullptr;
     DW_PROFILE_PHASE(profileStyleActors);
 #ifndef DOWNWELL_REFERENCE_STYLE_SPRITES
-    prepareIcons(slot,top,frame);
+    // W1.39: the sprites are above PF1, so while the reveal mask (PF1's
+    // BPL5) is up the carousel stays planar, under it.
+    if(!mask)prepareIcons(slot,top,frame);
 #endif
     unsigned painted=0;
-    if (!layers_[slot].render(targets_[slot],pack_,end_,drawList_.commands,drawList_.count,painted)) return false;
+    if (!layers_[slot].render(targets_[slot],pack_,end_,drawList_.commands,drawList_.count,painted)) { frame = {}; return false; }
     frame.paintedPixels = painted;
-    DW_PROFILE_PHASE(profileStyleDrain);
-    AmigaHardware::blitterDrain();
     frame.content = layers_[slot].view(unsigned(top));
     frame.border = border - scenes.styleTileY()*amigaStyleBytesPerRow;
-    frame.mask = scenes.styleDitherY() < 684 || scenes.styleSelected()
-        ? amigaStyleMask(cache_,scenes) : nullptr;
+    frame.mask = mask;
+    if (!frame.content) { frame = {}; return false; }
+    // W1.39: PF2 is the HUD, so the walls (the border's words 0 and 9:
+    // sprite 51 at x 0 and 160) are copied into PF1's own columns, which
+    // the content does not draw.
+    for (unsigned plane = 0; plane < 2; ++plane)
+        for (unsigned word = 0; word < 2; ++word) {
+            const unsigned at = word ? 18 : 0;
+            AmigaHardware::blitterGeneral({
+                reinterpret_cast<const UWORD*>(frame.border + plane * amigaStyleBorderPlaneBytes + at), nullptr, nullptr,
+                reinterpret_cast<UWORD*>(const_cast<UBYTE*>(frame.content) + plane * AmigaSelectionLayer::planeBytes + at),
+                WORD(amigaStyleBytesPerRow - 2), 0, 0, WORD(AmigaSelectionLayer::stride - 2),
+                0x09f0, 0, 0xffff, 0xffff, UWORD(amigaStyleHeight << 6 | 1)});
+        }
+    DW_PROFILE_PHASE(profileStyleDrain);
+    AmigaHardware::blitterDrain();
     return true;
 }
 
 bool AmigaStyleScene::updateCopper(unsigned slot, const Frame& frame,
     const Sprite& nullSprite, const Palette& palette) {
-    if (!prepared_ || slot >= 2 || !frame.content || !frame.border) return false;
+    if (!prepared_ || slot >= 2 || !frame.content || !hud_) return false;
     const auto* sprites=frame.hardware?frame.sprites:nullptr;
-    if (!(built_[slot] ? lists_[slot].update(frame.content,frame.mask,frame.border,sprites)
-          : lists_[slot].build(frame.content,frame.mask,nullSprite,palette,frame.border,sprites))) return false;
+    if (!(built_[slot] ? lists_[slot].update(frame.content,frame.mask,sprites)
+          : lists_[slot].build(frame.content,frame.mask,nullSprite,palette,hud_,sprites))) return false;
     built_[slot] = true;
     return true;
 }

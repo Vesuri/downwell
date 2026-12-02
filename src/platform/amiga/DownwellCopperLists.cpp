@@ -84,7 +84,7 @@ static bool buildNarrow(CopperList& list, const UBYTE* frame,
 }
 
 DownwellStyleCopperList::DownwellStyleCopperList(UWORD* words, unsigned capacityWords, unsigned framePlaneBytes)
-    : CopperList(words, capacityWords), frame0Offset_(0), frame1Offset_(0), maskOffset_(0), border0Offset_(0), border1Offset_(0), modeOffset_(0), framePlaneBytes_(framePlaneBytes)
+    : CopperList(words, capacityWords), frame0Offset_(0), frame1Offset_(0), maskOffset_(0), modeOffset_(0), framePlaneBytes_(framePlaneBytes)
 {
 }
 
@@ -112,29 +112,30 @@ bool DownwellSelectionCopperList::update(const UBYTE* border,const UBYTE* layer,
 }
 
 bool DownwellStyleCopperList::build(const UBYTE* frame, const UBYTE* mask,
-                                    const Sprite& nullSprite, const Palette& palette, const UBYTE* border,
+                                    const Sprite& nullSprite, const Palette& palette, const UBYTE* hud,
                                     const UWORD* const* sprites)
 {
-    // PF1: retained content on BPL1/3, temporary opaque-black high bit on
-    // BPL5. PF2: immutable scrolling border on BPL2/4. PF1 has priority.
-    // With carousel sprites, PF1 text and mask are also above all channels.
-    if (!border || !beginNarrowDisplay(*this, true) || !move(bplcon0, mask ? 0x5401 : 0x4401) ||
-        !move(bplcon1, 0) || !move(bplcon2, sprites?0x0020:0x0024) ||
-        !move(bpl1mod, amigaStyleBytesPerRow - 20) ||
-        !move(bpl2mod, amigaStyleBytesPerRow - 20)) return false;
-    frame0Offset_ = size();
+    // W1.39: gameplay's cropped display, so the HUD stays up. PF2 is the HUD
+    // layer as in gameplay, in front of everything; the well shows through
+    // its pen-0 aperture. PF1 is the retained 22-byte content (walls
+    // included) on BPL1/3 and the temporary opaque-black high bit on BPL5,
+    // fetched from five words before each row with a delay of 14 so its
+    // x 0 lands on the well's x 110; the fetch's other words lie under the
+    // HUD's opaque margins. Carousel sprites are above PF1.
+    if (!frame || !hud || !beginCroppedDisplay(*this) || !move(bplcon0, mask ? 0x5401 : 0x4401) ||
+        !move(bplcon1, styleScroll) || !move(bplcon2, 0x0044) ||
+        !move(bpl1mod, styleModulo) || !move(bpl2mod, downwellFetchModulo)) return false;
     modeOffset_ = moveOffset(bplcon0);
-    if (!pointer(bpl1pth, frame)) return false;
+    frame0Offset_ = size();
+    if (!pointer(bpl1pth, frame - styleLead)) return false;
     frame1Offset_ = size();
-    if (!pointer(bpl3pth, frame + framePlaneBytes_)) return false;
+    if (!pointer(bpl3pth, frame + framePlaneBytes_ - styleLead)) return false;
     maskOffset_ = size();
-    if (!pointer(bpl5pth, mask)) return false;
-    border0Offset_ = size();
-    if (!pointer(bpl2pth, border)) return false;
-    border1Offset_ = size();
-    if (!pointer(bpl4pth, border + amigaStyleBorderPlaneBytes)) return false;
-    spritesOffset_=size();priorityOffset_=moveOffset(bplcon2);nullSprite_=nullSprite.data();
-    spritePriority_=sprites!=nullptr;
+    if (!pointer(bpl5pth, mask ? mask - styleLead : frame)) return false;
+    hudOffset_ = size();
+    if (!pointer(bpl2pth, hud + downwellFetchCropBytes) ||
+        !pointer(bpl4pth, hud + downwellPlaneBytes + downwellFetchCropBytes)) return false;
+    spritesOffset_=size();nullSprite_=nullSprite.data();
     for(unsigned i=0;i<8;++i){
         spritePointers_[i]=sprites&&sprites[i]?sprites[i]:nullSprite_;
         if(!pointer(UWORD(spr1pth+4*i),spritePointers_[i]))return false;
@@ -144,9 +145,9 @@ bool DownwellStyleCopperList::build(const UBYTE* frame, const UBYTE* mask,
            move(color06, 0) && move(color07, 0) && finish();
 }
 
-bool DownwellStyleCopperList::update(const UBYTE* frame, const UBYTE* mask, const UBYTE* border,
-                                     const UWORD* const* sprites)
+bool DownwellStyleCopperList::update(const UBYTE* frame, const UBYTE* mask, const UWORD* const* sprites)
 {
+    if (!frame) return false;
     for(unsigned i=0;i<8;++i){
         const auto* next=sprites&&sprites[i]?sprites[i]:nullSprite_;
         if(next!=spritePointers_[i]){
@@ -154,16 +155,24 @@ bool DownwellStyleCopperList::update(const UBYTE* frame, const UBYTE* mask, cons
             spritePointers_[i]=next;
         }
     }
-    if(spritePriority_!=(sprites!=nullptr)){
-        if(!patchMove(priorityOffset_,sprites?0x0020:0x0024))return false;
-        spritePriority_=sprites!=nullptr;
-    }
-    return patchPointer(frame0Offset_, frame) &&
-           patchPointer(frame1Offset_, frame + framePlaneBytes_) &&
-           patchPointer(maskOffset_, mask) &&
-           patchPointer(border0Offset_, border) &&
-           patchPointer(border1Offset_, border + amigaStyleBorderPlaneBytes) &&
+    return patchPointer(frame0Offset_, frame - styleLead) &&
+           patchPointer(frame1Offset_, frame + framePlaneBytes_ - styleLead) &&
+           patchPointer(maskOffset_, mask ? mask - styleLead : frame) &&
            patchMove(modeOffset_, mask ? 0x5401 : 0x4401);
+}
+
+bool downwellBuildHudHold(CopperList& list, const UBYTE* hud,
+                          const Sprite& nullSprite, const Palette& palette)
+{
+    // W1.39: gameplay's cropped display of a HUD layer alone. PF2 in front;
+    // PF1 fetches the same planes, so the HUD's pen-0 well shows colour 0.
+    const UBYTE* planes = hud + downwellFetchCropBytes;
+    return hud && beginCroppedDisplay(list) && list.move(bplcon0, 0x4401) &&
+           list.move(bplcon1, 0) && list.move(bplcon2, 0x0044) &&
+           list.move(bpl1mod, downwellFetchModulo) && list.move(bpl2mod, downwellFetchModulo) &&
+           list.pointer(bpl1pth, planes) && list.pointer(bpl3pth, planes + downwellPlaneBytes) &&
+           list.pointer(bpl2pth, planes) && list.pointer(bpl4pth, planes + downwellPlaneBytes) &&
+           hideSprites(list, nullSprite) && list.setPalette(palette) && list.finish();
 }
 
 DownwellGameplayCopperList::DownwellGameplayCopperList(

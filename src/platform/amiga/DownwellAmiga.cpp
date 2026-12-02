@@ -2629,7 +2629,10 @@ __attribute__((noinline)) static int runDownwell(void) {
     alignas(AmigaStyleScene) static UBYTE styleStorage[sizeof(AmigaStyleScene)];
     auto& styleScene = *new (styleStorage) AmigaStyleScene(memory.sceneCache(), sceneCacheBytes,
         memory.copper(), memory.copper() + downwellCopperWords, downwellCopperWords,
-        memory.game(), memory.hud(), downwellLayerBytes);
+        memory.game(), nullptr, downwellLayerBytes);
+    // W1.39: the HUD layer stays on screen through style select (PF2); the
+    // second frame is Chip of style select's own, from entry to exit.
+    styleScene.setHud(memory.hud());
 #if defined(DOWNWELL_SKIP_INTRO) && !defined(DOWNWELL_SKIP_TO_GAME)
     if (!styleScene.prepare(frontPack, frontPackEnd)) {
         platform.restore();
@@ -2907,6 +2910,7 @@ __attribute__((noinline)) static int runDownwell(void) {
     int gardenShownAmmo = -1, gardenShownCapacity = -1, gardenShownHealth = -1;
     // W1.33: splash stage 6's undithered HUD layer (Fast), until the menu.
     UBYTE* splashHudPristine = nullptr;
+    bool styleHudHeld = false; // W1.39: style select's entry from a held HUD
     // pristine: splash stage 6's HUD picture, already on screen (W1.33).
     const auto enterGardenDisplay=[&](const UBYTE* pristine)->bool{
         GameplayWorld* world=scenes.gardenWorld();
@@ -2950,20 +2954,47 @@ __attribute__((noinline)) static int runDownwell(void) {
         gameplayScene.invalidate();
         return true;
     };
-    const auto leaveGardenDisplay=[&](){
+    // W1.39: style select's garden successor publishes its own list over
+    // the garden's; once that list is live (the next style frame), the
+    // garden's frames and HUD pack go.
+    const auto retireGardenDisplay=[&](){
         if(!gardenChip)return;
-        // Retire the garden's DMA before its frames and HUD pack go.
-        splashBlankList.reset();
-        splashBlankList.move(bplcon0, 0);
-        for (unsigned channel = 0; channel < 8; ++channel) splashBlankList.showSprite(channel, nullSprite);
-        splashBlankList.finish();
-        platform.publish(splashBlankList);
-        platform.waitVblank();
         AmigaHardware::blitterDrain();
         activeHudPack=activeHudPackEnd=nullptr;
         hudText.release();
         gameplayScene.invalidate();
         FreeMem(gardenChip,gardenChipBytes);gardenChip=nullptr;
+    };
+    // W1.39: style select's second frame, and a Chip copy of the shown HUD
+    // layer held on gameplay's display while a scene's own is prepared
+    // (style select's from gameplay, gameplay's from style select). The
+    // copy goes at the first display fence after another list is live.
+    UBYTE* styleFrameChip = nullptr;
+    UBYTE* hudHoldChip = nullptr;
+    const auto holdHud=[&]()->bool{
+        AmigaHardware::blitterDrain();
+        if(!hudHoldChip&&!(hudHoldChip=static_cast<UBYTE*>(AllocMem(downwellLayerBytes,MEMF_CHIP))))return false;
+        memcpy(hudHoldChip,memory.hud(),downwellLayerBytes);
+        if(!downwellBuildHudHold(splashBlankList,hudHoldChip,nullSprite,palette))return false;
+        platform.publish(splashBlankList);
+        platform.waitVblank();
+        return true;
+    };
+    // W1.39: style select's HUD: the well empty (PF1 shows through), and,
+    // after a results screen drew over the layer, its margins' opaque black.
+    const auto clearHudWell=[&](bool margins){
+        AmigaHardware::blitterDrain();
+        UBYTE* const saved=renderer.target;
+        renderer.target=renderer.hud;
+        amigaRendererClearClipRect(&renderer);
+        if(margins){
+            amigaRendererFillRect(&renderer,0,0,downwellPlayfieldX,downwellDisplayHeight,3);
+            amigaRendererFillRect(&renderer,downwellPlayfieldX+downwellPlayfieldWidth,0,
+                downwellVisibleWidth-downwellPlayfieldX-downwellPlayfieldWidth,downwellDisplayHeight,3);
+        }
+        amigaRendererFillRect(&renderer,downwellPlayfieldX,0,downwellPlayfieldWidth,downwellDisplayHeight,0);
+        renderer.target=saved;
+        AmigaHardware::blitterDrain();
     };
     const auto renderGardenFrame=[&](unsigned back,bool entry)->bool{
         GameplayWorld* world=scenes.gardenWorld();
@@ -3193,6 +3224,11 @@ __attribute__((noinline)) static int runDownwell(void) {
             // Only now may another overlay overwrite an entry cover's DMA bank.
             if(residentCover==ResidentCover::entry&&gameplayScene.coverDetached())
                 residentCover=ResidentCover::none;
+            // W1.39: the latest list is live; if it is not the hold, its copy
+            // of the HUD is no longer read.
+            if(hudHoldChip&&platform.publishedCopper()!=splashBlankList.data()){
+                FreeMem(hudHoldChip,downwellLayerBytes);hudHoldChip=nullptr;
+            }
         };
 #ifndef DOWNWELL_REPLAY_VERIFY
         {
@@ -3364,13 +3400,20 @@ __attribute__((noinline)) static int runDownwell(void) {
                     activeHudPack=activeHudPackEnd=nullptr;
                     // Gameplay reused the intro storage. Retire all DMA before
                     // rebuilding either destination; never draw over a live ring.
-                    splashBlankList.reset();
-                    splashBlankList.move(bplcon0, 0);
-                    for (unsigned channel = 0; channel < 8; ++channel)
-                        splashBlankList.showSprite(channel, nullSprite);
-                    splashBlankList.finish();
-                    platform.publish(splashBlankList);
-                    platform.waitVblank();
+                    // W1.39: style select keeps gameplay's shown HUD up.
+                    styleHudHeld = presentedScene == AmigaScene::styleSelect &&
+                        platform.publishedCopper() == gameplayScene.copper(front).data();
+                    if (styleHudHeld) {
+                        if (!holdHud()) { exitCode=downwellGameplayFailed(__LINE__); break; }
+                    } else {
+                        splashBlankList.reset();
+                        splashBlankList.move(bplcon0, 0);
+                        for (unsigned channel = 0; channel < 8; ++channel)
+                            splashBlankList.showSprite(channel, nullSprite);
+                        splashBlankList.finish();
+                        platform.publish(splashBlankList);
+                        platform.waitVblank();
+                    }
                     AmigaHardware::blitterDrain();
                     overlayBank.release();
                     gDownwellResultsPack = gDownwellShopPack = nullptr;
@@ -3422,9 +3465,19 @@ __attribute__((noinline)) static int runDownwell(void) {
                     }
                 }
                 if (presentationChanged && presentedScene == AmigaScene::styleSelect) {
-                    if (priorPresentedScene == AmigaScene::menu) leaveGardenDisplay();
+                    // W1.39: the garden's (or the HUD hold's) list stays up
+                    // until style select publishes its own.
+                    const bool gardenHud = priorPresentedScene == AmigaScene::menu;
                     entryHudReady=false;
                     activeHudPack=activeHudPackEnd=nullptr;
+                    if (!styleFrameChip &&
+                        !(styleFrameChip = static_cast<UBYTE*>(AllocMem(downwellLayerBytes, MEMF_CHIP)))) {
+                        exitCode=downwellGameplayFailed(__LINE__); break;
+                    }
+                    styleScene.setSecondTarget(styleFrameChip);
+                    gameplayScene.invalidate();
+                    clearHudWell(!gardenHud && !styleHudHeld);
+                    styleHudHeld = false;
                     // These framebuffers and copper slots may contain gameplay,
                     // even when the new selection matches the last visit exactly.
                     // Garden prepared the immutable border/masks on entry and
@@ -3462,6 +3515,9 @@ __attribute__((noinline)) static int runDownwell(void) {
                             !gameplayScene.mask(back, nullptr)) { exitCode=downwellGameplayFailed(__LINE__); break; }
                         if(!encounterFrame.publishable())break;
                         platform.publish(gameplayScene.copper(back));
+#ifdef DOWNWELL_SCENE_VERIFY
+                        expectedSplashCopper = gameplayScene.copper(back).data();
+#endif
                         front = back;
                         if (presentationChanged) platform.waitVblank();
                     }
@@ -3512,13 +3568,22 @@ __attribute__((noinline)) static int runDownwell(void) {
                     // Retire intro DMA before reusing its cache as display rings.
                     // Front art is not resident in gameplay; its region is free.
                     frontPack = frontPackEnd = nullptr;
-                    splashBlankList.reset();
-                    splashBlankList.move(bplcon0, 0);
-                    for (unsigned channel = 0; channel < 8; ++channel)
-                        splashBlankList.showSprite(channel, nullSprite);
-                    splashBlankList.finish();
-                    platform.publish(splashBlankList);
-                    platform.waitVblank();
+                    if (priorPresentedScene == AmigaScene::styleSelect) {
+                        // W1.39: the HUD stays up while the run is prepared.
+                        if (!holdHud()) { exitCode=downwellGameplayFailed(__LINE__); break; }
+                    } else {
+                        splashBlankList.reset();
+                        splashBlankList.move(bplcon0, 0);
+                        for (unsigned channel = 0; channel < 8; ++channel)
+                            splashBlankList.showSprite(channel, nullSprite);
+                        splashBlankList.finish();
+                        platform.publish(splashBlankList);
+                        platform.waitVblank();
+                    }
+                    if (styleFrameChip) {
+                        styleScene.setSecondTarget(nullptr);
+                        FreeMem(styleFrameChip, downwellLayerBytes); styleFrameChip = nullptr;
+                    }
                     DW_PROFILE_PHASE(profileEntryFields);
 #ifdef DOWNWELL_SCENE_COLLISION_BACKEND
                     if(!encounterResources.acquire(platform)||!encounterResources.bind(encounterFrame)){exitCode=downwellGameplayFailed(__LINE__);break;}
@@ -3785,6 +3850,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                 }
                 if (presentedScene == AmigaScene::styleSelect) {
                     if(!encounterFrame.beginDraw())break;
+                    if (!presentationChanged) retireGardenDisplay();
                     AmigaStyleScene::Frame style;
                     if (!styleScene.render(back, scenes, style))
                         break;
@@ -5035,6 +5101,8 @@ __attribute__((noinline)) static int runDownwell(void) {
     soundBanks.release();
     platform.restore();
     if (gardenChip) FreeMem(gardenChip, gardenChipBytes);
+    if (styleFrameChip) FreeMem(styleFrameChip, downwellLayerBytes);
+    if (hudHoldChip) FreeMem(hudHoldChip, downwellLayerBytes);
     if (splashHudPristine) FreeMem(splashHudPristine, downwellLayerBytes);
     memory.release();
 #ifdef DOWNWELL_CLEAR_VERIFY

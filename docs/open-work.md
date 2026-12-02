@@ -145,13 +145,6 @@ route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 
 Reported from the Amiga (2.12.2026, after 0.2):
 
-- **W1.39 HUD through the well and style select.** Jumping into the well
-  must keep the HUD on screen throughout, style select included, with no
-  blank frames between scenes. Style select borrows the HUD layer
-  (`memory.hud()`) as its second frame and shows a narrow display without
-  PF2 HUD, and the garden-to-style and style-to-gameplay handoffs publish
-  `splashBlankList`. In the original objControlerN draws the GUI around the
-  application surface in every room.
 - **W1.41 Leaving a side room.** The time shards (`fxTimeShard` 238, up
   to 20) that fall out of the room after time resumes cost about 17 ms of a
   55 ms update on the A1200 (route `world-one` updates 1480-1484, traced with

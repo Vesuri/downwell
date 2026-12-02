@@ -105,22 +105,31 @@ public:
                    const Palette& palette);
 };
 
+// W1.39: a HUD layer on gameplay's display with the well empty, held while
+// a scene's own display is prepared.
+bool downwellBuildHudHold(CopperList& list, const UBYTE* hud,
+                          const Sprite& nullSprite, const Palette& palette);
+
 class DownwellStyleCopperList : public CopperList {
 public:
     DownwellStyleCopperList(UWORD* words, unsigned capacityWords,
                            unsigned framePlaneBytes = amigaStylePlaneBytes);
+    // frame and mask: 22-byte rows whose x 0 is the well's x 0; hud: the
+    // shown HUD layer (PF2, as in gameplay).
     bool build(const UBYTE* frame, const UBYTE* mask,
-               const Sprite& nullSprite, const Palette& palette, const UBYTE* border = 0,
+               const Sprite& nullSprite, const Palette& palette, const UBYTE* hud,
                const UWORD* const* sprites = nullptr);
-    bool update(const UBYTE* frame, const UBYTE* mask, const UBYTE* border = 0,
-                const UWORD* const* sprites = nullptr);
+    bool update(const UBYTE* frame, const UBYTE* mask, const UWORD* const* sprites = nullptr);
+    // PF1 starts five words before the content's row (logical x 16 + 80)
+    // and is delayed 14 pixels: content x 0 at logical x 110.
+    static constexpr unsigned styleLead = 10, styleScroll = 0x000e;
+    static constexpr UWORD styleModulo = UWORD(22 - 2 * downwellFetchWords);
 private:
-    unsigned frame0Offset_, frame1Offset_, maskOffset_, border0Offset_, border1Offset_, modeOffset_;
+    unsigned frame0Offset_, frame1Offset_, maskOffset_, hudOffset_ = 0, modeOffset_;
     unsigned framePlaneBytes_;
-    unsigned spritesOffset_=0,priorityOffset_=0;
+    unsigned spritesOffset_=0;
     const UWORD* nullSprite_=nullptr;
     const UWORD* spritePointers_[8]{};
-    bool spritePriority_=false;
 };
 
 #endif

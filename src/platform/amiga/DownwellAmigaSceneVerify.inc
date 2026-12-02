@@ -425,20 +425,23 @@ static void exposeGameplayFrame(const AmigaMemory& memory, const Bitmap& display
                     ++gDownwellStyleReferenceFrames;
                     UBYTE* styleComposite = memory.sceneCache() + amigaStyleFrameBytes;
                     const UBYTE* referenceBorder = memory.sceneCache() + amigaStyleFrameBytes * 2 - scenes.styleTileY() * amigaStyleBytesPerRow;
+                    // W1.39: PF1 is the whole picture: the walls are copied into
+                    // the frame's own columns (PF2 is the HUD), so the frame
+                    // must equal the reference's content over its border.
+                    (void)referenceBorder;
                     for (unsigned byte = 0; byte < amigaStylePlaneBytes; ++byte) {
-                        const UBYTE occupied = styleFrame[byte] | styleFrame[byte + AmigaSelectionLayer::planeBytes];
-                        styleComposite[byte] = styleFrame[byte] | (referenceBorder[byte] & ~occupied);
-                        styleComposite[byte + amigaStylePlaneBytes] = styleFrame[byte + AmigaSelectionLayer::planeBytes] |
-                            (referenceBorder[byte + amigaStyleBorderPlaneBytes] & ~occupied);
+                        styleComposite[byte] = styleFrame[byte];
+                        styleComposite[byte + amigaStylePlaneBytes] = styleFrame[byte + AmigaSelectionLayer::planeBytes];
                     }
                     // Verification-only hardware compositor: read the actual
-                    // DMA headers/art, lower channel first in front, below PF1
-                    // text. The separate reveal mask is checked by captures.
+                    // DMA headers/art, lower channel first in front, above PF1
+                    // (gameplay's priorities, under the HUD). The separate
+                    // reveal mask is checked by captures.
                     if(style.hardware)for(int channel=7;channel>=0;--channel){
                         const auto* p=reinterpret_cast<const UBYTE*>(style.sprites[channel]);
                         if(!p)continue;
                         const int startY=p[0]+((p[3]&4)<<6),stopY=p[2]+((p[3]&2)<<7);
-                        const int left=p[1]*2+(p[3]&1)-amigaMenuDisplayHStart;
+                        const int left=p[1]*2+(p[3]&1)-(downwellDisplayHStart+downwellPlayfieldX);
                         for(int y=0;y<stopY-startY;++y)for(int x=0;x<16;++x){
                             const unsigned lo=unsigned(p[4+y*4])*256+p[5+y*4];
                             const unsigned hi=unsigned(p[6+y*4])*256+p[7+y*4];
@@ -446,7 +449,6 @@ static void exposeGameplayFrame(const AmigaMemory& memory, const Bitmap& display
                             const int dx=left+x,dy=startY-downwellDisplayVStart+y;
                             if(!pen||dx<0||dx>=160||dy<0||dy>=284)continue;
                             const unsigned at=dy*amigaStyleBytesPerRow+dx/8,bit=128u>>(dx&7);
-                            if((styleFrame[at]|styleFrame[at+AmigaSelectionLayer::planeBytes])&bit)continue;
                             for(unsigned plane=0;plane<2;++plane){
                                 auto& b=styleComposite[at+plane*amigaStylePlaneBytes];
                                 b=UBYTE((b&~bit)|((pen&(1u<<plane))?bit:0));
@@ -465,7 +467,11 @@ static void exposeGameplayFrame(const AmigaMemory& memory, const Bitmap& display
                         const auto& copper=styleScene.copper(back);
                         const auto* words=copper.data();
                         const unsigned priority=copper.moveOffset(bplcon2);
-                        if(words[priority+1]!=(style.hardware?0x0020:0x0024))
+                        if(words[priority+1]!=0x0044)
+                            ++gDownwellStyleReferenceFailures;
+                        // W1.39: PF2 is the shown HUD layer, as in gameplay.
+                        const unsigned hud=copper.moveOffset(bpl2pth);
+                        if(((ULONG(words[hud+1])<<16)|words[hud+3])!=ULONG(memory.hud()+downwellFetchCropBytes))
                             ++gDownwellStyleReferenceFailures;
                         for(unsigned channel=0;channel<8;++channel){
                             const unsigned reg=spr1pth+channel*4,at=copper.moveOffset(reg);

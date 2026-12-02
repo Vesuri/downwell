@@ -24,7 +24,7 @@ DownwellStyleCopperList::DownwellStyleCopperList(UWORD* words,unsigned capacity,
 bool DownwellStyleCopperList::build(const UBYTE*,const UBYTE*,const Sprite&,const Palette&,const UBYTE*,const UWORD* const*) {
     ++builds; return copperOK;
 }
-bool DownwellStyleCopperList::update(const UBYTE*,const UBYTE*,const UBYTE*,const UWORD* const*) {
+bool DownwellStyleCopperList::update(const UBYTE*,const UBYTE*,const UWORD* const*) {
     ++patches; return copperOK;
 }
 bool amigaBuildStyleBorderPart(const UBYTE*,const UBYTE*,UBYTE*,AmigaStylePreparation& state) {
@@ -39,6 +39,8 @@ bool AmigaSelectionLayer::render(UBYTE* target,const UBYTE*,const UBYTE*,const C
     return renderOK;
 }
 void AmigaHardware::blitterDrain() {}
+static unsigned wallBlits;
+void AmigaHardware::blitterGeneral(const GeneralBlit&) { ++wallBlits; }
 int main() {
     std::vector<UBYTE> cache(amigaStyleCacheBytes);
     std::vector<UBYTE> canvases(AmigaSelectionLayer::bytes*2);
@@ -50,6 +52,7 @@ int main() {
     assert(runtime.enterResultsDestination(downwell::ResultsDestination::styleSelect));
     AmigaStyleScene scene(cache.data(),cache.size(),words[0],words[1],400,
         canvases.data(),canvases.data()+AmigaSelectionLayer::bytes,AmigaSelectionLayer::bytes);
+    std::vector<UBYTE> hud(64);
     AmigaStyleScene::Frame frame;
     assert(!scene.render(0,runtime,frame));
     assert(!scene.updateCopper(0,frame,sprite,palette));
@@ -66,6 +69,12 @@ int main() {
     assert(scene.preparePart()&&preparations==1); // completed service is a no-op
     assert(!scene.render(2,runtime,frame));
     assert(!scene.updateCopper(2,frame,sprite,palette));
+    // W1.39: the list shows the HUD layer; none bound, none built.
+    assert(scene.render(0,runtime,frame)&&!scene.updateCopper(0,frame,sprite,palette)&&builds==0);
+    assert(wallBlits==4); // both walls, both planes
+    scene.setHud(hud.data());
+    scene.prepare(art,art+20,true);
+    freshFrames=retainedFrames=0;
     for(unsigned round=0;round<3;++round) for(unsigned slot=0;slot<2;++slot) {
         assert(scene.render(slot,runtime,frame));
         assert(frame.content==canvases.data()+slot*AmigaSelectionLayer::bytes+
@@ -124,6 +133,12 @@ int main() {
     assert(!shortCanvas.prepare(art,art+20));
     AmigaStyleScene aliased(cache.data(),cache.size(),words[0],words[1],400,
         canvases.data(),canvases.data(),AmigaSelectionLayer::bytes);
-    assert(!aliased.prepare(art,art+20));
+    aliased.setHud(hud.data());
+    assert(aliased.prepare(art,art+20)&&!aliased.render(0,runtime,frame)&&!aliased.render(1,runtime,frame));
+    // W1.39: the second frame is bound for style select's visit only.
+    aliased.setSecondTarget(nullptr);
+    assert(aliased.render(0,runtime,frame)&&!aliased.render(1,runtime,frame));
+    aliased.setSecondTarget(canvases.data()+AmigaSelectionLayer::bytes);
+    assert(aliased.render(1,runtime,frame)&&aliased.updateCopper(1,frame,sprite,palette));
     std::puts("Style scene owns alternating frames/lists, resets on re-entry and propagates failures");
 }

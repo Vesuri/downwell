@@ -91,9 +91,12 @@ def main():
             if reg == 0xffff: break
             registers[reg] = value
         assert registers[0x100] == 0x5401  # BPL5 is the temporary mask
-        assert not registers[0x104] & 0x40  # PF1 in front
+        # W1.39: gameplay's priorities: the HUD (PF2) in front, sprites over PF1.
+        assert registers[0x104] == 0x0044
+        assert registers[0x102] == 0x000E  # PF1's x 0 at the well's x 110
         assert all(registers[0x180 + color * 2] == 0 for color in range(4, 8))
-        assert registers[0x108] == registers[0x10a] == 2
+        assert registers[0x108] == (22 - 42) & 0xFFFF  # 22-byte rows, 21-word fetch
+        assert registers[0x10a] == 6
         print("Amiga DMA mask and dual-playfield Copper configuration match")
 
 
