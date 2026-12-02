@@ -2907,7 +2907,8 @@ __attribute__((noinline)) static int runDownwell(void) {
     int gardenShownAmmo = -1, gardenShownCapacity = -1, gardenShownHealth = -1;
     // W1.33: splash stage 6's undithered HUD layer (Fast), until the menu.
     UBYTE* splashHudPristine = nullptr;
-    const auto enterGardenDisplay=[&]()->bool{
+    // pristine: splash stage 6's HUD picture, already on screen (W1.33).
+    const auto enterGardenDisplay=[&](const UBYTE* pristine)->bool{
         GameplayWorld* world=scenes.gardenWorld();
         if(!world)return false;
         if(!gardenChip&&!(gardenChip=static_cast<UBYTE*>(AllocMem(gardenChipBytes,MEMF_CHIP|MEMF_CLEAR))))return false;
@@ -2930,10 +2931,19 @@ __attribute__((noinline)) static int runDownwell(void) {
         memcpy(effectStamps,effectStampTable.data+AmigaEffectStampBank::payloadOffset,effectPayloadBytes);
         if(effectAssets.shade()&&!copyShade())return false;
         AmigaEffectSurface::resetMirrors();
-        ammoHud.invalidate();healthHud.invalidate();invalidateHudText(true);
-        amigaRendererClearClipRect(&renderer); // the HUD layer
-        amigaRendererFillRect(&renderer,0,0,downwellVisibleWidth,downwellDisplayHeight,0);
-        buildHudPicture(&renderer,world);
+        if(pristine){
+            // The menu after stage 6: the shown HUD is this picture, its
+            // dither perhaps cut short. Finish it in the fade's own order
+            // (rows top down, both planes) instead of clearing and
+            // redrawing the layer on screen.
+            static const UBYTE whole[8]={};
+            AmigaGardenComposite::ditherHud(memory.hud(),pristine,whole,2,downwellDisplayHeight);
+        }else{
+            ammoHud.invalidate();healthHud.invalidate();invalidateHudText(true);
+            amigaRendererClearClipRect(&renderer); // the HUD layer
+            amigaRendererFillRect(&renderer,0,0,downwellVisibleWidth,downwellDisplayHeight,0);
+            buildHudPicture(&renderer,world);
+        }
         gardenShownAmmo=world->player().ammo();gardenShownCapacity=world->player().ammoCapacity();
         gardenShownHealth=world->health();
         gardenEffectsDone=false;
@@ -3406,8 +3416,9 @@ __attribute__((noinline)) static int runDownwell(void) {
                             if(fresh)FreeMem(fresh,bytes);
                         }
 #endif
+                        const bool entered = enterGardenDisplay(splashHudPristine);
                         if (splashHudPristine) { FreeMem(splashHudPristine, downwellLayerBytes); splashHudPristine = nullptr; }
-                        if (!enterGardenDisplay()) { exitCode=downwellGameplayFailed(__LINE__); break; }
+                        if (!entered) { exitCode=downwellGameplayFailed(__LINE__); break; }
                     }
                 }
                 if (presentationChanged && presentedScene == AmigaScene::styleSelect) {
@@ -3429,7 +3440,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                     // garden's display and art come up here, not at menu.
                     if(!encounterFrame.beginDraw())break;
                     if (presentationChanged) {
-                        if (!gardenDitherReady || !enterGardenDisplay()) { exitCode=downwellGameplayFailed(__LINE__); break; }
+                        if (!gardenDitherReady || !enterGardenDisplay(nullptr)) { exitCode=downwellGameplayFailed(__LINE__); break; }
                         AmigaHardware::blitterDrain();
                         if (!splashHudPristine &&
                             !(splashHudPristine = static_cast<UBYTE*>(AllocMem(downwellLayerBytes, MEMF_ANY)))) {
