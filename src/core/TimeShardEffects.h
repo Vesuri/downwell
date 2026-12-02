@@ -149,10 +149,19 @@ public:
     }
     template<class Random,class Meeting,class Outside>
     bool step(Phase phase,bool stopped,Random& random,Meeting meeting,Outside outside){
+        return step(phase,stopped,random,meeting,outside,NoRegion{});
+    }
+    // W1.41: Region(handle, effect, left, top, right, bottom, touched), one
+    // meeting for a box of positions (TimeShardParticle). The population
+    // each Step reads is counted once per phase, then kept as Steps destroy.
+    template<class Random,class Meeting,class Outside,class Region>
+    bool step(Phase phase,bool stopped,Random& random,Meeting meeting,Outside outside,Region region){
         if(!succeeded_)return false;
+        unsigned alive=size();
         for(unsigned i=0;i<count_;++i){auto& slot=slots_[order_[i]];
             if(slot.handle>phase.newest || slot.effect.destroyRequested)continue;
-            if(!stepOne(slot,nullptr,stopped,random,meeting,outside))return false;
+            if(!stepOne(slot,nullptr,stopped,random,meeting,outside,region,&alive))return false;
+            if(slot.effect.destroyRequested)--alive;
         }
         return deferCleanup_||retireRequested();
     }
@@ -163,7 +172,7 @@ public:
         for(unsigned i=0;i<count_;++i){auto& slot=slots_[order_[i]];
             if(slot.handle!=handle)continue;
             if(slot.sourceId!=id||slot.effect.destroyRequested){succeeded_=false;return false;}
-            return stepOne(slot,&alarms,stopped,random,meeting,outside);
+            return stepOne(slot,&alarms,stopped,random,meeting,outside,NoRegion{},nullptr);
         }
         succeeded_=false;return false;
     }
@@ -251,22 +260,38 @@ private:
         }
         return 0;
     }
-    template<class Random,class Meeting,class Outside>
-    bool stepOne(Slot& slot,const AlarmBank* alarms,bool stopped,Random& random,Meeting meeting,Outside outside){
+    struct NoRegion{};
+    // The effect's own Step without a box (TimeShardAnimation has none).
+    template<class Random,class M,class C,class O,class D>
+    static bool stepWith(Slot& slot,bool stopped,Random& random,M meet,C count,O out,D destroy,NoRegion){
+        return slot.effect.step(stopped,random,meet,count,out,destroy);
+    }
+    template<class Random,class M,class C,class O,class D,class Region>
+    static bool stepWith(Slot& slot,bool stopped,Random& random,M meet,C count,O out,D destroy,Region region){
+        return slot.effect.step(stopped,random,meet,count,out,destroy,
+            [&](auto left,auto top,auto right,auto bottom,bool& touched){
+                return region(slot.handle,static_cast<const Effect&>(slot.effect),left,top,right,bottom,touched);
+            });
+    }
+    template<class Random,class Meeting,class Outside,class Region>
+    bool stepOne(Slot& slot,const AlarmBank* alarms,bool stopped,Random& random,Meeting meeting,Outside outside,
+                 Region region,const unsigned* alive){
         bool eligible=true;if(!eventEligible(slot,eligible))return false;
         if(!eligible)return true;
         if(alarms){
             slot.effect.alarm0=alarms->get(0);slot.effect.alarm1=alarms->get(1);slot.effect.alarm2=alarms->get(2);
         }
-        if(!slot.effect.step(stopped,random,
-            [&](auto x,auto y,bool& hit){return meeting(slot.handle,static_cast<const Effect&>(slot.effect),x,y,hit);},
-            [&](){
-                unsigned count=size();
-                if(population_&&(!population_(context_,count)||count>0x7fffffffu))return -1;
-                return static_cast<int>(count);
-            },[&](const auto& effect,bool& retire){return outside(slot.handle,effect,retire);},
-            [&](){return !destroyed_||destroyed_(context_,slot.handle,slot.sourceId,slot.effect);})||
-           (step_&&!step_(context_,slot.handle,slot.sourceId,slot.effect))){succeeded_=false;return false;}
+        auto meet=[&](auto x,auto y,bool& hit){return meeting(slot.handle,static_cast<const Effect&>(slot.effect),x,y,hit);};
+        // size() at the Step's count: the phase's survivors less this
+        // effect if its Step has just destroyed it.
+        auto count=[&](){
+            unsigned count=alive?*alive-(slot.effect.destroyRequested?1u:0u):size();
+            if(population_&&(!population_(context_,count)||count>0x7fffffffu))return -1;
+            return static_cast<int>(count);
+        };
+        auto out=[&](const auto& effect,bool& retire){return outside(slot.handle,effect,retire);};
+        auto destroy=[&](){return !destroyed_||destroyed_(context_,slot.handle,slot.sourceId,slot.effect);};
+        if(!stepWith(slot,stopped,random,meet,count,out,destroy,region)||(step_&&!step_(context_,slot.handle,slot.sourceId,slot.effect))){succeeded_=false;return false;}
         return true;
     }
     bool advanceImage(Slot& slot){

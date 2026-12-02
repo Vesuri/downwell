@@ -74,6 +74,7 @@ int main(){
         std::printf("Q16 mask bounds: %u positions round as their edges do\n",checked);check(checked>=3*80*7);
     }
     unsigned bursts=0,shards=0,steps=0,pixelDifferences=0,streamsParted=0,meetings=0,hits=0,timed=0;
+    unsigned boxMeetings=0,boxQueries=0,boxClear=0; // W1.41: the same Steps with one box meeting
     std::int32_t worstVelocity=0;
     for(unsigned seed=0;seed<512;++seed){
         downwell::GameMakerRandom referenceRandom(seed),fixedRandom(seed),place(seed+9000);
@@ -112,12 +113,14 @@ int main(){
         // Step them side by side (one at a time keeps both RNG streams aligned).
         for(unsigned i=0;i<3;++i){
             auto& a=*r[i];auto& b=*f[i];
+            downwell::TimeShardParticle c=b;
             for(unsigned tick=0;tick<80&&!a.destroyRequested;++tick){
-                check(a.advanceImage()&&b.advanceImage());
-                for(unsigned k=0;k<3;++k){a.advanceAlarm(k);b.advanceAlarm(k);}
+                check(a.advanceImage()&&b.advanceImage()&&c.advanceImage());
+                for(unsigned k=0;k<3;++k){a.advanceAlarm(k);b.advanceAlarm(k);c.advanceAlarm(k);}
                 if(a.destroyRequested||b.destroyRequested){check(a.destroyRequested==b.destroyRequested);break;}
                 const auto count=[]{return 3;};
                 const auto outside=[](const auto&,bool& retire){retire=false;return true;};
+                downwell::GameMakerRandom boxRandom=fixedRandom;
                 check(a.step(false,referenceRandom,[&](N x,N y,bool& hit){
                     downwell::ContactBounds bounds;
                     if(!downwell::CurrencyCollisionBounds::calculateMask(mask,x,y,bounds))return false;
@@ -128,6 +131,22 @@ int main(){
                     if(!downwell::CurrencyCollisionBounds::calculateMaskQ16(mask,x,y,bounds))return false;
                     hit=overlaps(bounds);++meetings;hits+=hit;return true;
                 },count,outside,[]{return true;}));
+                // W1.41: one meeting over the probes' box answers them all
+                // when it touches nothing; the shard and its RNG draws match.
+                check(c.step(false,boxRandom,[&](std::int32_t x,std::int32_t y,bool& hit){
+                    downwell::ContactBounds bounds;
+                    if(!downwell::CurrencyCollisionBounds::calculateMaskQ16(mask,x,y,bounds))return false;
+                    hit=overlaps(bounds);++boxMeetings;return true;
+                },count,outside,[]{return true;},[&](std::int32_t left,std::int32_t top,std::int32_t right,std::int32_t bottom,bool& touched){
+                    downwell::ContactBounds first,last;
+                    if(!downwell::CurrencyCollisionBounds::calculateMaskQ16(mask,left,top,first)||
+                       !downwell::CurrencyCollisionBounds::calculateMaskQ16(mask,right,bottom,last))return false;
+                    first.right=last.right;first.bottom=last.bottom;
+                    touched=overlaps(first);++boxQueries;boxClear+=!touched;return true;
+                }));
+                check(boxRandom.drawCount()==fixedRandom.drawCount()&&c.x16==b.x16&&c.y16==b.y16&&c.xsp==b.xsp&&
+                      c.ysp==b.ysp&&c.x.v==b.x.v&&c.y.v==b.y.v&&c.imageSpeed.bits==b.imageSpeed.bits&&
+                      c.destroyRequested==b.destroyRequested&&c.dflash==b.dflash);
                 if(referenceRandom.drawCount()!=fixedRandom.drawCount()){++streamsParted;i=3;break;}
                 ++steps;timed+=b.timed;
                 const int ax=pixel(a.x),ay=pixel(a.y);
@@ -141,5 +160,8 @@ int main(){
     std::printf("Time shards Q16: %u bursts, %u shards (velocities within %d/65536 px), %u steps, %u meetings (%u solid), "
                 "%u of %u published pixels differ by one, %u RNG streams parted by a moved hit; image_index timed on %u steps\n",
                 bursts,shards,worstVelocity,steps,meetings,hits,pixelDifferences,2*steps,streamsParted,timed);
+    std::printf("Time shards' box: the same %u steps with %u meetings and %u boxes (%u touched nothing), was %u meetings\n",
+                steps,boxMeetings,boxQueries,boxClear,meetings);
+    check(boxClear>0&&boxMeetings+boxQueries<meetings);
     check(timed*10>steps*8&&hits*20>meetings&&pixelDifferences*50<2*steps&&streamsParted*20<bursts);
 }

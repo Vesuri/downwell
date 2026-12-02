@@ -181,6 +181,16 @@ int amigaRendererAssetBounds(const UBYTE* pack, const UBYTE* packEnd,
                              int* width, int* height);
 /* An unflipped asset's planar pixels: its origin, size and the bytes per
    plane row (planes follow each other, height rows apart); null if absent. */
+/* W1.41: amigaRendererDrawAsset's unflipped draw from a resolved record's
+   planes, of its rows [firstRow, lastRow) only (those holding pixels). */
+void amigaRendererDrawAssetRows(AmigaRenderer* renderer, const UBYTE* data,
+                                int originX, int originY, int width, int height,
+                                int anchorX, int anchorY, int firstRow, int lastRow);
+/* W1.41: count rows of one source word per plane, (low, high) pairs in
+   ordinary memory, at (left, top): drawAssetNormal's two-plane word path
+   without its pack reads. */
+void amigaRendererDrawWordRows(AmigaRenderer* renderer, const UWORD* rows,
+                               int left, int top, int count);
 const UBYTE* amigaRendererAssetPixels(const UBYTE* pack, const UBYTE* packEnd,
                                       UWORD sprite, UWORD frame, int* originX,
                                       int* originY, int* width, int* height,

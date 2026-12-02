@@ -136,6 +136,34 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
         }
         DW_PROFILE_SCOPE(profileGameplayBobs);
         int x, y, width, height;
+        // W1.41: a prepared unflipped frame needs no directory search, and
+        // only its opaque rows are composed (the shards' 24x24 canvases
+        // hold a few).
+        const AmigaActorFrames::Frame* frame = bob.prepared;
+        if (frame && !bob.flip && frame->data && frame->pack == pack) {
+            if (!frame->opaque[1]) frame->findOpaque();
+            if (frame->opaque[0] == 255) continue;
+            frame->bounds(bob.x, bob.y, 0, x, y, width, height);
+            const int top = y + frame->opaque[0];
+            int bottom = y + frame->opaque[1];
+            if (x >= downwellPlayfieldX + downwellPlayfieldWidth ||
+                x + width <= downwellPlayfieldX || top >= downwellDisplayHeight ||
+                bottom <= 0) continue;
+            if (frame->wordRows)
+                amigaRendererDrawWordRows(&renderer, frame->wordRows, x + 16 * frame->wordX, top,
+                    frame->opaque[1] - frame->opaque[0]);
+            else amigaRendererDrawAssetRows(&renderer, frame->data, frame->originX, frame->originY,
+                width, frame->height, bob.x, bob.y, frame->opaque[0], frame->opaque[1]);
+#ifdef DOWNWELL_SCENE_VERIFY
+            amigaRendererDrawAsset(&oracle, pack, packEnd,
+                                   bob.sprite, bob.frame, bob.x, bob.y, bob.flip);
+            ++gDownwellGameplayBobChecks;
+#endif
+            y = top < 0 ? 0 : top;
+            if (bottom > downwellDisplayHeight) bottom = downwellDisplayHeight;
+            rows.damage(origin, y, bottom - y, (UBYTE)(1u << buffer));
+            continue;
+        }
         if (!amigaRendererAssetBounds(pack, packEnd,
                 bob.sprite, bob.frame, bob.x, bob.y, bob.flip,
                 &x, &y, &width, &height)) continue;

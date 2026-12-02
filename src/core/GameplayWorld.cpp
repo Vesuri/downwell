@@ -4425,6 +4425,18 @@ bool GameplayWorld::stepTimeShards(decltype(timeStop_.shards)::Phase phase){
             return solidContact(bounds,true,hit);
         },[this](auto,const downwell::TimeShardParticle& effect,bool& retire){
             return timeShardOutsideView(effect.y.v,retire);
+        },[this](auto,const downwell::TimeShardParticle&,std::int32_t left,std::int32_t top,
+                 std::int32_t right,std::int32_t bottom,bool& touched){
+            // W1.41: the mask's bounds grow with the position (each edge
+            // rounds as the position does), so the box from the first
+            // corner's top-left to the last's bottom-right holds every
+            // probe's mask, and every contact test is an overlap.
+            downwell::ContactBounds first,last;
+            if(!run_.effectsSucceeded||!downwell::CurrencyCollisionBounds::calculateMaskQ16(91,left,top,first)||
+               !downwell::CurrencyCollisionBounds::calculateMaskQ16(91,right,bottom,last))
+                return run_.effectsSucceeded=false;
+            first.right=last.right;first.bottom=last.bottom;
+            return solidContact(first,true,touched);
         });
     return (ok&&run_.effectsSucceeded)||(run_.effectsSucceeded=false);
 }

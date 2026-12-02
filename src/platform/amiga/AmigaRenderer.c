@@ -1549,6 +1549,79 @@ const UBYTE* amigaRendererAssetPixels(const UBYTE* pack, const UBYTE* packEnd,
     return data;
 }
 
+void amigaRendererDrawAssetRows(AmigaRenderer* renderer, const UBYTE* data,
+                                int originX, int originY, int width, int height,
+                                int anchorX, int anchorY, int firstRow, int lastRow) {
+    /* Rows outside [firstRow, lastRow) are empty: clip them away, and
+       drawAssetNormal composes exactly what the whole frame would. */
+    AmigaRenderer rows = *renderer;
+    const int top = anchorY - originY + firstRow, bottom = anchorY - originY + lastRow;
+    int clipBottom = rows.clipY + rows.clipHeight;
+    if (rows.clipY < top) rows.clipY = top;
+    if (clipBottom > bottom) clipBottom = bottom;
+    if (rows.clipY >= clipBottom) return;
+    rows.clipHeight = clipBottom - rows.clipY;
+    drawAssetNormal(&rows, data, originX, originY, width, height,
+                    (width + 15) / 16 * 2, anchorX, anchorY, -1);
+}
+
+void amigaRendererDrawWordRows(AmigaRenderer* renderer, const UWORD* rows,
+                               int left, int top, int count) {
+    int clipLeft = renderer->clipX, clipTop = renderer->clipY;
+    int clipRight = renderer->clipX + renderer->clipWidth;
+    int clipBottom = renderer->clipY + renderer->clipHeight;
+    const int game = renderer->target == renderer->game;
+    const ULONG planeBytes = game ? downwellGameRingPlaneBytes : downwellPlaneBytes;
+    const unsigned targetHeight = game ? downwellGameRingHeight : downwellDisplayHeight;
+    int y, shift, baseWord, from, to;
+    unsigned targetY;
+    ULONG clip;
+    UBYTE* targetRow;
+    if (clipLeft < 0) clipLeft = 0;
+    if (clipTop < 0) clipTop = 0;
+    if (clipRight > downwellVisibleWidth) clipRight = downwellVisibleWidth;
+    if (clipBottom > downwellDisplayHeight) clipBottom = downwellDisplayHeight;
+    if (clipLeft < left) clipLeft = left;
+    if (clipRight > left + 16) clipRight = left + 16;
+    if (clipTop < top) clipTop = top;
+    if (clipBottom > top + count) clipBottom = top + count;
+    if (clipLeft >= clipRight || clipTop >= clipBottom) return;
+    shift = left & 15;
+    baseWord = (left - shift) / 16;
+    from = clipLeft - baseWord * 16; to = clipRight - baseWord * 16;
+    clip = (from > 0 ? 0xffffffffUL >> from : 0xffffffffUL) &
+           (to < 32 ? ~(0xffffffffUL >> to) : 0xffffffffUL);
+    targetY = (unsigned)clipTop;
+    if (game) targetY = (UWORD)(renderer->gameOrigin + targetY) % downwellGameRingHeight;
+    targetRow = renderer->target + targetY * downwellBytesPerPlaneLine + baseWord * 2;
+    rows += 2 * (clipTop - top);
+    for (y = clipTop; y < clipBottom; ++y, rows += 2) {
+        const UWORD a = rows[0], b = rows[1];
+        const ULONG mask = ((((ULONG)(UWORD)(a | b)) << 16) >> shift) & clip;
+        if (mask) {
+            const ULONG low = (((ULONG)a << 16) >> shift) & mask;
+            const ULONG high = (((ULONG)b << 16) >> shift) & mask;
+            if (mask >> 16) {
+                const UWORD m = (UWORD)(mask >> 16);
+                writeWord(targetRow, (UWORD)((readWord(targetRow) & (UWORD)~m) | (UWORD)(low >> 16)));
+                writeWord(targetRow + planeBytes,
+                    (UWORD)((readWord(targetRow + planeBytes) & (UWORD)~m) | (UWORD)(high >> 16)));
+            }
+            if (mask & 0xffffu) {
+                const UWORD m = (UWORD)mask;
+                writeWord(targetRow + 2, (UWORD)((readWord(targetRow + 2) & (UWORD)~m) | (UWORD)low));
+                writeWord(targetRow + 2 + planeBytes,
+                    (UWORD)((readWord(targetRow + 2 + planeBytes) & (UWORD)~m) | (UWORD)high));
+            }
+        }
+        targetRow += downwellBytesPerPlaneLine;
+        if (++targetY == targetHeight) {
+            targetY = 0;
+            targetRow = renderer->target + baseWord * 2;
+        }
+    }
+}
+
 void amigaRendererDrawAsset(AmigaRenderer* renderer,
                             const UBYTE* pack, const UBYTE* packEnd,
                             UWORD sprite, UWORD frame,

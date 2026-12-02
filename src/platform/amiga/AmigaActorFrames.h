@@ -16,9 +16,57 @@ public:
         // Side 0's records, then side 1's, in the shared part pool.
         const UBYTE* const* parts;
         UBYTE partCount[2];
+        // W1.41: the unflipped record's planes (nullptr: draw by lookup),
+        // and the rows [opaque[0], opaque[1]) any pixel is in, found at the
+        // first draw (opaque[1] 0: not yet; an empty frame is 255..255).
+        const UBYTE* data;
+        mutable UBYTE opaque[2];
+        // W1.41: a frame whose pixels lie in one source word keeps that
+        // word's opaque rows as (low, high) pairs in ordinary memory, from
+        // the first draw: column word wordX (0xff: none or not one word).
+        mutable const UWORD* wordRows;
+        mutable UBYTE wordX;
         void bounds(int x,int y,int flip,int& left,int& top,int& w,int& h)const {
             left=flip?x+originX-width:x-originX;top=y-originY;w=width;h=height;
         }
+        unsigned planeBytes()const{return unsigned(width+15)/16*2;}
+        // Rows of planes 0 and 1 that hold a pixel; Chip reads, once.
+        void findOpaque()const{
+            const unsigned bytes=planeBytes(),plane=bytes*unsigned(height);
+            unsigned first=255,last=255;
+            for(unsigned row=0;row<unsigned(height);++row){
+                const UBYTE* p=data+row*bytes;bool any=false;
+                for(unsigned i=0;i<bytes&&!any;++i)any=(p[i]|p[plane+i])!=0;
+                if(!any)continue;
+                if(first==255)first=row;
+                last=row+1;
+            }
+            opaque[0]=UBYTE(first);opaque[1]=UBYTE(last);
+            wordX=0xff;wordRows=nullptr;
+            if(first==255)return;
+            unsigned used=0;
+            for(unsigned row=first;row<last;++row)for(unsigned i=0;i<bytes;++i)
+                if(data[row*bytes+i]|data[plane+row*bytes+i])used|=1u<<(i/2);
+            if(used&(used-1))return; // more than one word
+            unsigned word=0;while(!(used&(1u<<word)))++word;
+            UWORD* rows=wordPool(2*(last-first));
+            if(!rows)return;
+            for(unsigned row=first;row<last;++row){
+                const UBYTE* p=data+row*bytes+word*2;
+                rows[2*(row-first)]=UWORD(p[0]<<8|p[1]);
+                rows[2*(row-first)+1]=UWORD(p[plane]<<8|p[plane+1]);
+            }
+            wordRows=rows;wordX=UBYTE(word);
+        }
+        // Shared by every frame of the bank, filled in draw order; frames
+        // past its end draw from the pack. Reset with the bank.
+        static UWORD* wordPool(unsigned words){
+            if(words>poolWords-poolUsed())return nullptr;
+            UWORD* p=pool()+poolUsed();poolUsed()+=words;return p;
+        }
+        static constexpr unsigned poolWords=2048;
+        static UWORD* pool(){static UWORD words[poolWords];return words;}
+        static unsigned& poolUsed(){static unsigned used=0;return used;}
         bool part(unsigned index,int flip,AmigaResolvedSpritePart& out)const {
             const unsigned side=flip?1:0;
             if(index>=partCount[side])return false;
@@ -52,6 +100,7 @@ public:
     void invalidate(){ready_=false;}
     bool prepare(const UBYTE* pack,const UBYTE* end){
         ready_=false;
+        Frame::poolUsed()=0;
         // Count each sprite page's span into base_[k+1], then accumulate.
         for(auto& n:base_)n=0;
         for(auto& f:frames_)f.pack=nullptr;
@@ -85,6 +134,16 @@ public:
                 width<0||width>32767||height<0||height>32767)return false;
             f.originX=WORD(-originX);f.originY=WORD(-originY);f.width=WORD(width);f.height=WORD(height);
             f.pack=pack;f.end=end;f.parts=parts_+partsUsed;f.partCount[0]=f.partCount[1]=0;
+            f.wordRows=nullptr;f.wordX=0xff;
+            // The record's own planes when its geometry is the plain one
+            // amigaRendererDrawAsset reads (two-plane rows, whole words).
+            {
+                const ULONG offset=longword(r+16),bytes=longword(r+20);
+                const unsigned planeBytes=word(r+12)>>3;
+                f.data=nullptr;f.opaque[0]=f.opaque[1]=0;
+                if(height<=254&&planeBytes==unsigned(width+15)/16*2&&offset<=ULONG(end-pack)&&
+                   bytes<=ULONG(end-pack)-offset&&bytes>=2ul*planeBytes*unsigned(height))f.data=pack+offset;
+            }
             for(unsigned side=0;side<2;++side){
                 AmigaResolvedSpritePart part;
                 if(!amigaRendererResolveSpritePart(&part,pack,end,sprite,frame,0,side))continue;

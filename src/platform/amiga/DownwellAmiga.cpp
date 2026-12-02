@@ -2911,6 +2911,15 @@ __attribute__((noinline)) static int runDownwell(void) {
     // W1.33: splash stage 6's undithered HUD layer (Fast), until the menu.
     UBYTE* splashHudPristine = nullptr;
     bool styleHudHeld = false; // W1.39: style select's entry from a held HUD
+    // W1.39: style select's second frame, and a Chip copy of the shown HUD
+    // layer held on gameplay's display while a scene's own is prepared
+    // (style select's from gameplay, gameplay's from style select). The
+    // copy goes at the first display fence after another list is live.
+    UBYTE* styleFrameChip = nullptr;
+    UBYTE* hudHoldChip = nullptr;
+#ifdef DOWNWELL_REPLAY_VERIFY
+    bool resultsWasActive = false; // the scene runtime's, which replays lack
+#else
     // pristine: splash stage 6's HUD picture, already on screen (W1.33).
     const auto enterGardenDisplay=[&](const UBYTE* pristine)->bool{
         GameplayWorld* world=scenes.gardenWorld();
@@ -2965,12 +2974,6 @@ __attribute__((noinline)) static int runDownwell(void) {
         gameplayScene.invalidate();
         FreeMem(gardenChip,gardenChipBytes);gardenChip=nullptr;
     };
-    // W1.39: style select's second frame, and a Chip copy of the shown HUD
-    // layer held on gameplay's display while a scene's own is prepared
-    // (style select's from gameplay, gameplay's from style select). The
-    // copy goes at the first display fence after another list is live.
-    UBYTE* styleFrameChip = nullptr;
-    UBYTE* hudHoldChip = nullptr;
     const auto holdHud=[&]()->bool{
         AmigaHardware::blitterDrain();
         if(!hudHoldChip&&!(hudHoldChip=static_cast<UBYTE*>(AllocMem(downwellLayerBytes,MEMF_CHIP))))return false;
@@ -3098,6 +3101,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                 enemySprites[back],palette,0,-world->cameraShakeX())&&
             gameplayScene.mask(back,nullptr);
     };
+#endif
 #ifdef DOWNWELL_SCENE_VERIFY
     // W1.16: the blitted frame's aperture against compose() and the same
     // grass draw in Chip scratch. Frames with BOBs or effects are skipped;

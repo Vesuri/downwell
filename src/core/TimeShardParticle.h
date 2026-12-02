@@ -133,6 +133,15 @@ struct TimeShardParticle {
     // OLD published y; Destroy runs once, at the first destroy request.
     template<class Random,class Meeting,class Count,class Outside,class Destroy>
     bool step(bool stopped,Random& random,Meeting meeting,Count count,Outside outside,Destroy destroy){
+        return step(stopped,random,meeting,count,outside,destroy,
+            [](std::int32_t,std::int32_t,std::int32_t,std::int32_t,bool& touched){touched=true;return true;});
+    }
+    // W1.41: Region(left, top, right, bottom, touched) asks one meeting for
+    // every position in the Q16 box (inclusive): touched false proves that
+    // no probe of an unobstructed Step can hit, so none is asked. A box that
+    // touches anything asks the probes one by one, as before.
+    template<class Random,class Meeting,class Count,class Outside,class Destroy,class Region>
+    bool step(bool stopped,Random& random,Meeting meeting,Count count,Outside outside,Destroy destroy,Region region){
         if(destroyRequested)return true;
         auto requestDestroy=[&](){
             if(destroyRequested)return true;
@@ -151,10 +160,28 @@ struct TimeShardParticle {
         }
         bool hit=false;
         const std::int32_t firstX=x16+xsp,firstY=y16;
-        if(!meeting(firstX,firstY,hit))return false;
+        // Without a hit the probes are (x+xsp, y), (x, y+ysp) and the end,
+        // (x+xsp after the creep floor, y+ysp).
+        // A shard a floor stopped last Step (ysp just gravity again) touches
+        // it now: its box would only add a query, so it asks the probes.
+        bool clear=false;
+        if(stopped||ysp!=gravity){
+            const std::int32_t crept=xsp>-creep&&xsp<creep?(xsp>0?creep:xsp<0?-creep:0):xsp;
+            std::int32_t left=x16,right=x16;
+            const std::int32_t last=x16+crept;
+            if(firstX<left)left=firstX;
+            if(firstX>right)right=firstX;
+            if(last<left)left=last;
+            if(last>right)right=last;
+            const std::int32_t top=ysp<0?y16+ysp:y16,bottom=ysp<0?y16:y16+ysp;
+            bool touched=true;
+            if(!region(left,top,right,bottom,touched))return false;
+            clear=!touched;
+        }
+        if(!clear&&!meeting(firstX,firstY,hit))return false;
         const bool firstHit=hit;
         if(hit)xsp=-Fixed16::scale(xsp,bounce);
-        if(!meeting(x16,y16+ysp,hit))return false;
+        if(!clear&&!meeting(x16,y16+ysp,hit))return false;
         if(hit){
             if(ysp<=0)ysp=0;
             // Both fractional bounds truncate to zero; the draws still happen.
@@ -171,6 +198,7 @@ struct TimeShardParticle {
         // A resting shard ends where the first probe was: nothing in between
         // moves solids, so that query's answer stands.
         if(x16==firstX&&y16==firstY)hit=firstHit;
+        else if(clear)hit=false;
         else if(!meeting(x16,y16,hit))return false;
         if(hit){
             if(!meeting(x16+8*65536,y16,hit))return false;

@@ -146,21 +146,21 @@ route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 Reported from the Amiga (2.12.2026, after 0.2):
 
 - **W1.41 Leaving a side room.** The time shards (`fxTimeShard` 238, up
-  to 20) that fall out of the room after time resumes cost about 17 ms of a
-  55 ms update on the A1200 (route `world-one` updates 1480-1484, traced with
-  `ROUTE_TRACE=1480`): their Step 9.0 ms (`solidContact` 4.6 ms for 50
-  meetings at about 1,300 cycles each, `calculateMaskQ16` 1.1 ms, and
-  `TimeShardEffects::size` 0.9 ms, a full count per shard per Step), their
-  CPU draws about 6 ms (sprite 91 through `drawAssetNormal`, about 3,200
-  cycles each, with two `findAsset` searches per draw) and collection
-  1.3 ms. The doorway field's outlines cost 2.3 ms (restore and masked
-  draw) and gem high 5.3 ms (the streak block 3.1, the afterimages' RNG
-  2.2). Remove the shard work first: one meeting over the union of a
-  falling shard's probes answers all of them when it touches nothing, a
-  live count replaces the per-Step count, and sprite 91 goes to the
-  blitter or prepared BOBs rather than the CPU word compositor. Gate: the
-  shards' step, collection and draw under 5 ms at updates 1480-1484, the
-  same states and RNG draws on `make verify-cross-replay`.
+  to 20) that fall out of the room after time resumes still cost about
+  7.5 ms of a 49 ms update on the A1200 (route `world-one` updates
+  1480-1484, traced with `ROUTE_TRACE=1480`; 16.3 ms of 55 ms before the
+  probe box, the live count and the prepared shard rows): their Step 4.8 ms
+  (18 meetings at about 1,350 cycles in `solidContact` plus two
+  `calculateMaskQ16` each, whose `contactSpriteBounds(91)` lookup is 0.3 ms;
+  the Step's own arithmetic 1.2 ms), their alarms and animation 1.7 ms,
+  their draws 1.5 ms (19 at about 1,140 cycles) and collection about 1 ms.
+  The doorway field's outlines cost 2.5 ms (restore and masked draw) and
+  gem high about 5 ms (the streak block 2.9, the afterimages' RNG 2.1).
+  Next: one wall-and-platform pass per meeting instead of two cell scans,
+  sprite 91's local bounds once per Step, and the shards' alarms and
+  animation in the Step's own pass. Gate: the shards' step, collection and
+  draw under 5 ms at updates 1480-1484, the same states and RNG draws on
+  `make verify-cross-replay`.
 
 ### WM. Music (deferred)
 
