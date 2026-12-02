@@ -198,7 +198,7 @@ int install_data(const char* source, const char* dest, const char* temp)
     if (ok) {
         Buf out;
         buf_init(&out);
-        if (c->tables.n == 23) ok = tables_pack(&c->tables, &out) && dw_write_file(dest, "Downwell.tables", out.p, out.n);
+        if (c->tables.n == TABLES_SECTIONS) ok = tables_pack(&c->tables, &out) && dw_write_file(dest, "Downwell.tables", out.p, out.n);
         else ok = tables_partial(&c->tables, dest);
         buf_free(&out);
     }

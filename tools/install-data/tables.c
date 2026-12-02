@@ -66,8 +66,9 @@ int sec_finish(Section* s, Buf* out)
 static u32 tag_value(const char* t) { return (u32)(u8)t[0] << 24 | (u32)(u8)t[1] << 16 | (u32)(u8)t[2] << 8 | (u8)t[3]; }
 
 /* tools/pack-amiga-tables.py's SECTIONS order. */
-static const char ORDER[] = "ROOMOBJTSCOLSTMPTPH6TINIAMFAAMDVHUDTGOALTFLDATTLMTXTSPCHPALSRISERTPLSNDDSNDGHARTDMGTCMOTSTRG";
-#define ORDER_COUNT 23
+/* W3.20 (28.11.2026) removed CMOT; the game's tables have 22 sections. */
+static const char ORDER[] = "ROOMOBJTSCOLSTMPTPH6TINIAMFAAMDVHUDTGOALTFLDATTLMTXTSPCHPALSRISERTPLSNDDSNDGHARTDMGTSTRG";
+#define ORDER_COUNT TABLES_SECTIONS
 
 void tables_init(TablesFile* t) { int i; t->n = 0; for (i = 0; i < TABLES_MAX; ++i) { t->s[i].tag = 0; buf_init(&t->s[i].data); } }
 

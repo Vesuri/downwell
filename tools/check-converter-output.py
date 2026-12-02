@@ -16,10 +16,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 CONVERTER = ROOT / 'build/install-data/DownwellInstallData'
 BUILD = ROOT / 'amiga/out'
-# Build products, the archive's own data (Downwell.fields, .columns) and the
-# tables the converter does not write yet (test_release_installer's PENDING).
+# Build products and the archive's own data (Downwell.fields, .columns).
 NOT_CONVERTED = {'Downwell.exe', 'Downwell.elf', 'Downwell.map', 'Downwell.s', 'Downwell.defines',
-                 'Downwell.hunk-options', 'Downwell.fields', 'Downwell.columns', 'Downwell.tables'}
+                 'Downwell.hunk-options', 'Downwell.fields', 'Downwell.columns'}
 
 
 def main():

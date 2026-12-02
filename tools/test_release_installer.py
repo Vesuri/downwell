@@ -31,11 +31,9 @@ no copy, rename, delete or converter run is mocked. The converted data must
 equal what the host build of the same converter writes from data/. Saves
 must survive every mode, and unrelated files in the parent drawer too.
 
-DownwellInstallData builds every installed file. Should one ever be missing,
-the checks that need the complete set report PENDING instead of failing (the
-installed data's completeness, and the start checks, which then supplement
-the missing files from the development build, amiga/out), so a full pass
-prints no PENDING line. The emulator window stays visible.
+DownwellInstallData builds every installed file; a missing one fails the
+mode (0.2 nearly shipped without Downwell.tables while the start checks
+quietly took it from amiga/out). The emulator window stays visible.
 """
 import argparse
 import os
@@ -59,7 +57,6 @@ INSTALLED = [f'Downwell.{k}' for k in FILES]
 SAVE = b'[save]\nsaved by the game\n'
 PACKAGE = {}
 EXPECTED = {}  # the host converter's output: name -> bytes
-PENDING = []
 NO_POSITION = b'\x80\0\0\0\x80\0\0\0'
 
 
@@ -247,9 +244,7 @@ def check(mode, base, before):
         for name, want in EXPECTED.items():
             assert installed[name] == want, f'data/{name} differs from the host converter output'
         missing = sorted(set(INSTALLED) - installed.keys())
-        if missing:
-            PENDING.append(f'{mode}: the converter does not write {len(missing)} installed files yet: '
-                           + ', '.join(missing))
+        assert not missing, f'{mode}: the converter does not write ' + ', '.join(missing)
     assert (out / 'Downwell.info').exists() or existing, 'drawer icon'
 
 
@@ -257,12 +252,8 @@ def start(mode, installed):
     """Start the installed drawer through amiga/verify_startup.sh."""
     drawer = Path(tempfile.mkdtemp(prefix=f'installed-{mode}-', dir=ROOT / 'tmp')) / 'Downwell'
     shutil.copytree(installed, drawer, ignore=shutil.ignore_patterns('*.uaem'))
-    supplemented = [n for n in INSTALLED if not (drawer / 'data' / n).exists()]
-    for n in supplemented:
-        shutil.copyfile(ROOT / 'amiga/out' / n, drawer / 'data' / n)
-    if supplemented:
-        PENDING.append(f'{mode}: started with {len(supplemented)} development files (amiga/out) in place of '
-                       'the converter\'s: ' + ', '.join(supplemented))
+    missing = [n for n in INSTALLED if not (drawer / 'data' / n).exists()]
+    assert not missing, f'{mode}: the installed drawer lacks ' + ', '.join(missing)
     env = dict(os.environ, VERIFY_INSTALLED=str(drawer), GDB='../tools/verify-workbench-start.py',
                READY_MARKER='DOWNWELL_START_READY', READY_DESCRIPTION='the installed game\'s start and exit',
                VERIFY_WORKBENCH='1' if mode == 'start-icon' else '0', VERIFY_TIMEOUT_SECONDS='600')
@@ -323,9 +314,7 @@ def main():
             shutil.rmtree(base)
     if installed is not None:
         shutil.rmtree(installed.parents[1])
-    for line in PENDING:
-        print('PENDING (needs the complete converter):', line)
-    print('PASS:', ', '.join(args.modes) + (f'; {len(PENDING)} checks PENDING' if PENDING else ''))
+    print('PASS:', ', '.join(args.modes))
 
 
 if __name__ == '__main__':

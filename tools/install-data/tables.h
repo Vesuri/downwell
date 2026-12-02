@@ -25,6 +25,7 @@ int sec_finish(Section* s, Buf* out);
 
 /* The packed file: "DWTB", u16 version, u16 count, {tag, offset, bytes}... */
 #define TABLES_MAX 32
+#define TABLES_SECTIONS 22 /* the game's Downwell.tables (no CMOT since W3.20) */
 typedef struct { u32 tag; Buf data; } TableSection;
 typedef struct { int n; TableSection s[TABLES_MAX]; } TablesFile;
 void tables_init(TablesFile* t);
