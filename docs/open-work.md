@@ -223,9 +223,9 @@ below.
 
 **Baseline on the target**
 
-The initial fall (updates 1–164, no input) presents in 164 fields; display
-buffering absorbs its two overruns, 136 (21.2 ms, 18.9 of it in
-`GameplayWorld::step`) and 163 (28.7 ms, 23.5 in the step). Quiet updates
+The initial fall (updates 1–164, no input) presents in 164 fields with no
+missed field (2.12.2026; its former overruns at 136 and 163, 21.2 and
+28.7 ms, are gone). Quiet updates
 cost 5–6 ms, the row-painting updates about 11 ms. `profile.sh quiet-fall`
 fails on any more than 164 fields; judge smaller changes by work cycles from
 `profile.sh quiet-window` (`--work-summary`, baseline
@@ -286,14 +286,6 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
 
 **Items**
 
-10. **W3.10 The fall's two overruns, 136 and 163.** Both are generation
-    bursts inside `GameplayWorld::step` (the builder's next pattern and its
-    event cells). First make event cells cheaper: breakables as source
-    records under a lent-counter lease, enemy adoption through the native
-    roster. Then stage the builder's next pattern in slack time, verify its
-    key at the trigger update and commit it there. Gate: both at or under
-    20 ms, a fixture that forces a key mismatch, unchanged state samples and
-    replay.
 12. **W3.12 Gameplay owners in census order.** Where an update's time goes
     now (spray route, the first side room and 690–699):
     - `GameplayWorld::step`, 16.1 ms at spray 690–699, spread thin: the
