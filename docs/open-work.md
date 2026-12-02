@@ -143,15 +143,6 @@ RNG, and the host reference keeps the pre-W1.14 walk straight into the well
 Every world-1 upgrade works in play, each on an `upgrade-<ids>-v<variant>`
 route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 
-Reported from the Amiga (1.12.2026):
-
-33. **The HUD's fade-in before the garden.** All the splash stages run in
-    `rmInit`, and `objControlerN`'s Draw GUI puts the HUD (`scrDrawHud4x3`,
-    the tablet border) under the splash. So stage 6 (`sprDitherFade` tiled
-    from x -300, `splashDithFrame` +0.3 per step up to 11) uncovers the HUD
-    over an empty, black playfield. The Amiga's stage 6 (`controlsScene`)
-    dithers only to black, without the HUD.
-
 ### WM. Music (deferred)
 
 The songs (`bgmOverworld` 193, `bgmArea1` 194, `bgmShopCave` 192 for the
@@ -1029,6 +1020,9 @@ Reference: [scene architecture](scene-architecture.md).
   only checks of the splash and style caches. `verify-amiga-menu-title` and
   `-menu-entry` pass on `a1200-fast` (now their default): the
   `SCENE_VERIFY=1` build outgrows 4 MB Fast; try the others there first.
+  On `a1200-fast` (2.12.2026) `verify-amiga-splash-frame` passes and
+  `-controls-frame` reaches its frame but fails the copper's static
+  fetch/window check (`Invalid static controls fetch/window setup: 31`).
   `verify_startup.sh` now sets gdb's `remotetimeout` to 90 s; before that
   the connection itself timed out on a loaded host.
 - Repair `make verify-amiga-natural-route`. Its native driver

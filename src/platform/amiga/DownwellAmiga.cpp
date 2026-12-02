@@ -2503,7 +2503,8 @@ __attribute__((noinline)) static int runDownwell(void) {
 #else
         constexpr bool artReferenceOracle=false;
 #endif
-        if(!AmigaSceneAdmission::acquireGameplay(scenes.scene(),artReferenceOracle)){
+        if(!AmigaSceneAdmission::acquireGameplay(scenes.scene(),artReferenceOracle,
+               scenes.scene()==AmigaScene::splash&&scenes.splashStage()==6)){
             gDownwellSceneAdmissionFailure=1;return false;
         }
 #endif
@@ -2896,6 +2897,8 @@ __attribute__((noinline)) static int runDownwell(void) {
     bool gardenFrameClean[2] = {false, false}; // no BOBs or effects drawn
 #endif
     int gardenShownAmmo = -1, gardenShownCapacity = -1, gardenShownHealth = -1;
+    // W1.33: splash stage 6's undithered HUD layer (Fast), until the menu.
+    UBYTE* splashHudPristine = nullptr;
     const auto enterGardenDisplay=[&]()->bool{
         GameplayWorld* world=scenes.gardenWorld();
         if(!world)return false;
@@ -2905,8 +2908,9 @@ __attribute__((noinline)) static int runDownwell(void) {
         // The HUD pack's gameplay home is in the garden's caches: load it
         // here, and again at the run's entry.
         UBYTE* hud=gardenChip+2*gardenFrameBytes;
-        if(platform.loadData(AmigaDataFile::hud,hud,DOWNWELL_HUD_BANK_BYTES)!=LONG(DOWNWELL_HUD_BANK_BYTES)||
-           !validateTransientBank(hud,DOWNWELL_HUD_BANK_BYTES))return false;
+        // Splash stage 6 (W1.33) may have loaded it already.
+        if(activeHudPack!=hud&&(platform.loadData(AmigaDataFile::hud,hud,DOWNWELL_HUD_BANK_BYTES)!=LONG(DOWNWELL_HUD_BANK_BYTES)||
+           !validateTransientBank(hud,DOWNWELL_HUD_BANK_BYTES)))return false;
         entryHudReady=false;
         activeHudPack=hud;activeHudPackEnd=hud+DOWNWELL_HUD_BANK_BYTES;
         hudText.bind(activeHudPack,activeHudPackEnd,activeGamePack,activeGamePackEnd);
@@ -3394,6 +3398,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                             if(fresh)FreeMem(fresh,bytes);
                         }
 #endif
+                        if (splashHudPristine) { FreeMem(splashHudPristine, downwellLayerBytes); splashHudPristine = nullptr; }
                         if (!enterGardenDisplay()) { exitCode=downwellGameplayFailed(__LINE__); break; }
                     }
                 }
@@ -3409,6 +3414,40 @@ __attribute__((noinline)) static int runDownwell(void) {
                     if (!styleScene.prepare(frontPack, frontPackEnd,
                         priorPresentedScene == AmigaScene::menu))
                         break;
+                }
+                if (presentedScene == AmigaScene::splash && presentedSplash == 6) {
+                    // W1.33: stage 6 draws no black rectangle: its dither
+                    // uncovers the HUD over the empty, black room. The
+                    // garden's display and art come up here, not at menu.
+                    if(!encounterFrame.beginDraw())break;
+                    if (presentationChanged) {
+                        if (!gardenDitherReady || !enterGardenDisplay()) { exitCode=downwellGameplayFailed(__LINE__); break; }
+                        AmigaHardware::blitterDrain();
+                        if (!splashHudPristine &&
+                            !(splashHudPristine = static_cast<UBYTE*>(AllocMem(downwellLayerBytes, MEMF_ANY)))) {
+                            exitCode=downwellGameplayFailed(__LINE__); break;
+                        }
+                        memcpy(splashHudPristine, memory.hud(), downwellLayerBytes);
+                    }
+                    if (presentationChanged || splashDitherChanged) {
+                        const unsigned fade = presentedSplashDither < 12 ? presentedSplashDither : 11;
+                        AmigaGardenComposite::ditherHud(memory.hud(), splashHudPristine, gardenDitherTiles[fade],
+                            2, downwellDisplayHeight);
+                        // The garden's cleared frames: an empty playfield.
+                        Bitmap empty(gardenChip + back * gardenFrameBytes, downwellVisibleWidth,
+                            downwellGameRingHeight, 2, false, false, downwellDmaWidth);
+                        playerSprites[back].hide();
+                        if (!gameplayScene.update(back, empty, hudBitmap, playerSprites[back],
+                                bulletSprites + back * gameplayRegularSpriteCount, gameplayRegularSpriteCount,
+                                enemySprites[back], palette, 0, 0) ||
+                            !gameplayScene.mask(back, nullptr)) { exitCode=downwellGameplayFailed(__LINE__); break; }
+                        if(!encounterFrame.publishable())break;
+                        platform.publish(gameplayScene.copper(back));
+                        front = back;
+                        if (presentationChanged) platform.waitVblank();
+                    }
+                    if(!encounterFrame.finish())break;
+                    continue;
                 }
                 if (presentedScene == AmigaScene::splash) {
                     if(!encounterFrame.beginDraw())break;
@@ -4963,6 +5002,7 @@ __attribute__((noinline)) static int runDownwell(void) {
     soundBanks.release();
     platform.restore();
     if (gardenChip) FreeMem(gardenChip, gardenChipBytes);
+    if (splashHudPristine) FreeMem(splashHudPristine, downwellLayerBytes);
     memory.release();
 #ifdef DOWNWELL_CLEAR_VERIFY
     gDownwellClearPhase = 100 + exitCode; downwellClearProbe();

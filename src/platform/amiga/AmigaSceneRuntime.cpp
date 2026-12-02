@@ -59,6 +59,7 @@ void AmigaSceneRuntime::releaseGarden()
 {
     if (garden_ && gardenHost_.destroy) gardenHost_.destroy(gardenHost_.context, garden_);
     garden_ = nullptr;
+    gardenFresh_ = false;
 }
 
 downwell::SoundRequests* AmigaSceneRuntime::gardenSounds()
@@ -234,7 +235,9 @@ void AmigaSceneRuntime::enterMenu()
     menuCameraY_ = 512 * fixedOne;
     menuCameraLockerY_ = 448 * fixedOne;
     menuEnterSpeedY_ = 0;
-    createGarden();
+    // W1.33: the splash's stage 6 made it for the HUD it uncovers.
+    if (!gardenFresh_ || !garden_) createGarden();
+    gardenFresh_ = false;
 }
 
 void AmigaSceneRuntime::enterStyleSelect()
@@ -287,6 +290,9 @@ void AmigaSceneRuntime::stepSplash(bool firePressed)
         enterMenu();
     } else {
         splashTimer_ = splashDuration(splashStage_);
+        // W1.33: rmInit's Draw GUI puts the HUD under the splash; stage 6
+        // stops covering it. The garden's world supplies its values.
+        if (splashStage_ == 6) { createGarden(); gardenFresh_ = garden_ != nullptr; }
     }
 }
 

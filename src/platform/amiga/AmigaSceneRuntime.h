@@ -147,6 +147,7 @@ private:
     unsigned menuTitleRevealTicks_;
     int menuTitleReadyTimer_;
     bool menuTitleReady_;
+    bool gardenFresh_ = false; // W1.33: made at splash stage 6, not yet stepped
     bool menuTitleBurstPending_ = false; // W1.35: objTitle's Alarm 0 next Step
     int menuSequenceDelay_;
     bool menuEnterActive_;

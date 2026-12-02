@@ -1988,13 +1988,19 @@ int main(int argc, char** argv) {
     require(runtime.scene() == AmigaScene::splash &&
             runtime.splashStage() == 1, "startup begins at splash stage one");
     for (int stage = 2; stage <= 6; ++stage) {
+        require(!runtime.gardenWorld(), "no garden world before splash stage 6");
         pressFire(runtime);
         require(runtime.splashStage() == stage,
                 "fire edge advances one splash stage");
     }
+    // W1.33: stage 6 uncovers the HUD, so the garden's world exists then
+    // and the menu keeps it, unstepped.
+    const GameplayWorld* splashGarden = runtime.gardenWorld();
+    require(splashGarden && splashGarden->health() == 4, "splash stage 6 makes the garden world for the HUD");
     pressFire(runtime);
     require(runtime.scene() == AmigaScene::menu && runtime.menuPlayerNapping(),
             "sixth advance enters the sleeping menu scene");
+    require(runtime.gardenWorld() == splashGarden, "the menu keeps the splash's garden world");
 
     // W1.34: global.noControl holds until ditherFade's Animation End,
     // 30 Steps of alarm[0] and 12 frames at 0.2.

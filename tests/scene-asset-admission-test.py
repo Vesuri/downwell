@@ -39,6 +39,8 @@ int main() {
         assert(AmigaSceneAdmission::acquireGameplay(scene, false) ==
                (game || scene == AmigaScene::menu));
         assert(AmigaSceneAdmission::acquireGameplay(scene, true));
+        assert(AmigaSceneAdmission::acquireGameplay(scene, false, true) ==
+               (game || scene == AmigaScene::menu || scene == AmigaScene::splash));
         for (unsigned bits=0; bits<16; ++bits)
             assert(AmigaSceneAdmission::stepGameplay(scene, bits&1, bits&2,
                 bits&4, bits&8) == (game && bits==15));

@@ -9,6 +9,7 @@
 // EnterSequence); plane one is cleared for the BOBs and effects to come.
 // The target runs it as blits (blits()); compose() is their portable
 // oracle, and the host test checks both against per-pixel cache reads.
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 
@@ -171,6 +172,21 @@ struct AmigaGardenComposite {
             std::uint8_t* b = plane1 + y * rowBytes;
             for (int x = firstByte; x <= lastByte; ++x) { a[x] &= keep; b[x] &= keep; }
         }
+    }
+    // W1.33: splash stage 6 tiles sprDitherFade from GUI x -300 over the
+    // whole HUD (objControlerN's Draw GUI). The HUD layer's byte b starts at
+    // GUI x 8b - 110, so the tile's bit (8b + 190) mod 8 = 6 comes first.
+    // layer = pristine with the tile's opaque pixels cleared, in every plane.
+    static void ditherHud(std::uint8_t* layer, const std::uint8_t* pristine, const std::uint8_t tile[8],
+                          int planes, int layerRows) {
+        constexpr unsigned phase = unsigned(300 - apertureX) & 7u;
+        for (int plane = 0; plane < planes; ++plane)
+            for (int y = 0; y < layerRows; ++y) {
+                const unsigned m = tile[y & 7];
+                const std::uint8_t keep = std::uint8_t(~(((m << phase) | (m >> (8 - phase))) & 0xffu));
+                const std::size_t row = (std::size_t(plane) * layerRows + y) * rowBytes;
+                for (int x = 0; x < rowBytes; ++x) layer[row + x] = std::uint8_t(pristine[row + x] & keep);
+            }
     }
 };
 

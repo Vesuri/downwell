@@ -128,6 +128,22 @@ int main() {
                 } else if (x < 104 || x >= 272) require(set0, "the dither stays in the aperture's bytes");
             }
     }
+    {   // W1.33: the HUD's dither is tiled from GUI x -300 over every byte.
+        std::vector<std::uint8_t> pristine(2 * 48 * 284), layer(pristine.size(), 0x33);
+        for (std::size_t i = 0; i < pristine.size(); ++i) pristine[i] = std::uint8_t(i * 37u + 11u);
+        const std::uint8_t tile[8] = {0x80, 0x41, 0x22, 0x14, 0x08, 0xff, 0x00, 0x3c};
+        C::ditherHud(layer.data(), pristine.data(), tile, 2, 284);
+        for (int plane = 0; plane < 2; ++plane)
+            for (int y = 0; y < 284; ++y)
+                for (int x = 0; x < 384; ++x) {
+                    const std::size_t at = (std::size_t(plane) * 284 + y) * 48 + (x >> 3);
+                    const bool was = (pristine[at] >> (7 - (x & 7))) & 1;
+                    const bool set = (layer[at] >> (7 - (x & 7))) & 1;
+                    const int gx = x - C::apertureX + 300; // GUI x from the tiling origin
+                    const bool opaque = (tile[y & 7] >> (7 - (gx & 7))) & 1;
+                    require(set == (was && !opaque), "the HUD dither keeps the pristine HUD under clear pixels");
+                }
+    }
     std::printf("Garden composite: %u views match the scrolled garden's pixels, by CPU and by blits\n", views);
     return 0;
 }

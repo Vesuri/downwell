@@ -122,6 +122,8 @@
    bottom, and the well's walls showed through.
  - Fixed: the dead player stood up instead of lying down.
  - The garden's moon flickers as in the original.
+ - The HUD fades in at the end of the splash, before the garden, as in the
+   original.
  - The garden fades in from black, and the player wakes only once it has.
  - The title puffs smoke as it appears in the garden.
  - The shot that empties the gun puffs smoke, and a recharge shows its
