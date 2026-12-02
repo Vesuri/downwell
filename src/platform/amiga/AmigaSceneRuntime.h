@@ -147,6 +147,7 @@ private:
     unsigned menuTitleRevealTicks_;
     int menuTitleReadyTimer_;
     bool menuTitleReady_;
+    bool menuTitleBurstPending_ = false; // W1.35: objTitle's Alarm 0 next Step
     int menuSequenceDelay_;
     bool menuEnterActive_;
     int menuEnterBlackDelay_;

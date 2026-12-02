@@ -57,6 +57,8 @@ public:
             case 603:count=1;return true;  // sprFxBoingball (box breaks, usual muzzle)
             case 605:count=3;return true;  // sprFxImpactSplosion (shootable hits)
             case 704:count=6;return true;  // sprFxRedSplash (steering deaths)
+            case 655:count=5;return true;  // sprTitleSparkle1 (W1.35 garden title smoke)
+            case 656:count=4;return true;  // sprTitleSparkle2
             default:count=0;return false;
         }
     }

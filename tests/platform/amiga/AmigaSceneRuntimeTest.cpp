@@ -2023,8 +2023,21 @@ int main(int argc, char** argv) {
         runtime.step(right);
     require(runtime.menuPlayerX() == 260 && runtime.menuPlayerY() == 512,
             "the well's rim stops a walking player");
-    for (int tick = 0; tick < 600 && runtime.scene() == AmigaScene::menu; ++tick)
+    // W1.35: the title's rise puffs, then Alarm 0's burst of 20.
+    unsigned titlePuffsPeak = 0, titlePuffSteps = 0;
+    for (int tick = 0; tick < 600 && runtime.scene() == AmigaScene::menu; ++tick) {
         runtime.step(gardenRoute(runtime));
+        if (const GameplayWorld* garden = runtime.gardenWorld()) {
+            unsigned puffs = 0;
+            const auto& fx = garden->compactEffects();
+            for (unsigned i = 0; i < fx.movingCount(); ++i)
+                puffs += fx.moving(i).effect.spriteId == 655 || fx.moving(i).effect.spriteId == 656;
+            if (puffs) ++titlePuffSteps;
+            if (puffs > titlePuffsPeak) titlePuffsPeak = puffs;
+        }
+    }
+    require(titlePuffSteps > 30 && titlePuffsPeak >= 20,
+            "the garden title emits its rise puffs and its burst");
     require(runtime.scene() == AmigaScene::styleSelect,
             "jumping into the well reaches style select");
     require(runtime.menuTeleportActive() && !runtime.menuPlayerVisible() &&

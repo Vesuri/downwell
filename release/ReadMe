@@ -123,6 +123,7 @@
  - Fixed: the dead player stood up instead of lying down.
  - The garden's moon flickers as in the original.
  - The garden fades in from black, and the player wakes only once it has.
+ - The title puffs smoke as it appears in the garden.
  - The shot that empties the gun puffs smoke, and a recharge shows its
    effect and shakes the screen, as in the original.
  - Fixed: the player could stand on the corner of a block it did not touch,

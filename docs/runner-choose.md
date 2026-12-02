@@ -136,12 +136,12 @@ The VM retains genuine `irandom` for `groundPlayerSet`'s sleeping pose,
 `groundTrees` frame and grass frame; `soundLand`/`soundFootstep` sample lookup
 uses `irandom_range`. Those calls were deliberately not replaced.
 
-Title Alarm 0 and Step 0 now use `TitleParticleRandom` for their currently
-unrendered effects' stream consumption. The VM's right-to-left argument order
+Title Alarm 0 and Step 0 use `TitleSmoke` (W1.35), which draws and emits
+the garden's title puffs on its stream. The VM's right-to-left argument order
 is retained: burst movement speed, animation speed, sprite choice, y, x;
 rising particles first choose whether to emit, then animation speed, sprite,
 y, x. `parentMovingFx` Create contains no additional random draws. This does
-not implement the missing particle visuals or prove native title-event parity.
+not prove native title-event parity.
 
 Checks:
 

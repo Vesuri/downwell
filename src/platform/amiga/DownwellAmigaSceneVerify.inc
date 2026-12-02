@@ -257,6 +257,7 @@ static void exposeGameplayFrame(const AmigaMemory& memory, const Bitmap& display
     bool sceneMenuTitleReported = false;
     bool sceneMenuEntryReported = false;
     bool sceneMenuWakeFrameReported = false;
+    bool sceneGardenNapChecked = false;
     bool sceneStyleFrameReported = false;
     bool sceneLockedStyleFrameReported = false;
     bool sceneSelectedStyleFrameReported = false;
@@ -352,6 +353,13 @@ static void exposeGameplayFrame(const AmigaMemory& memory, const Bitmap& display
                         }
 #endif
 #if DOWNWELL_VERIFY_PART == 21
+                    // W1.35: the title's puffs start as the player wakes, so
+                    // compare the first clean frame after the fade, napping.
+                    if (!sceneGardenNapChecked && !menuEntry && scenes.menuDitherFrame() < 0 &&
+                        scenes.menuPlayerNapping() && gardenFrameClean[back]) {
+                        sceneGardenNapChecked = true;
+                        verifyGardenComposite(back, menuEntry);
+                    }
                     if (!sceneMenuWakeFrameReported && !menuEntry &&
                         !scenes.menuPlayerNapping() &&
                         scenes.menuPlayerVisible() &&

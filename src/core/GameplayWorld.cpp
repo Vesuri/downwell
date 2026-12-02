@@ -1,4 +1,5 @@
 #include "GameplayWorld.h"
+#include "TitleSmoke.h"
 #include "core/GardenGround.h"
 #include "PlayerBoxContact.h"
 #include "PlayerHorizontalBinary64.h"
@@ -504,6 +505,18 @@ bool GameplayWorld::enterGardenRoom(int x,int y,int facing,const downwell::Compa
     return publishPlayerPosition(x,y)||(run_.effectsSucceeded=false);
 }
 
+bool GameplayWorld::emitGardenTitleSmoke(bool burst,int x,int y){
+    if(!run_.effectsSucceeded||!gardenRoom_)return run_.effectsSucceeded=false;
+    const auto emit=[&](downwell::Fixed16 px,downwell::Fixed16 py,int sprite,downwell::Fixed16 image,downwell::Fixed16 speed){
+        downwell::RunnerImageValue rate;
+        if(!rate.assignQ16(image.v))return run_.effectsSucceeded=false;
+        return compactEffects_.spawnMoving(px,py,sprite,rate,downwell::Fixed16::fromInteger(90),speed)||
+            (run_.effectsSucceeded=false);
+    };
+    const auto px=downwell::Fixed16::fromInteger(x),py=downwell::Fixed16::fromInteger(y);
+    return burst?downwell::TitleSmoke::burst(enemyRandom_,px,py,emit):
+        downwell::TitleSmoke::rise(enemyRandom_,px,py,emit);
+}
 bool GameplayWorld::wakeGardenPlayer(bool fireHeld){
     if(!run_.effectsSucceeded||!gardenRoom_||!gardenNapping_)return run_.effectsSucceeded=false;
     gardenNapping_=false;

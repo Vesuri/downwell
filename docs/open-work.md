@@ -151,12 +151,6 @@ Reported from the Amiga (1.12.2026):
     from x -300, `splashDithFrame` +0.3 per step up to 11) uncovers the HUD
     over an empty, black playfield. The Amiga's stage 6 (`controlsScene`)
     dithers only to black, without the HUD.
-35. **The title's smoke.** `objTitle` (made by `objWell`'s Create) emits
-    `emitMovingFx` puffs of sprite 655 or 656: half its steps while it
-    rises (`choose(0, 1)`, x ±66, y ±16, speed 0.1–0.5), then 20 at once
-    at its last frame (Alarm 0: x ±70, speed 0.035–0.2, image speed
-    0.1–0.2). The port only spends their RNG draws
-    (`TitleParticleRandom.h`); it draws no puffs.
 
 ### WM. Music (deferred)
 

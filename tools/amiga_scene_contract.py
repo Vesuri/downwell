@@ -25,6 +25,8 @@ GAME_IDS = frozenset({
     111, 140, 141, 457, 465, 466, 472, 473, 601, 713,
     # W1.9 Hot Casing's sprLeakBullet.
     467,
+    # W1.35 objTitle's smoke puffs in the garden (sprTitleSparkle1 655, sprTitleSparkle2 656).
+    655, 656,
     # W1.6 corpses (bat, snake, snail, crawler, turtle; frog 172 above) and
     # the bullet-immune spark.
     112, 158, 165, 179, 281, 337,
@@ -100,8 +102,10 @@ SURFACE_ONLY_IDS = frozenset({463, 62463, 470, 62470, 131, 526, 700, 701, 21, 22
 # take it to 523,114, past 510 KiB, and its planes to 205,818, past 200 KiB.
 # W1.31's 0.75-scale sprFxAmmoCharge pages (scrRecharge, frames 1024-1031)
 # take it to 525,196, past 512 KiB, and its planes to 206,784, past 201 KiB.
+# W1.35's title sparkles (655, 656; cropped, upright) take it to 525,456,
+# past 513 KiB, and its planes to 206,884, past 202 KiB.
 BANK_BUDGETS = {'boot': 24 * 1024, 'front': 102 * 1024,
-                'game': 513 * 1024, 'game-planes': 202 * 1024}
+                'game': 514 * 1024, 'game-planes': 203 * 1024}
 
 # Explicit cavern roots, independent of future additions to GAME_IDS. Derived
 # mirror/DMA forms are admitted only for these roots. Later-area skeleton/bone
@@ -119,6 +123,8 @@ CAVERN_ROOTS = frozenset({
     111, 140, 141, 457, 465, 466, 472, 473, 601, 713,
     # W1.9 Hot Casing's sprLeakBullet.
     467,
+    # W1.35 the garden's title smoke.
+    655, 656,
     # W1.5 fxTimeShard 238 draws sprite 91 (shared with area-four debris).
     91,
     # W1.6 objDeadBody 263 sprites, the bullet-immune spark 112 and the
@@ -189,7 +195,7 @@ CAVERN_IDS = frozenset(
 BANK_BUDGETS.update({'cavern': 500 * 1024, 'cavern-planes': 196 * 1024})
 # W1.31's 0.75-scale sprFxAmmoCharge pages take the cavern CPU bank to
 # 513,376 bytes, past 501 KiB, and the cavern planes (Chip) to 201,556,
-# past 196 KiB.
+# past 196 KiB. W1.35's title sparkles (513,636 and 201,656) still fit.
 BANK_BUDGETS.update({'cavern': 502 * 1024, 'cavern-planes': 197 * 1024})
 # W1.14's garden jump poses (spin 1 frames 0-7, balancing 15 frames 0-4, the
 # wall pose 20 frame 0, as mirrored hardware sprites in two DMA copies) add

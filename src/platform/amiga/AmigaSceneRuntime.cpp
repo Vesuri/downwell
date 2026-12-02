@@ -7,7 +7,8 @@ enum {
     fixedOne = 256,
     fineFixedOne = 65536,
     menuGroundY = 512 * fixedOne,
-    menuTeleportY = 625 * fixedOne
+    menuTeleportY = 625 * fixedOne,
+    menuTitleX = 328 // objWell's x + 56: objTitle, centred on sprTitleFade
 };
 }
 
@@ -217,6 +218,7 @@ void AmigaSceneRuntime::enterMenu()
     menuTitleRevealTicks_ = 0;
     menuTitleReadyTimer_ = -1;
     menuTitleReady_ = false;
+    menuTitleBurstPending_ = false;
     menuSequenceDelay_ = -1;
     menuEnterActive_ = false;
     menuEnterBlackDelay_ = -1;
@@ -309,6 +311,12 @@ void AmigaSceneRuntime::stepMenu(const downwell::Input& input)
     // global.noControl: rmMenu's Create sets it and ditherFade's Animation
     // End (Other 7) clears it; the teleport sets it again.
     const bool controlsLocked = menuFadeActive_ || menuTeleport_;
+    // W1.35: objTitle's Alarm 0 (set to 1 by the Step that ended its
+    // animation) runs before this Step's instances: the burst of 20 puffs.
+    if (menuTitleBurstPending_ && garden_) {
+        menuTitleBurstPending_ = false;
+        (void)garden_->emitGardenTitleSmoke(true, menuTitleX, menuTitleY());
+    }
     // W1.16: rmMenu's Step is the garden world's: objPlayer_n (asleep, awake
     // or gone through the teleport), its gun and grass, and camMain.
     if (garden_) {
@@ -352,6 +360,11 @@ void AmigaSceneRuntime::stepMenu(const downwell::Input& input)
         menuTitleDelay_ = 15;
         if (!firstBoot_) { sounds_.play(188, 80, false, true); firstBoot_ = true; }
     }
+    // W1.35: objTitle's Step emits a rise puff on half its steps from the
+    // trigger until image_index reaches its last frame, at the y that
+    // Step's end will move (the runner advances image_index after it).
+    if (garden_ && menuTitleDelay_ >= 0 && menuTitleImage_ < 0x41000000UL)
+        (void)garden_->emitGardenTitleSmoke(false, menuTitleX, menuTitleY());
     if (menuTitleDelay_ > 0) {
         --menuTitleDelay_;
     } else if (menuTitleDelay_ == 0 &&
@@ -361,6 +374,7 @@ void AmigaSceneRuntime::stepMenu(const downwell::Input& input)
         if (positiveFloatFloor(menuTitleImage_) >= 9) {
             menuTitleImage_ = 0x41100000UL;
             menuTitleReadyTimer_ = 76;
+            menuTitleBurstPending_ = true;
             menuTitleDelay_ = -2;
         }
         menuTitleFrame_ = (int)positiveFloatFloor(menuTitleImage_);

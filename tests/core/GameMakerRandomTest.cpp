@@ -3,7 +3,7 @@
 #include "verify/Well512Verification.h"
 #include "verify/SmallUnsignedRemainderVerification.h"
 #include "verify/Positive63RemainderVerification.h"
-#include "core/TitleParticleRandom.h"
+#include "core/TitleSmoke.h"
 #include "core/GemMotion.h"
 #include "core/StandardBulletImpact.h"
 #include "core/FrogHitState.h"
@@ -82,34 +82,52 @@ void testChoose() {
 }
 
 void testTitleParticleOrder() {
+    // W1.35: emitMovingFx's arguments evaluate right to left. Each word
+    // chooses its builtin's extreme, so a misplaced draw moves a value.
     struct Trace {
-        std::vector<double> calls;
-        unsigned gate;
-        double random(double upper) { calls.push_back(upper); return 0; }
+        std::vector<std::uint32_t> words; unsigned next = 0, gate = 0;
+        std::vector<char> calls;
+        std::uint32_t nextU32() { calls.push_back('w'); return words[next++ % words.size()]; }
         unsigned chooseIndexSmall(unsigned count) {
             require(count == 2, "title sprite/gate choices have two arguments");
-            calls.push_back(-2); return gate;
+            calls.push_back('c'); return gate;
         }
     };
-    Trace burst{{}, 1};
-    downwell::consumeTitleBurstRandom(burst);
-    std::vector<double> expected;
-    for (unsigned i = 0; i < 20; ++i)
-        for (double value : {0.1, 0.165, -2.0, 32.0, 140.0}) expected.push_back(value);
-    require(burst.calls == expected, "title burst evaluates VM arguments right-to-left");
+    struct Puff { std::int32_t x, y; int sprite; std::int32_t image, speed; };
+    std::vector<Puff> puffs;
+    const auto collect = [&](downwell::Fixed16 x, downwell::Fixed16 y, int sprite,
+                             downwell::Fixed16 image, downwell::Fixed16 speed) {
+        puffs.push_back({x.v, y.v, sprite, image.v, speed.v}); return true;
+    };
+    const auto x = downwell::Fixed16::fromInteger(328), y = downwell::Fixed16::fromInteger(429);
+    Trace burst{{0xffffffffu, 0u, 0xffffffffu, 0u}, 0, 1};
+    require(downwell::TitleSmoke::burst(burst, x, y, collect) && puffs.size() == 20, "title burst emits 20 puffs");
+    std::vector<char> expected;
+    for (unsigned i = 0; i < 20; ++i) for (char c : {'w', 'w', 'c', 'w', 'w'}) expected.push_back(c);
+    require(burst.calls == expected, "title burst draws speed, image speed, sprite, y, x");
+    const Puff& b = puffs[0];
+    require(b.speed == 6554 + 6554 && b.image == 2294 && b.sprite == 656 &&
+            b.y == (429 + 16) * 65536 && b.x == (328 - 70) * 65536,
+            "title burst ranges: speed 0.1-0.2, image 0.035-0.2, y +-16, x +-70");
     for (unsigned gate : {0u, 1u}) {
-        Trace rise{{}, gate};
-        downwell::consumeTitleRiseRandom(rise);
-        require(rise.calls == (gate ? std::vector<double>{-2, 0.4, -2, 32, 132}
-                                   : std::vector<double>{-2}),
+        puffs.clear();
+        Trace rise{{0u, 0xffffffffu, 0u}, 0, gate};
+        require(downwell::TitleSmoke::rise(rise, x, y, collect), "title rise");
+        require(rise.calls == (gate ? std::vector<char>{'c', 'w', 'c', 'w', 'w'} : std::vector<char>{'c'}),
                 "title rise gate preserves conditional choice and range order");
+        require(puffs.size() == gate, "title rise emits only when choose(0, 1) is 1");
+        if (gate)
+            require(puffs[0].image == 6554 && puffs[0].sprite == 656 && puffs[0].speed == 6554 &&
+                    puffs[0].y == (429 + 16) * 65536 && puffs[0].x == (328 - 66) * 65536,
+                    "title rise ranges: image 0.1-0.5, y +-16, x +-66, speed 0.1");
     }
+    const auto none = [](downwell::Fixed16, downwell::Fixed16, int, downwell::Fixed16, downwell::Fixed16) { return true; };
     for (unsigned seed = 0; seed < 128; ++seed) {
         downwell::GameMakerRandom actual(seed), reference(seed);
-        downwell::consumeTitleBurstRandom(actual);
+        downwell::TitleSmoke::burst(actual, x, y, none);
         for (unsigned i = 0; i < 100; ++i) reference.nextU32();
         for (unsigned frame = 0; frame < 100; ++frame) {
-            downwell::consumeTitleRiseRandom(actual);
+            downwell::TitleSmoke::rise(actual, x, y, none);
             if (reference.nextU32() % 2)
                 for (unsigned i = 0; i < 4; ++i) reference.nextU32();
             require(actual.drawCount() == reference.drawCount() && actual.stateIndex() == reference.stateIndex(),

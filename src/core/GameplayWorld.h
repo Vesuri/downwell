@@ -2860,6 +2860,9 @@ public:
     bool wakeGardenPlayer(bool fireHeld);
     // objTeleportMain's touch: the player leaves the room's Step.
     void hideGardenPlayer(){gardenHidden_=true;}
+    // W1.35: objTitle's puffs (TitleSmoke) on the garden's stream: Alarm 0's
+    // burst or one Step 0 rise draw, at the title's room position.
+    bool emitGardenTitleSmoke(bool burst,int x,int y);
     // playerSpriteControl's nap pose: sprPlayerSleep (12) at the scene
     // owner's image_index, the frame its Step advanced before Draw.
     void setGardenNapFrame(unsigned frame){
