@@ -76,3 +76,22 @@ starts on the first archive:
 | `Downwell-0.1.lha`, 709,645 bytes | `958d57e7eac6cc052ff90384cf19204b9e3bce2bb0d5883a822aed4b3dbf0a35` |
 | `Downwell` (exe) | `f3743aa5ed5ba6d8e3b598e03273d1ec6e73ebdf2b5d7cef415328336284685a` |
 | `DownwellInstallData` | `a5b48787f8b781a5cb59ad7f20f6b939579574974d01144bcd1221776d79d9dd` |
+
+## 0.2
+
+World 1 feature complete on the Amiga (docs/open-work.md W1), still with
+sound effects and no music. Gate: `make release` (now with the converter's
+output check) and `make test-installer` (every mode, both starts; no file
+supplied from the build).
+
+Built by `make release` from `2cd8b31b` on 02.12.2026. Two archives were
+built before it and never published: the installed game refused to start,
+because the converter had missed the 0.2 bank changes and, since W3.20,
+never wrote `Downwell.tables`. The installer test had hidden the second by
+starting the installed game with the build's tables.
+
+| Artifact | SHA-256 |
+|---|---|
+| `Downwell-0.2.lha`, 670,559 bytes | `fecf28d7095be895897c710db1ca72b9004edadd1ccfe90ff1f226b13bcc087d` |
+| `Downwell` (exe) | `066459fed89d463c68debffea4e2cacddfcb7d1ca7a1301fe3c7735c504e662c` |
+| `DownwellInstallData` | `e7cedb4ce8fd30aa5b933c3f3c0d945a2696724de6ae5dd0aa445552b303ee1b` |
