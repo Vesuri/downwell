@@ -37,10 +37,11 @@ static int any(u32 id, const u16* list, u32 n) { u32 i; for (i = 0; i < n; ++i) 
 
 static const u16 ORIENT[] = {84, 85, 96, 101, 153, 154, 157, 162, 163, 164, 166, 168, 170, 173, 175, 176, 177, 178,
     181, 182, 183, 184, 185, 186, 187, 188, 205, 207, 208, 278, 702, 703, 289, 352, 458, 459, 460, 461, 463, 470, 471,
-    485, 486, 487, 496, 497, 602, 603, 605, 83, 118, 571, 572, 704, 711, 712, 472, 473, 601, 111, 457, 467, 112, 94, 95};
+    485, 486, 487, 496, 497, 602, 603, 605, 83, 118, 571, 572, 704, 711, 712, 472, 473, 601, 111, 457, 467, 112, 94, 95, 655, 656};
 static const u16 BLANK_OK[] = {83, 94, 95, 112, 118, 571, 572, 704, 711, 712, 472, 473, 601, 111};
 static const u16 ANCHORED[] = {111, 83, 84, 85, 101, 118, 181, 182, 183, 184, 185, 571, 572, 702, 703, 352, 704, 711, 712};
-static const u16 UNFLIPPED[] = {111, 112, 95, 457, 467, 83, 84, 85, 101, 118, 485, 486, 487, 496, 497, 571, 572, 605, 704, 711, 712};
+static const u16 UNFLIPPED[] = {111, 112, 95, 457, 467, 83, 84, 85, 101, 118, 485, 486, 487, 496, 497, 571, 572, 605, 704, 711, 712,
+    655, 656};
 static const u16 FOUR_TURNS[] = {278, 463, 470, 704};
 static const u16 MIRRORED[] = {127, 139, 550, 551, 568, 569, 0, 1, 3, 12, 15, 20, 27, 31, 37, 25, 26, 28, 29, 32, 33, 34,
     35, 38, 40, 42, 153, 154, 163, 164, 166, 168, 170, 172, 173, 177, 186, 187, 188, 206, 278, 158, 165, 179, 281, 337, 291};
@@ -313,15 +314,30 @@ static int check_flash(const Img* m)
     return 1;
 }
 
+/* W1.31: a nearest-sampled draw at scale 0.75 about the origin (Python's
+   three_quarter_canvas): destination pixel i samples floor((4i + 2) / 3). */
+static int three_quarter(Img* out, const Img* in, int ox, int oy)
+{
+    int x, y;
+    REQUIRE(ox % 4 == 0 && oy % 4 == 0 && in->w % 4 == 0 && in->h % 4 == 0, "0.75-scale art needs whole-pixel corners");
+    TRY(img_new(out, in->w * 3 / 4, in->h * 3 / 4));
+    for (y = 0; y < out->h; ++y)
+        for (x = 0; x < out->w; ++x)
+            memcpy(out->p + 4 * ((size_t)y * (size_t)out->w + (size_t)x),
+                   in->p + 4 * ((size_t)((4 * y + 2) / 3) * (size_t)in->w + (size_t)((4 * x + 2) / 3)), 4);
+    return 1;
+}
+
 /* Prepared orientations of gameplay actors (snail flips, quarter turns),
    cropped around their pixels and anchor. */
 static int oriented(Art* a, const Sprite* s, u32 id, u32 fi, const Img* canvas)
 {
-    static const u8 all4[] = {0, 1, 2, 3}, t013[] = {0, 1, 3}, t03[] = {0, 3}, t3[] = {3};
+    static const u8 all4[] = {0, 1, 2, 3}, t013[] = {0, 1, 3}, t03[] = {0, 3}, t3[] = {3}, t04[] = {0, 4};
     int snail = id == 177 || id == 178, spread = ANY(id, GUN_SPREAD), w14 = ANY(id, W14_TURNED);
     const u8* turns;
     u32 nturns, t;
-    if (id == 601) { turns = t3; nturns = 1; }
+    if (id == 111) { turns = t04; nturns = 2; } /* W1.31: page 4 is scrRecharge's 0.75 scale */
+    else if (id == 601) { turns = t3; nturns = 1; }
     else if (id == 459 || id == 605) { turns = t013; nturns = 3; }
     else if (spread || w14) { turns = t03; nturns = 2; }
     else { turns = all4; nturns = snail ? 2 : ANY(id, FOUR_TURNS) ? 4 : 1; }
@@ -331,8 +347,10 @@ static int oriented(Art* a, const Sprite* s, u32 id, u32 fi, const Img* canvas)
         int ox = s->ox, oy = s->oy, box[4], k;
         Img variant, cropped;
         if (!turn) { if (!img_crop(&variant, canvas, 0, 0, canvas->w, canvas->h)) return 0; }
+        else if (turn == 4) { if (!three_quarter(&variant, canvas, ox, oy)) return 0; }
         else if (!img_transpose(&variant, canvas, snail ? FLIP_TB : turn == 1 ? ROT_90 : turn == 2 ? ROT_180 : ROT_270)) return 0;
-        if (snail) { if (turn) oy = canvas->h - oy; }
+        if (turn == 4) { ox = ox * 3 / 4; oy = oy * 3 / 4; }
+        else if (snail) { if (turn) oy = canvas->h - oy; }
         else if (id == 605 && turn == 3) { int nx = canvas->h - oy; oy = ox; ox = nx; }
         else for (k = 0; k < (int)turn; ++k) { int nx = oy; oy = canvas->w - ox; ox = nx; }
         if (!img_bbox(&variant, box)) {
@@ -934,7 +952,8 @@ static int game_banks(Art* a)
         const Rec* r = &a->rs.r[front[i]];
         int listed;
         front_frame(r->id, 0, &listed);
-        life[i] = IN(r->id, FRONT_STYLE_IDS) ? 0 : (!listed && r->id != 76) ? 1 : 2;
+        /* front_live: unlisted frames and the garden grass (634-638) */
+        life[i] = IN(r->id, FRONT_STYLE_IDS) ? 0 : ((!listed || (r->id >= 634 && r->id <= 638)) && r->id != 76) ? 1 : 2;
     }
     if (!write_bank(a, "Downwell.front", front, life, nf, BUDGET_FRONT, &pack)) goto done;
     if (!write_bank(a, "Downwell.game", game, 0, ng, BUDGET_GAME, 0)) goto done;

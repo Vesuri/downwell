@@ -23,6 +23,11 @@ X-Wing's (`docs/release.md` there) and Wing Commander 2's, on AmigaXDev's
   `Downwell.columns` (our own computation). It refuses any member named like
   an installed data file and any member whose SHA-256 is one of the player's
   files or of a file derived from them.
+- **Converter:** before packaging, `tools/check-converter-output.py` runs the
+  host converter on `data/` and requires every data file it writes to equal
+  the build's own in `amiga/out`. The converter mirrors the Python
+  generators' bank tables (`tools/install-data/art_tables.h`, `art.c`), so a
+  bank change must reach it too.
 - **Audit:** `tools/check_release.py` decodes every member with Lhasa, checks
   the CRCs, the exact member set and identity with the build outputs, the
   HUNK and icon magics, the version strings and the ReadMe's sections, and

@@ -745,7 +745,8 @@ verify-amiga-inputs:
 package-release:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && \
 		$(AMIGA_MAKE) -C amiga -j$(DOWNWELL_JOBS) STRIP=1 && \
-		$(AMIGA_MAKE) -B -C tools/install-data -j$(DOWNWELL_JOBS) all amiga && python3 tools/package_release.py' ; } && \
+		$(AMIGA_MAKE) -B -C tools/install-data -j$(DOWNWELL_JOBS) all amiga && \
+		python3 tools/check-converter-output.py && python3 tools/package_release.py' ; } && \
 	python3 tools/check_release.py
 check-release:
 	python3 tools/check_release.py
