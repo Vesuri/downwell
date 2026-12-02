@@ -18,8 +18,8 @@ inline Input gameplayContactProfileInput(unsigned tick,int x,int y,unsigned phas
 // route. Only buttons change; level creation and RNG use ordinary startup.
 inline bool gameplayEncounterProfileInput(unsigned tick,int x,int y,unsigned route,Input& out){
     // Routes 0-63 choose a movement and fire period; each further block of
-    // 64 shifts both cadences by 7 more ticks.
-    if(route>=64*8)return false;
+    // 64 shifts both cadences by 7 more ticks (32 blocks since W1.36).
+    if(route>=64*32)return false;
     constexpr unsigned periods[]={30,60,120,240,360,480,720,1800};
     constexpr unsigned firePeriods[]={2,4,6,10,16,24,40,60};
     const unsigned movement=periods[(route%64)/8],fire=firePeriods[route%8];

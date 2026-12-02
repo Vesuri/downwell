@@ -143,23 +143,6 @@ RNG, and the host reference keeps the pre-W1.14 walk straight into the well
 Every world-1 upgrade works in play, each on an `upgrade-<ids>-v<variant>`
 route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
 
-Reported from a play session on the Amiga (27.11.2026; the user's screen
-recording `Screen Recording 2026-11-27 at 15.05.49.mov`, times in it):
-
-24. **The laser sight may cost too much (2:19).** Play felt slower with the
-    laser sight, though the host was under load. Measure the laser route
-    (`upgrade-12-v2`, W3.14) before changing anything.
-
-Seen on the Windows build (29.11.2026):
-
-31. **The emptying shot's smoke.** On the shot that spends the last
-    charge `scrPlayerShootN` also emits two `fxSmoke` puffs (315 and 225,
-    speed 4) at the player; the compact world only plays sound 26 there.
-    Gameplay's `scrRecharge` likewise lacks its 111 effect and
-    `scrSShake(1, 2)` (the garden runs the same code). Their RNG draws
-    change every route that empties the gun or recharges, so add them
-    together with a route re-search.
-
 Reported from the Amiga (1.12.2026):
 
 33. **The HUD's fade-in before the garden.** All the splash stages run in
@@ -168,28 +151,12 @@ Reported from the Amiga (1.12.2026):
     from x -300, `splashDithFrame` +0.3 per step up to 11) uncovers the HUD
     over an empty, black playfield. The Amiga's stage 6 (`controlsScene`)
     dithers only to black, without the HUD.
-34. **The garden's own dither fade-in.** `rmMenu`'s Create makes
-    `ditherFade`: it waits 30 steps (alarm 0), then animates
-    `sprDitherFade` at 0.2 frames per step into `surfaceDissipate`, the
-    160-pixel playfield only (drawn by `objControlerN` Draw after
-    `surfaceFx`), and frees the controls at its animation end (Other 7).
-    The Amiga garden appears at once.
 35. **The title's smoke.** `objTitle` (made by `objWell`'s Create) emits
     `emitMovingFx` puffs of sprite 655 or 656: half its steps while it
     rises (`choose(0, 1)`, x ±66, y ±16, speed 0.1–0.5), then 20 at once
     at its last frame (Alarm 0: x ±70, speed 0.035–0.2, image speed
     0.1–0.2). The port only spends their RNG draws
     (`TitleParticleRandom.h`); it draws no puffs.
-36. **Standing on a block's edge one pixel short.** The player stood in a
-    one-cell gap, its mask one pixel clear of the block below-left
-    (`FS-UAE_Full_261201-2258_00.png`). `PlayerMotion` asks the landing
-    resolver at the truncated x (`fixedToPixel`), but `place_meeting`
-    rounds the mask (`PlayerBoxContact::terrainCentre`, W1.15's horizontal
-    test), and the sprite is drawn at the rounded x. At x .5-.9 the landing
-    test therefore covers one pixel left of the mask: the player stands on
-    a block it misses, and falls past one it should land on at the right.
-    Round the landing x as well. That moves every gameplay route, so search
-    the routes again, as W1.15 did.
 
 ### WM. Music (deferred)
 
@@ -383,9 +350,9 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     - hard mode (`ROUTE=hard-mode-death`, to its death in 1-3 and the
       results), last measured before the fixed-point work; re-measure;
     - the upgrade routes that add per-update work (`UPGRADE_ROUTES`: Hot
-      Casing `upgrade-8-v2`, Heart Balloon `upgrade-15-v2`, Gunpowder and
-      Drone `upgrade-5-9-v184`, Rocket Jump `upgrade-0-18-v2`, the laser
-      `upgrade-12-v2`);
+      Casing `upgrade-8-v166`, Heart Balloon `upgrade-15-v40`, Gunpowder and
+      Drone `upgrade-5-9-v113`, Rocket Jump `upgrade-0-18-v196`, the laser
+      `upgrade-12-v32`);
     - side rooms: the spray route reaches the first side room's time-stop
       field (875–1009); still to cover are a torch room and gem high with a
       `gemChunk`'s gems on screen. Room speed 30 makes 25 updates per second
@@ -1062,12 +1029,21 @@ Reference: [scene architecture](scene-architecture.md).
   verify above. Its script now sets `remotetimeout`.
 - Restore the front-end frame checks (`verify-amiga-splash-frame`,
   `-controls-frame`, `-credits-frame`, `-style-frame`, `-locked-style-frame`,
-  `-selected-style-frame`, `verify-amiga-menu-title`, `-menu-entry`,
-  `verify-amiga-clear-scene`). At f20bce79 the `SCENE_VERIFY=1` build exits
-  at once with result 10 and prints nothing (`VERIFY_SHELL_LOG=1`), so no
-  ready breakpoint is reached. These are the only checks of the splash,
-  style and menu caches. `verify_startup.sh` now sets gdb's `remotetimeout`
-  to 90 s; before that the connection itself timed out on a loaded host.
+  `-selected-style-frame`, `verify-amiga-clear-scene`). At f20bce79 the
+  `SCENE_VERIFY=1` build exits at once with result 10 and prints nothing
+  (`VERIFY_SHELL_LOG=1`), so no ready breakpoint is reached. These are the
+  only checks of the splash and style caches. `verify-amiga-menu-title` and
+  `-menu-entry` pass on `a1200-fast` (now their default): the
+  `SCENE_VERIFY=1` build outgrows 4 MB Fast; try the others there first.
+  `verify_startup.sh` now sets gdb's `remotetimeout` to 90 s; before that
+  the connection itself timed out on a loaded host.
+- Repair `make verify-amiga-natural-route`. Its native driver
+  (`AmigaNaturalRouteVerification::input`) holds fire through the level
+  clear, but production confirms an upgrade on the press edge (the encounter
+  session's `confirm`, `global.dUp`), so the upgrade room never ends (2,400+
+  clear frames, cursor 1). The host gate confirms on held fire and passes.
+  Pulse fire there, in both drivers, then re-pin `verify_natural.gdb`'s exit
+  tick (2198; the host now exits at 2278) and update counts.
 - Isolate the unexplained native main-replay digest mismatch seen without
   per-frame tracing. Spatial/effect subtests matched; adding per-frame capture
   made two subsequent builds pass. Passing traced builds do not establish the

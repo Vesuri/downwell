@@ -5,6 +5,7 @@
 #include "core/ShopInteraction.h"
 #include "core/ResultsDestination.h"
 #include "core/FrontEndSounds.h"
+#include "core/Binary32Timeline.h"
 #include <cstdint>
 
 class GameplayWorld;
@@ -69,6 +70,12 @@ public:
     // shows two steps in three (seen 1.12.2026), as if the sprite advanced
     // one frame per rmMenu step: after step n it draws frame n mod 3.
     bool menuMoonVisible() const { return menuTicks_ % 3 != 2; }
+    // W1.34: rmMenu's ditherFade draws sprDitherFade (frame 0 all black,
+    // frame 11 nearly clear) tiled over the playfield until its Animation
+    // End; -1 once it is gone.
+    int menuDitherFrame() const {
+        return menuFadeActive_ ? int(menuFadePosition_ >> downwell::Binary32Timeline::fraction) : -1;
+    }
     int menuTitleY() const;
     bool menuTeleportActive() const { return menuTeleport_; }
     bool menuEnterSequenceActive() const { return menuEnterActive_; }
@@ -127,6 +134,11 @@ private:
     int splashDitherTenths_;
 
     unsigned menuTicks_;
+    // ditherFade: alarm[0] 30, then image_speed 0.2 over its 12 frames.
+    int menuFadeAlarm_ = 0;
+    std::int32_t menuFadePosition_ = 0, menuFadeRate_ = 0;
+    bool menuFadeActive_ = false;
+    void advanceMenuFade();
     bool menuNapping_;
     bool menuGrounded_;
     bool menuTeleport_;

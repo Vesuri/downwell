@@ -192,6 +192,7 @@ private:
     // step like the terrain callbacks; not an independently simulated field.
     int collisionOriginX_=0,collisionOriginY_=0;
     static int fixedToPixel(long value);
+    int maskPixelX(long value) const;
     static unsigned integerSquareRoot(unsigned value);
     void beginSpin();
     void recharge();

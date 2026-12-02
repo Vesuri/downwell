@@ -2869,8 +2869,8 @@ public:
     // EnterSequence: camLocker.pointery follows it, and myCam.roomEnd = -1.
     void setGardenLockerY(long yQ8){gardenLockerY_=yQ8;}
     void releaseGardenRoomEnd(){cameraMotion_.roomEnd=-1;}
-    // global.noControl while the garden's player may not move (the first
-    // 30 Steps, the teleport).
+    // global.noControl while the garden's player may not move (until
+    // ditherFade's Animation End, and in the teleport).
     void setGardenControlsLocked(bool locked){gardenControlsLocked_=locked;}
     const downwell::MainCameraMotion& mainCamera()const{return cameraMotion_;}
     bool gardenRoom()const{return gardenRoom_;}
@@ -3398,6 +3398,7 @@ private:
     bool emitPlayerBullets(int muzzleX,int muzzleY,int playerY,int angle,bool lastGetsLaserSight);
     bool createCompactBullet(int x,int y,int angle,bool laserSight);
     bool firePlayerGun(int playerX,int playerY,int muzzleX,int muzzleY);
+    bool applyRechargeEffects();
     bool burstFire();
     bool advanceBulletAnimation(BulletState& bullet);
     bool stepRangedBullet(BulletState& bullet,long generationCameraY);

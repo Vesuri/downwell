@@ -265,7 +265,8 @@ template<class Append> bool AmigaGameplayDrawList::drawCompactRoomEffects(const 
         // 603 and 605 carry offline 0 and 270 degree pages; 605 also 90
         // (W1.9: Gunpowder Blocks' upward shot splashes at its angle).
         if(turn!=0&&turn!=3&&!(turn==1&&e.spriteId==605)){failedSprite=UWORD(e.spriteId);return false;}
-        if(!place(e.x,e.y,e.spriteId,turn*256+e.drawFrame()))return false;
+        // W1.31: the recharge's 0.75-scale sprFxAmmoCharge has its own pages.
+        if(!place(e.x,e.y,e.spriteId,(e.threeQuarters?1024u:turn*256)+e.drawFrame()))return false;
     }
     {   // fxBlood 223 (Knife and Fork): sprWaterSplash 92, default Draw.
         unsigned end=0;const auto* blood=port.compactBlood(end);

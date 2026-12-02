@@ -112,6 +112,22 @@ int main() {
                 require(p0[0] == 0xa5 && p0[47] == 0xa5 && p1[11] == 0x5a && p0[48 * 284] == 0xa5, "only the aperture longs");
                 ++views;
             }
+    {   // W1.34: the dither clears exactly the tile's opaque playfield pixels.
+        std::vector<std::uint8_t> d0(48 * 284, 0xff), d1(48 * 284, 0xff);
+        const std::uint8_t tile[8] = {0x80, 0x41, 0x22, 0x14, 0x08, 0xff, 0x00, 0x3c};
+        C::dither(d0.data(), d1.data(), tile);
+        for (int y = 0; y < 284; ++y)
+            for (int x = 0; x < 384; ++x) {
+                const bool set0 = (d0[std::size_t(y) * 48 + (x >> 3)] >> (7 - (x & 7))) & 1;
+                const bool set1 = (d1[std::size_t(y) * 48 + (x >> 3)] >> (7 - (x & 7))) & 1;
+                require(set0 == set1, "the dither clears both planes alike");
+                if (x >= C::apertureX && x < C::apertureX + C::apertureWidth) {
+                    const int px = x - C::apertureX;
+                    const bool opaque = (tile[y & 7] >> (7 - (px & 7))) & 1;
+                    require(set0 == !opaque, "the tile is tiled from the playfield's left");
+                } else if (x < 104 || x >= 272) require(set0, "the dither stays in the aperture's bytes");
+            }
+    }
     std::printf("Garden composite: %u views match the scrolled garden's pixels, by CPU and by blits\n", views);
     return 0;
 }

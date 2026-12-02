@@ -575,7 +575,7 @@ struct RunSession {
         if (result == CurrencyStepResult::collected) {
             gemStreakRise.reset();
             playGemPickup();
-            if(upgrades.levels[4]&&player.rechargeFromGem(amount))soundPlay(27,90,false,true);
+            if(upgrades.levels[4]&&player.rechargeFromGem(amount)){soundPlay(27,90,false,true);++gemRechargeEffects;}
         }
         return result;
     }
@@ -591,7 +591,7 @@ struct RunSession {
         currency.collect(amount,300,upgrades.levels[20]!=0);
         gemStreakRise.reset();
         playGemPickup();
-        if(upgrades.levels[4]&&player.rechargeFromGem(amount))soundPlay(27,90,false,true);
+        if(upgrades.levels[4]&&player.rechargeFromGem(amount)){soundPlay(27,90,false,true);++gemRechargeEffects;}
         return CurrencyStepResult::collected;
     }
     // Shop Create snapshots prices from run ownership; acquiring a card later
@@ -913,8 +913,11 @@ struct RunSession {
     // soundPlay(27, 90, 0, 1) for each successful scrRecharge since the last
     // call: the landing, stomps and contact knockback (scrFjump).
     void startRechargeSounds(PlayerMotion& player){
-        for(unsigned n=player.takeRechargeSounds();n;--n)soundPlay(27,90,false,true);
+        for(unsigned n=player.takeRechargeSounds();n;--n){soundPlay(27,90,false,true);++rechargeEffects;}
     }
+    // W1.31: scrRecharge's and scrRechargeGem's sprFxAmmoCharge and
+    // scrSShake(1, 2), for the world to create (it owns effects and camera).
+    unsigned rechargeEffects = 0, gemRechargeEffects = 0;
     // goalTimeField 255 (and its child startTimeField) Collision with
     // objPlayer_n at the published player position: a new voidWind once the
     // last one ends. gameVolume is 1 until the options model it.

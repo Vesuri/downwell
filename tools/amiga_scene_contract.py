@@ -98,8 +98,10 @@ SURFACE_ONLY_IDS = frozenset({463, 62463, 470, 62470, 131, 526, 700, 701, 21, 22
 # 196,726, past 191 KiB.
 # W1.11's low-health red silhouettes (every living player pose, both facings)
 # take it to 523,114, past 510 KiB, and its planes to 205,818, past 200 KiB.
+# W1.31's 0.75-scale sprFxAmmoCharge pages (scrRecharge, frames 1024-1031)
+# take it to 525,196, past 512 KiB, and its planes to 206,784, past 201 KiB.
 BANK_BUDGETS = {'boot': 24 * 1024, 'front': 102 * 1024,
-                'game': 511 * 1024, 'game-planes': 201 * 1024}
+                'game': 513 * 1024, 'game-planes': 202 * 1024}
 
 # Explicit cavern roots, independent of future additions to GAME_IDS. Derived
 # mirror/DMA forms are admitted only for these roots. Later-area skeleton/bone
@@ -185,6 +187,10 @@ CAVERN_IDS = frozenset(
 # CPU bytes: 511,294, past 499 KiB, and 9,092 Chip plane bytes: 200,592,
 # past 195 KiB.
 BANK_BUDGETS.update({'cavern': 500 * 1024, 'cavern-planes': 196 * 1024})
+# W1.31's 0.75-scale sprFxAmmoCharge pages take the cavern CPU bank to
+# 513,376 bytes, past 501 KiB, and the cavern planes (Chip) to 201,556,
+# past 196 KiB.
+BANK_BUDGETS.update({'cavern': 502 * 1024, 'cavern-planes': 197 * 1024})
 # W1.14's garden jump poses (spin 1 frames 0-7, balancing 15 frames 0-4, the
 # wall pose 20 frame 0, as mirrored hardware sprites in two DMA copies) add
 # 8,288 bytes: 103,268 -> 111,556, past 108 KiB. The shared Chip region is

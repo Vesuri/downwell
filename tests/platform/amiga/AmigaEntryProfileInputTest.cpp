@@ -22,7 +22,8 @@ int main(){
     }
     assert(counts[0]&&counts[1]&&counts[2]&&wellFrames&&confirmations==1);
     assert(counts[3]==120&&scene.scene()==AmigaScene::gameplay);
-    assert(counts[0]==12&&counts[1]==374&&counts[2]==184&&wellFrames==73);
+    // W1.34: the garden ignores the tape until ditherFade ends (step 90).
+    assert(counts[0]==12&&counts[1]==424&&counts[2]==184&&wellFrames==73);
     std::printf("Natural entry input tape: splash=%u garden=%u style=%u gameplay=%u well=%u confirmations=%u\n",
         counts[0],counts[1],counts[2],counts[3],wellFrames,confirmations);
 }

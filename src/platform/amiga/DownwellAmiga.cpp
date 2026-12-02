@@ -295,6 +295,7 @@ namespace downwell { volatile unsigned localDrawCaptureMode=DOWNWELL_LOCAL_DRAW_
 #include "core/PortCheckpoint.h"
 #include "core/PortReplay.h"
 #include "core/RoomPack.h"
+#include "core/DwapPack.h"
 #include "core/Replay.h"
 
 #include "core/PlacementNew.h"
@@ -549,6 +550,21 @@ static ResidentCover residentCover;
 // Gameplay-loop RETURN_FAIL exits record their source line for the native
 // verifiers (break on downwellGameplayFailed).
 volatile ULONG gDownwellGameplayFailLine;
+// W1.34: sprDitherFade's twelve 8x8 opacity tiles (rmMenu's ditherFade),
+// kept from the boot bank: the garden may come back without it (SURFACE).
+static UBYTE gardenDitherTiles[12][8];
+static bool gardenDitherReady;
+static bool loadGardenDitherTiles(const UBYTE* pack, const UBYTE* end) {
+    for(unsigned frame=0;frame<12;++frame){
+        const UBYTE* record=downwell::DwapPack::find(pack,end,733,UWORD(frame));
+        if(!record||downwell::readBE16(record+8)!=8||downwell::readBE16(record+10)!=8||
+           downwell::readBE16(record+12)!=16)return false;
+        const UBYTE* data=pack+downwell::readBE32(record+16);
+        if(data<pack||data+downwell::readBE32(record+20)>end||downwell::readBE32(record+20)<48)return false;
+        for(unsigned y=0;y<8;++y)gardenDitherTiles[frame][y]=data[32+2*y]; // the mask plane
+    }
+    return true;
+}
 __attribute__((noinline, used)) int downwellGameplayFailed(unsigned line) {
     gDownwellGameplayFailLine = line; __asm__ volatile("" ::: "memory"); return 20;
 }
@@ -2580,7 +2596,8 @@ __attribute__((noinline)) static int runDownwell(void) {
 #endif
     if (initialSplash && (!loadSceneBank(platform, bootBankName, DOWNWELL_BOOT_BANK_BYTES) ||
         !amigaBuildSplashCache(sceneBank, sceneBank + DOWNWELL_BOOT_BANK_BYTES,
-                               memory.sceneCache(), memory.hud()))) {
+                               memory.sceneCache(), memory.hud()) ||
+        !(gardenDitherReady = loadGardenDitherTiles(sceneBank, sceneBank + DOWNWELL_BOOT_BANK_BYTES)))) {
         platform.restore();
         FreeMem(startupCopperWords, 4 * sizeof(UWORD));
         memory.release();
@@ -3010,6 +3027,18 @@ __attribute__((noinline)) static int runDownwell(void) {
             AmigaGameplayEffects::draw(renderer,display,back,0,controllerEffects.surface(),gardenRows);
         gardenRows.span(back,gardenPlaneOneFirst[back],gardenPlaneOneEnd[back]);
         if(gardenPlaneOneEnd[back]>unsigned(AmigaGardenComposite::rows))gardenPlaneOneEnd[back]=AmigaGardenComposite::rows;
+        // W1.34: ditherFade's tile over the whole frame, last. The black tile
+        // dirties plane one's rows only by clearing them. The player is a
+        // hardware sprite above PF1: it stays hidden while the tile is more
+        // than half black (an approximation of its dithered pixels).
+        if(const int fade=scenes.menuDitherFrame();gardenDitherReady&&fade>=0&&fade<12){
+            AmigaHardware::blitterDrain();
+            AmigaGardenComposite::dither(frame,frame+downwellGameRingPlaneBytes,gardenDitherTiles[fade]);
+            if(fade<6)playerSprites[back].hide();
+#ifdef DOWNWELL_SCENE_VERIFY
+            gardenFrameClean[back]=false;
+#endif
+        }
         DW_PROFILE_PHASE(profileCopper);
         return gameplayScene.update(back,display,hudBitmap,playerSprites[back],
                 bulletSprites+back*gameplayRegularSpriteCount,gameplayRegularSpriteCount,

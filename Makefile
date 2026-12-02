@@ -136,7 +136,7 @@ AMIGA_GAMEPLAY_FRAME_SHA256 := 540a7e4d8ae48ad0a0be6f41e076bb28adf1ceafd470a39a0
 AMIGA_GAMEPLAY_ACTIVE_FRAME_SHA256 := b4b0289d06e996b8177c415b2a9d79c1335bc4245614b4d137afab6e915e9646
 AMIGA_GAMEPLAY_LASER_FRAME_SHA256 := 10b16ccbe0283ea380efb2cb17b1c3df5148bcbc816d4f489f529276fd3c5e28
 AMIGA_GAMEPLAY_AMMO_FRAME_SHA256 := e99b5a9df38f8d972e909089a8180d21cf5848ed2408cfe904fcac16e5f44871
-AMIGA_GAMEPLAY_RECHARGE_FRAME_SHA256 := 4f3b66e71f75175a0df2b8215f7eb6e4270b8b66800b08b809a326f26735294c
+AMIGA_GAMEPLAY_RECHARGE_FRAME_SHA256 := 849cf5795fac8825c2f7e8af76b909d91cee40f3ba19c283e8f2a940684f0ba6
 AMIGA_GAMEPLAY_GEMHIGH_FRAME_SHA256 := 7d6ed4f55cc1d693001397844198278bc0c006ca5eef970a8c897d6367cc2269
 TEST_TARGETS := $(ALARM_TEST_TARGET) $(INSTANCE_TEST_TARGET) $(EVENT_TEST_TARGET) $(ROOM_TEST_TARGET) $(ROOM_PACK_TEST_TARGET) $(OBJECT_PACK_TEST_TARGET) $(SPRITE_PACK_TEST_TARGET) $(FONT_PACK_TEST_TARGET) $(BUILDER_PATTERN_PACK_TEST_TARGET) $(DEFERRED_INSTANCE_TEST_TARGET) $(RANDOM_TEST_TARGET) $(PLAYER_COLLISION_TEST_TARGET) $(HUD_NUMBER_TEST_TARGET) $(AMIGA_PLAYER_TEST_TARGET) $(AMIGA_PORT_TEST_TARGET) $(AMIGA_SCENE_TEST_TARGET) $(AMIGA_MENU_TEST_TARGET) $(AMIGA_MENU_SCROLL_TEST_TARGET) $(AMIGA_RENDERER_TEST_TARGET)
 
@@ -3396,7 +3396,7 @@ verify-amiga-gameplay-cache:
 
 .PHONY: verify-amiga-natural-route verify-amiga-clear-scene
 verify-amiga-natural-route: verify-natural-exit
-	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh; trap "$(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga -j4" EXIT; $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga -j4 SKIP_TO_GAME=1 NATURAL_VERIFY=1 && GDB_SOURCE=verify_natural.gdb READY_MARKER=DOWNWELL_NATURAL_READY READY_DESCRIPTION="natural cavern exit and reentry" VERIFY_TIMEOUT_SECONDS=$${VERIFY_TIMEOUT_SECONDS:-360} amiga/verify_startup.sh' ; }
+	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh; trap "$(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga -j4" EXIT; $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga -j4 SKIP_TO_GAME=1 NATURAL_VERIFY=1 && MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_natural.gdb READY_MARKER=DOWNWELL_NATURAL_READY READY_DESCRIPTION="natural cavern exit and reentry" VERIFY_TIMEOUT_SECONDS=$${VERIFY_TIMEOUT_SECONDS:-360} amiga/verify_startup.sh' ; }
 
 verify-amiga-clear-scene:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga -j4 SKIP_TO_GAME=1 CLEAR_VERIFY=1' ; } && \
@@ -3423,12 +3423,12 @@ verify-amiga-startup:
 
 verify-amiga-menu-title:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga SCENE_VERIFY=1' ; } && \
-	{ bash -c '. amiga/env.sh && GDB_SOURCE=verify_menu_title.gdb READY_MARKER=DOWNWELL_MENU_TITLE_SPRITE_READY READY_DESCRIPTION="hardware-scrolled menu with seven-sprite title" amiga/verify_startup.sh' ; } && \
+	{ bash -c '. amiga/env.sh && MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_menu_title.gdb READY_MARKER=DOWNWELL_MENU_TITLE_SPRITE_READY READY_DESCRIPTION="hardware-scrolled menu with seven-sprite title" amiga/verify_startup.sh' ; } && \
 	{ bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga' ; }
 
 verify-amiga-menu-entry:
 	$(AMIGA_SERIAL) { bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga SCENE_VERIFY=1' ; } && \
-	{ bash -c '. amiga/env.sh && GDB_SOURCE=verify_menu_entry.gdb READY_MARKER=DOWNWELL_MENU_ENTRY_SCROLL_READY READY_DESCRIPTION="hardware-scrolled menu entry at deep camera position" amiga/verify_startup.sh' ; } && \
+	{ bash -c '. amiga/env.sh && MACHINE=$${MACHINE:-a1200-fast} GDB_SOURCE=verify_menu_entry.gdb READY_MARKER=DOWNWELL_MENU_ENTRY_SCROLL_READY READY_DESCRIPTION="hardware-scrolled menu entry at deep camera position" amiga/verify_startup.sh' ; } && \
 	{ bash -c '. amiga/env.sh && $(AMIGA_MAKE) -C amiga clean && $(AMIGA_MAKE) -C amiga' ; }
 
 verify-amiga-menu-wake-frame: $(AMIGA_MENU_TEST_TARGET)
@@ -3714,13 +3714,13 @@ test: verify-terrain-ownership
 # W1.9 upgrade routes: upgrade-<ids>-v<variant> picks the first offered ID of
 # the list at each clear (DOWNWELL_SLICE_PICK) and checks those upgrades'
 # effects instead of the default route's coverage.
-UPGRADE_ROUTES := upgrade-0-18-v2 upgrade-5-9-v184 upgrade-3-v2 upgrade-11-v2 upgrade-8-v2 upgrade-15-v2 upgrade-1-v2-shot upgrade-17-v2 upgrade-22-v2 upgrade-12-v2
+UPGRADE_ROUTES := upgrade-0-18-v196 upgrade-5-9-v113 upgrade-3-v1 upgrade-11-v222 upgrade-8-v166 upgrade-15-v40 upgrade-1-v44-shot upgrade-17-v1 upgrade-22-v1 upgrade-12-v32
 # W2.6 coverage routes: other slice variants (DOWNWELL_SLICE_VARIANT; -tour
 # adds DOWNWELL_SLICE_SHOP_TOUR, a climb onto the shop's cases after the
 # visit; -shot adds DOWNWELL_SLICE_MODULE_SHOT, shooting a resting gun
 # module down with Reverse Engineering), picked so that every world-1 sound the core requests plays on some
 # route. The pause menu's sounds are on the native menus route.
-SOUND_COVERAGE_ROUTES := world-one-v258-tour world-one-v173-tour world-one-v39-tour hard-mode-death-v52-tour hard-mode-death-v115 hard-mode-death-v17 \
+SOUND_COVERAGE_ROUTES := world-one-v197-tour hard-mode-death-v15-tour \
 	$(UPGRADE_ROUTES)
 # W2.3 sound routes: each route's SoundRequests summary against
 # tests/data/sound-routes/<route>.summary (DOWNWELL_WRITE_SOUND_ROUTES=1

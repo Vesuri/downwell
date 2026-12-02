@@ -26,6 +26,9 @@ public:
         std::int32_t x=0,y=0;
         int spriteId=-1;
         unsigned turn=0;
+        // W1.31: scrRecharge's image_xscale = image_yscale = 0.75 (sprite 111
+        // only; the bank holds that scale's pages at 1024 + frame).
+        bool threeQuarters=false;
         bool valid=true,destroyRequested=false;
         unsigned drawFrame()const{return unsigned(frame27>>Binary32Timeline::fraction);}
         // Runner animation: one image_speed step; reaching the last frame's
@@ -69,9 +72,10 @@ public:
     void clear(){noLoopCount_=movingCount_=0;good_=true;} // Never rewind handles.
     // scrEffectSpawn: Create, then sprite, image_speed (binary32) and
     // image_angle; depth has no compact reader. Positions are Q16.
-    bool spawnNoLoop(Fixed16 x,Fixed16 y,int sprite,RunnerImageValue speed,Fixed16 angle){
+    bool spawnNoLoop(Fixed16 x,Fixed16 y,int sprite,RunnerImageValue speed,Fixed16 angle,
+                     bool threeQuarters=false){
         unsigned count;
-        if(!good_||!frames(sprite,count))return fail();
+        if(!good_||!frames(sprite,count)||(threeQuarters&&sprite!=111))return fail();
         // Both stores are cosmetic (no RNG, no gameplay reads): a full store
         // drops the new effect instead of ending the game.
         if(noLoopCount_==NoLoopCapacity){++dropped_;return true;}
@@ -79,6 +83,7 @@ public:
         auto& e=record.effect;
         e.x=Fixed16::roundQ16(x.v);e.y=Fixed16::roundQ16(y.v);
         if(!begin(e,sprite,count,speed,angle))return fail();
+        e.threeQuarters=threeQuarters;
         noLoop_[noLoopCount_++]=record;++next_;return true;
     }
     // emitMovingFx: Create, sprite, image_speed, image_angle, then the

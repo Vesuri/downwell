@@ -153,6 +153,25 @@ struct AmigaGardenComposite {
             }
         }
     }
+    // W1.34: ditherFade draws sprDitherFade's 8x8 tile, tiled from the
+    // playfield's top left (surfaceDissipate), in opaque black over the
+    // playfield. tile[y] holds a row's opaque pixels, bit 7 leftmost. The
+    // composed frame's pen 0 is black, so both planes clear under the tile.
+    // Bytes 13..33 (x 104..271) cover the aperture; their bits outside it
+    // lie under PF2's opaque margins.
+    static void dither(std::uint8_t* plane0, std::uint8_t* plane1, const std::uint8_t tile[8]) {
+        constexpr int firstByte = apertureX / 8, lastByte = (apertureX + apertureWidth - 1) / 8;
+        // Frame byte b's leftmost pixel is playfield x 8b - 110, so the
+        // tile's bit (8b - 110) mod 8 = 2 comes first: rotate left by 2.
+        constexpr unsigned phase = unsigned(-apertureX) & 7u;
+        for (int y = 0; y < rows; ++y) {
+            const unsigned m = tile[y & 7];
+            const std::uint8_t keep = std::uint8_t(~(((m << phase) | (m >> (8 - phase))) & 0xffu));
+            std::uint8_t* a = plane0 + y * rowBytes;
+            std::uint8_t* b = plane1 + y * rowBytes;
+            for (int x = firstByte; x <= lastByte; ++x) { a[x] &= keep; b[x] &= keep; }
+        }
+    }
 };
 
 #endif

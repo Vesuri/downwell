@@ -764,8 +764,10 @@ void testWorldOneSlice(const char* roomPath, const char* objectPath, const char*
     // DOWNWELL_SLICE_OUTPUT redirects the tape) when re-searching.
     // Default autopilot variants: the plain world-one route and
     // hard-mode-death (both re-searched when the wall test started rounding,
-    // W1.15), and the spray profile route.
-    const unsigned defaultVariant=std::getenv("DOWNWELL_SLICE_SPRAY")?119u:hardRoute?102u:332u;
+    // W1.15, and again when the landing test did and the emptying shot's
+    // smoke and the recharge's shake joined the RNG, W1.31/W1.36), and the
+    // spray profile route.
+    const unsigned defaultVariant=std::getenv("DOWNWELL_SLICE_SPRAY")?119u:hardRoute?334u:312u;
     const unsigned variant=std::getenv("DOWNWELL_SLICE_VARIANT")?unsigned(std::atoi(std::getenv("DOWNWELL_SLICE_VARIANT"))):defaultVariant;
     const bool hover=!std::getenv("DOWNWELL_SLICE_NO_HOVER");
     const bool shopTour=std::getenv("DOWNWELL_SLICE_SHOP_TOUR")!=nullptr;
@@ -1829,8 +1831,8 @@ int main(int argc, char** argv) {
             char trailing=0;
             require(encounterSearch&&seedCount==1&&
                 std::sscanf(selected,"%u:%u%c",&seedFirst,&routeFirst,&trailing)==2&&
-                seedFirst>=1&&seedFirst<=65535&&routeFirst<64,
-                "encounter case must be seed:route (seed 1..65535, route 0..63), without a seed sweep");
+                seedFirst>=1&&seedFirst<=65535&&routeFirst<64*32,
+                "encounter case must be seed:route (seed 1..65535, route 0..2047), without a seed sweep");
             routeEnd=routeFirst+1;
         }
         struct TerrainBirthAudit {
@@ -1994,10 +1996,22 @@ int main(int argc, char** argv) {
     require(runtime.scene() == AmigaScene::menu && runtime.menuPlayerNapping(),
             "sixth advance enters the sleeping menu scene");
 
-    for (int tick = 0; tick < 29; ++tick)
-        runtime.step(downwell::Input{});
+    // W1.34: global.noControl holds until ditherFade's Animation End,
+    // 30 Steps of alarm[0] and 12 frames at 0.2.
     downwell::Input right;
     right.right = true;
+    for (int tick = 0; tick < 29; ++tick)
+        runtime.step(downwell::Input{});
+    runtime.step(right);
+    require(runtime.menuPlayerNapping() && runtime.menuDitherFrame() == 0,
+            "the garden ignores input while its dither fade runs");
+    int fadeTicks = 30;
+    while (runtime.menuDitherFrame() >= 0 && fadeTicks < 200) {
+        runtime.step(downwell::Input{});
+        ++fadeTicks;
+    }
+    require(fadeTicks >= 89 && fadeTicks <= 91,
+            "the dither fade ends after its alarm and twelve frames");
     runtime.step(right);
     require(!runtime.menuPlayerNapping(),
             "the first enabled direction input wakes the player");

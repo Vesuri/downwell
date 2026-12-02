@@ -1852,6 +1852,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     // W2.3: the audio clock of this source step (see SoundVoices).
     run_.soundRequests.setTick(tick_);
     run_.startRechargeSounds(player_);
+    if(!applyRechargeEffects())return {};
     run_.voices.advance();
     // objControlerN (37) runs after objPlayer_n (35), so it sees this
     // update's pTimeStop. Apply the previous value here; the player's
@@ -2007,6 +2008,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
                 {run_.effectsSucceeded=false;return {};}
     }
     if(player_.emptyShots()!=emptyShotsBefore)run_.soundPlay(26,90,false,true); // sfxGunEmpty
+    if(!applyRechargeEffects())return {}; // the landing's scrWallCol recharge
     if(stopped()!=stoppedBeforeStep){
         currencyAccount_.streak=streakBeforeStep;currencyAccount_.timer=streakTimerBeforeStep;
         currencyAccount_.beginStep(false,stopped());
@@ -2312,6 +2314,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
         gem.y = downwell::GemMotion::rounded(gem.motion.y);
     }
 
+    if(!applyRechargeEffects())return {}; // scrGainGem's scrRechargeGem
     // objDrone 249 follows currency (248).
     stepCompactDrone();
     // decoyBalloon 256 follows the Drone, before the usual bullet (261).
@@ -2404,6 +2407,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
         },[this](const EnemyState& enemy){return publishEnemyActivation(enemy,false);})) return {};
     if (steeringPopulation_ && !collideSteeringEnemies()) return {};
     run_.startRechargeSounds(player_); // stomps and contact knockback (scrFjump)
+    if(!applyRechargeEffects())return {};
     // subparentEnemy's Collision with parentTimeField, then fxTimeShard 238.
     if (compactTimeStop() && (run_.timeFields.size() || run_.levelExitPresent || run_.startFieldPresent) &&
         !collideEnemyTimeFields()) return {};
@@ -3682,12 +3686,41 @@ bool GameplayWorld::firePlayerGun(int playerX,int playerY,int muzzleX,int muzzle
     if(!casing)return run_.effectsSucceeded=false;
     casing->create(enemyRandom_,playerX+240,playerY+176,player_.facing());casing->birth=tick_;
     if(run_.upgrades.levels[8])casing->makeHot(run_.upgrades.levels[8]);
+    // W1.31: the shot that spends the last charge (stammo <= 0) emits
+    // emitSmoke(plx, ply+4, 315, 4) and (225, 4) after the casing and
+    // before the burst's further bullets. plx/ply are from before this Step.
+    if(player_.ammo()==0&&compactDamageEffectsAdmitted){
+        using Q=downwell::Fixed16;
+        const Q x=Q::fromInteger(playerX+240),y=Q::fromInteger(playerY+176+4);
+        static const int directions[]={315,225};
+        for(int direction:directions)
+            if(!run_.smokeEffects.emitDirected(x,y,Q::fromInteger(direction),Q::fromInteger(4),enemyRandom_))
+                return run_.effectsSucceeded=false;
+    }
     if(gun.burst){
         if(gun.burstRate>0){
             if(int(burstCount_)<gun.burstAmount){burstAlarm_=gun.burstRate;++burstCount_;}
             else burstCount_=0;
         }else for(int i=0;i<gun.burstAmount;++i)
             if(!emitPlayerBullets(muzzleX,muzzleY,playerY,shotAngle_,false))return false;
+    }
+    return run_.effectsSucceeded;
+}
+
+// W1.31: scrRecharge and scrRechargeGem create sprFxAmmoCharge 111 with
+// scrEffectSpawn(global.plx, global.ply, 111, 1, 0, -50500) (scrRecharge
+// scales it to 0.75) and call scrSShake(1, 2) after soundPlay(27). plx/ply
+// are scrPlMovement's xx/yy from the start of this Step's movement.
+bool GameplayWorld::applyRechargeEffects(){
+    const unsigned full=run_.rechargeEffects,gem=run_.gemRechargeEffects;
+    run_.rechargeEffects=run_.gemRechargeEffects=0;
+    for(unsigned i=0;i<full+gem;++i){
+        if(compactDamageEffectsAdmitted&&!compactEffects_.noLoopFull()){
+            const auto x=downwell::Fixed16{std::int32_t((240L*256+player_.frameStartXFixed())<<8)};
+            const auto y=downwell::Fixed16{std::int32_t((176L*256+player_.frameStartYFixed())<<8)};
+            if(!compactEffects_.spawnNoLoop(x,y,111,unitSpeed,{},i<full))return run_.effectsSucceeded=false;
+        }
+        if(followCamera_&&!requestCameraShake(1,2))return false;
     }
     return run_.effectsSucceeded;
 }
@@ -4748,7 +4781,14 @@ bool GameplayWorld::createCompactComboReward(){
     // with nonGemGainGem's sfxGemGet, sfxCombo2, sfxCombo3 with gainHp's.
     const unsigned mask=run_.combo.reward.soundMask;
     if(mask&1){run_.soundPlayOL(315,80,false,true,"UI");run_.soundPlay(167,80,false,true);}
-    if(mask&2)run_.soundPlayOL(316,80,false,true,"UI");
+    if(mask&2){
+        run_.soundPlayOL(316,80,false,true,"UI");
+        // W1.31: the ammo milestone's scrEffectSpawn(plx, ply, 111, 1, 0, -50500).
+        if(compactDamageEffectsAdmitted&&!compactEffects_.noLoopFull()&&!compactEffects_.spawnNoLoop(
+               downwell::Fixed16{std::int32_t((240L*256+player_.frameStartXFixed())<<8)},
+               downwell::Fixed16{std::int32_t((176L*256+player_.frameStartYFixed())<<8)},111,unitSpeed,{}))
+            return run_.effectsSucceeded=false;
+    }
     if(mask&4){run_.soundPlayOL(317,80,false,true,"UI");run_.soundPlay(3,90,false,true);}
     if(dead())return true;
     for(auto& r:compactRewards_)if(!r.live){

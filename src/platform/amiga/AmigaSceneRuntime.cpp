@@ -205,6 +205,10 @@ void AmigaSceneRuntime::enterMenu()
 {
     scene_ = AmigaScene::menu;
     menuTicks_ = 0;
+    // rmMenu Create: instance_create(0, 0, ditherFade), global.noControl = 1.
+    menuFadeAlarm_ = 30;
+    menuFadePosition_ = menuFadeRate_ = 0;
+    menuFadeActive_ = true;
     menuNapping_ = true;
     menuGrounded_ = true;
     menuTeleport_ = false;
@@ -284,12 +288,27 @@ void AmigaSceneRuntime::stepSplash(bool firePressed)
     }
 }
 
+// ditherFade's alarm[0] (30 Steps) sets image_speed 0.2; the runner then
+// advances image_index after Step, and the wrap past frame 11 is Animation
+// End, which destroys it. The player's Begin Step sees it one Step later.
+void AmigaSceneRuntime::advanceMenuFade()
+{
+    if (!menuFadeActive_) return;
+    if (menuFadeAlarm_ > 0 && --menuFadeAlarm_ == 0)
+        downwell::Binary32Timeline::rate(0x3e4ccccdu, menuFadeRate_); // 0.2
+    if (menuFadeRate_ && downwell::Binary32Timeline::advance(menuFadePosition_, menuFadeRate_,
+            12 * downwell::Binary32Timeline::one))
+        menuFadeActive_ = false;
+}
+
 void AmigaSceneRuntime::stepMenu(const downwell::Input& input)
 {
     ++menuTicks_;
     const bool teleportWasActive = menuTeleport_;
     const bool titleWasReady = menuTitleReady_;
-    const bool controlsLocked = menuTicks_ <= 30 || menuTeleport_;
+    // global.noControl: rmMenu's Create sets it and ditherFade's Animation
+    // End (Other 7) clears it; the teleport sets it again.
+    const bool controlsLocked = menuFadeActive_ || menuTeleport_;
     // W1.16: rmMenu's Step is the garden world's: objPlayer_n (asleep, awake
     // or gone through the teleport), its gun and grass, and camMain.
     if (garden_) {
@@ -352,6 +371,7 @@ void AmigaSceneRuntime::stepMenu(const downwell::Input& input)
             menuTitleReady_ = true;
     }
 
+    advanceMenuFade();
     const bool enterWasActive = menuEnterActive_;
     // Teleport Begin Step observes the previous alarm phase's titleOk.
     // Its newly assigned Alarm 1 is decremented in this update, and fires

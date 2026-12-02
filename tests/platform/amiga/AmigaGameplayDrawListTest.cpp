@@ -841,11 +841,12 @@ int main() {
         // this walk), upright, at their rounded anchors.
         {
             const auto& fx=world.compactEffects();
-            const auto at=[&](const auto& e){const std::int32_t x=e.x,y=e.y;
+            const auto at=[&](const auto& e,unsigned page){const std::int32_t x=e.x,y=e.y;
                 const bool mirrored=e.spriteId>=62000&&e.spriteId<63000;
-                emit(mirrored?e.spriteId-62000:e.spriteId,e.drawFrame(),110+x-vx,y-vy,mirrored?1:0);};
-            for(unsigned i=0;i<fx.noLoopCount();++i)at(fx.noLoop(i).effect);
-            for(unsigned i=0;i<fx.movingCount();++i)at(fx.moving(i).effect);
+                emit(mirrored?e.spriteId-62000:e.spriteId,page+e.drawFrame(),110+x-vx,y-vy,mirrored?1:0);};
+            // W1.31: the 0.75-scale recharge 111 is page 1024.
+            for(unsigned i=0;i<fx.noLoopCount();++i)at(fx.noLoop(i).effect,fx.noLoop(i).effect.threeQuarters?1024u:0u);
+            for(unsigned i=0;i<fx.movingCount();++i)at(fx.moving(i).effect,0u);
         }
 #endif
         for(unsigned i=world.bulletSlotEnd();i-->0;) { // newest slot first

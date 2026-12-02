@@ -759,6 +759,22 @@ def verify_projectile_spread_pixels(canvas, origin_x, origin_y):
                             "projectile spread changes pixels: add offline angle variants")
 
 
+def three_quarter_canvas(canvas, origin_x, origin_y):
+    # W1.31: a nearest-sampled draw at scale 0.75 about the origin. The
+    # origins (32, 56) scale to whole pixels, so the quad's corners are whole
+    # and destination pixel centre i + 0.5 samples texel floor((4i + 2) / 3).
+    # Like the integer HUD rectangles, this is the backend's sampling policy,
+    # not a measured Windows GPU result.
+    require(origin_x % 4 == 0 and origin_y % 4 == 0 and canvas.width % 4 == 0
+            and canvas.height % 4 == 0, "0.75-scale art needs whole-pixel corners")
+    width, height = canvas.width * 3 // 4, canvas.height * 3 // 4
+    scaled = Image.new("RGBA", (width, height))
+    for y in range(height):
+        for x in range(width):
+            scaled.putpixel((x, y), canvas.getpixel(((4 * x + 2) // 3, (4 * y + 2) // 3)))
+    return scaled
+
+
 def build_pack(manifest, extracted, profile, language_path=None):
     return pack_records(build_records(manifest, extracted, profile, language_path))
 
@@ -821,17 +837,23 @@ def build_records(manifest, extracted, profile, language_path=None):
                 w14_turned = sprite_id in (472, 473, 601)
                 # W1.9: Gunpowder Blocks' bulletDrone flies at exactly 90
                 # degrees, and its 605 hit splash takes the shot's angle.
-                turns = (3,) if sprite_id == 601 else (0, 1, 3) if sprite_id in (459, 605) else (0, 3) if gun_spread or w14_turned else range(2 if snail else 4 if sprite_id in (278, 463, 470, 704) else 1)
+                # W1.31: page 4 (1024 + frame) is sprFxAmmoCharge at
+                # scrRecharge's image_xscale/yscale 0.75.
+                turns = (0, 4) if sprite_id == 111 else (3,) if sprite_id == 601 else (0, 1, 3) if sprite_id in (459, 605) else (0, 3) if gun_spread or w14_turned else range(2 if snail else 4 if sprite_id in (278, 463, 470, 704) else 1)
                 for turn in turns:
                     if turn == 0:
                         variant = canvas
+                    elif turn == 4:
+                        variant = three_quarter_canvas(canvas, sprite["originX"], sprite["originY"])
                     elif snail:
                         variant = canvas.transpose(Image.Transpose.FLIP_TOP_BOTTOM)
                     else:
                         variant = canvas.transpose((Image.Transpose.ROTATE_90,
                             Image.Transpose.ROTATE_180, Image.Transpose.ROTATE_270)[turn - 1])
                     ox, oy = sprite["originX"], sprite["originY"]
-                    if snail:
+                    if turn == 4:
+                        ox, oy = ox * 3 // 4, oy * 3 // 4
+                    elif snail:
                         if turn: oy = canvas.height - oy
                     elif sprite_id == 605 and turn == 3:
                         # This non-square source rotates clockwise around its

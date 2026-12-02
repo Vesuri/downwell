@@ -3,7 +3,7 @@
 #include "AmigaTerrain.h"
 
 constexpr unsigned amigaOverflowSeed=87;
-constexpr unsigned amigaOverflowRoute=344;
+constexpr unsigned amigaOverflowRoute=1123;
 // Profiling-only entry, before the entrance Create consumes its radius.
 // Verified against ordinary decoded startup by the currency-promotion test.
 inline bool amigaOverflowProfileEntry(AmigaAreaOneTerrainBuilder& builder,

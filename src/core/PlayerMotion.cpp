@@ -76,6 +76,13 @@ int PlayerMotion::fixedToPixel(long value)
     return value >= 0 ? (int)(value >> 8) : -(int)((-value) >> 8);
 }
 
+// place_meeting rounds the mask's room position: round the absolute x, then
+// return to the motion's relative pixels.
+int PlayerMotion::maskPixelX(long value) const
+{
+    return static_cast<int>(downwell::roundGameMakerQ8(value + collisionOriginX_ * 256L) - collisionOriginX_);
+}
+
 unsigned PlayerMotion::integerSquareRoot(unsigned value)
 {
     unsigned result = 0;
@@ -156,7 +163,7 @@ void PlayerMotion::jump(const downwell::Input& input, int x, int y)
 // surface is within reach when standing on it is less than that far down.
 bool PlayerMotion::solidBelowWithin(int pixels) const
 {
-    const int px = fixedToPixel(x_), py = fixedToPixel(y_);
+    const int px = maskPixelX(x_), py = fixedToPixel(y_);
     long landing = landingY_ / fixedOne;
     if (landingResolver_ != 0) landing = landingResolver_(landingResolverContext_, px, py);
     else if (usesLandingProfile_) {
@@ -359,14 +366,19 @@ PlayerMotionDelta PlayerMotion::step(const downwell::Input& rawInput, bool contr
     // objPlayer_n Begin Step still calls scrWallCol when goalStop is set.
     // Retain collision correction, but skip ordinary xx += xsp integration.
     if (goalStopped && !horizontalCollision) x_ = frameStartX_;
+    // The landing query's mask column rounds as place_meeting does (W1.36),
+    // like the horizontal test: truncating x at .5-.9 tested one pixel left
+    // of the mask and the drawn sprite, so the player stood on a block it
+    // missed and fell past one it overlapped.
+    const int landingX = maskPixelX(x_);
     if (landingResolver_ != 0) {
         landingY_ = landingResolver_(landingResolverContext_,
-                                    fixedToPixel(x_), fixedToPixel(y_)) *
+                                    landingX, fixedToPixel(y_)) *
                     fixedOne;
         if (grounded_ && y_ < landingY_)
             grounded_ = false;
     } else if (usesLandingProfile_) {
-        int profileX = fixedToPixel(x_) - landingProfileLeft;
+        int profileX = landingX - landingProfileLeft;
         if (profileX < 0) profileX = 0;
         if (profileX >= (int)landingProfileSize)
             profileX = (int)landingProfileSize - 1;

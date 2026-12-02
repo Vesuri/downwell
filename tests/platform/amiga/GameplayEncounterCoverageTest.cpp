@@ -40,7 +40,7 @@ int main(){
     const unsigned movement[]={30,60,120,240,360,480,720,1800};
     const unsigned fire[]={2,4,6,10,16,24,40,60};
     // Each block of 64 routes shifts both cadences by 7 more ticks.
-    for(unsigned route=0;route<512;++route)for(unsigned tick=0;tick<1800;++tick)
+    for(unsigned route=0;route<64*32;++route)for(unsigned tick=0;tick<1800;++tick)
         for(int y:{1263,1264})for(int x:{237,238,240,242,243}){
             downwell::Input input;input.quit=input.pause=true;
             assert(downwell::gameplayEncounterProfileInput(tick,x,y,route,input));
@@ -52,7 +52,7 @@ int main(){
             assert(!input.quit&&!input.pause);
         }
     downwell::Input unchanged;unchanged.quit=unchanged.pause=unchanged.fire=true;
-    assert(!downwell::gameplayEncounterProfileInput(0,240,1200,512,unchanged));
+    assert(!downwell::gameplayEncounterProfileInput(0,240,1200,64*32,unchanged));
     assert(unchanged.quit&&unchanged.pause&&unchanged.fire&&!unchanged.left&&!unchanged.right);
     World world;
     // Source camera bounds [160,320)x[34,318); actor coordinates are relative
