@@ -132,7 +132,9 @@ public:
         composition.blitterEnabled = 0;
         renderer = &composition;
         lastWordWrites = 0;
-        const bool retainEdges = damage_.valid && !previousWideClear_ && !forceFull;
+        // W3.12: a wide label clear paints only the label rows, never the
+        // body's stable span, so a two-digit label keeps the retained sides.
+        const bool retainEdges = damage_.valid && !forceFull;
         const unsigned previousMeter = damage_.meter;
         const bool initialize = !damage_.valid;
         const unsigned previousAmmo = damage_.ammo, previousOffset = damage_.offset;
@@ -354,7 +356,7 @@ public:
             // Caps and the number still follow the original displaced artwork.
             const int stableTop = bodyTop_ + (meter > previousMeter ? meter : previousMeter);
             const int stableBottom = bodyBottom_ + (meter < previousMeter ? meter : previousMeter);
-            if (retainEdges && clearDigits == 1 && bottom > stableTop && top < stableBottom && stableTop < stableBottom) {
+            if (retainEdges && bottom > stableTop && top < stableBottom && stableTop < stableBottom) {
                 const int begin = top > stableTop ? top : stableTop;
                 const int end = bottom < stableBottom ? bottom : stableBottom;
                 if (top < begin) paint(top, begin, false);

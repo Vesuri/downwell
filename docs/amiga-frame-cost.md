@@ -3577,6 +3577,32 @@ updates over 100 ms 126 -> 11. Shot updates go 326 -> 84 ms (3582), 529 ->
 99 (4865), 498 -> 96 (8050). Updates under 60 ms are unchanged (median
 +0.01 ms, 209 rise and 288 fall by more than 1 ms).
 
+## Ammo HUD two-digit sides (W3.12)
+
+The census HUD part is 7-34 ms on 510 world-one updates (219540f5); a trace
+of 5988-5989 puts it in `redrawAmmo` (29.6 and 19.5 ms: the cached-column
+application 11.9 ms a frame, the word publication 8.0). From about tick
+1500 the route's capacity is 10-13, and a host probe of the gauge per tick
+splits the redraws: about 290 with a two-digit count, which the factored
+path refuses and the generic path then painted across the whole strip
+(`retainEdges` required one digit and no pending wide clear), and about
+250 during the rows' refill animation. A wide label clear paints only the
+label rows, never the body's stable span, so two-digit updates now keep the
+retained sides as one-digit ones do. `AmigaRendererTest`'s retained-gauge
+sweeps against complete ordered redraws (capacities 15, 64 and 127, the
+landing reloads to 10) pass in the plain, prepared and factored builds, and
+skipping the interior paint for two digits fails them.
+
+On the world-one census against 219540f5: the 510 updates' HUD part 18.9 ->
+12.8 ms, their work 58.0 -> 51.8; gameplay mean 31.66 -> 31.30 ms, over
+20 ms 5,041 -> 5,034; side-camera mean 44.50 -> 44.08; slowdown mean 42.35
+-> 41.06, worst 100.1 -> 97.0. Other updates are unchanged (median -0.01
+ms). Some worsts rose in parts whose code is unchanged, read as code
+layout and accepted on 3.12.2026: the shop-open update 6778 128.9 -> 134.3
+ms (shop part, saturated; its HUD part 2.2 -> 2.1), the overlay worst at
+2561 146.2 -> 150.7, and the level-entry handoffs 2773 and 5361 about +11
+ms (1%). The refill animation's redraws remain (W3.12).
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.

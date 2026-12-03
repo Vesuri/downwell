@@ -294,6 +294,10 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       part at 35.4 ms over the shot updates (about 15 ms otherwise). The
       bounds of the actors near the column computed once per step were
       rejected (one attempt; [rejected approaches](amiga-frame-cost.md#rejected-approaches)).
+    - The ammo gauge's refill animation: about 250 world-one redraws
+      while the rows animate, which the factored path refuses (it needs
+      each segment's rows uniform) and the generic compositor paints at
+      about 12 ms ([evidence](amiga-frame-cost.md#ammo-hud-two-digit-sides-w312)).
     - The work W1 added, to measure when its workload is profiled: Hot
       Casing against every active enemy; Heart Balloon's string climb (up to
       21 point tests, five binary64 divisions) and enemy test; the blast and
