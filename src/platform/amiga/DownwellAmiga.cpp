@@ -466,7 +466,12 @@ static const char* const frontBankName = AmigaDataFile::front;
 static const ULONG baseSceneBankBytes = DOWNWELL_FRONT_BANK_BYTES > DOWNWELL_BOOT_BANK_BYTES
     ? DOWNWELL_FRONT_BANK_BYTES : DOWNWELL_BOOT_BANK_BYTES;
 #ifdef DOWNWELL_PREPARED_FIELDS
-static const ULONG fieldBandOffset=75360;
+// The small fields are staged during style select, behind the style
+// sources (W1.42's flash made them outgrow the terrain batch): from the
+// later of the two, in their exact storage (31,056 bytes), then the bands.
+static const ULONG fieldStageOffset=DOWNWELL_FRONT_STYLE_BYTES>downwellTerrainBatchBytes?
+    (DOWNWELL_FRONT_STYLE_BYTES+15)&~15UL:downwellTerrainBatchBytes;
+static const ULONG fieldBandOffset=fieldStageOffset+31056;
 static_assert(downwell::fieldBandBytes<=71456,
     "Large-field bank exceeds its reviewed scene budget");
 static const ULONG sceneBankBytes=fieldBandOffset+downwell::fieldBandBytes+sizeof(UWORD)>baseSceneBankBytes?
@@ -1707,7 +1712,8 @@ static GameplayWorld* createGardenWorld(void*) {
 }
 // W1.16: the garden display's Chip: two composed PF1 frames and its HUD pack.
 static constexpr ULONG gardenFrameBytes = downwellGameRingBytes;
-static constexpr ULONG gardenChipBytes = gardenFrameBytes * 2 + DOWNWELL_HUD_BANK_BYTES;
+// The two frames, the HUD pack and the well's sky mask (W1.46).
+static constexpr ULONG gardenChipBytes = gardenFrameBytes * 2 + DOWNWELL_HUD_BANK_BYTES + AmigaGardenComposite::wellMaskSize;
 static void destroyGardenWorld(void*, GameplayWorld* world) {
     world->~GameplayWorld();
     FreeMem(world, sizeof(GameplayWorld));
@@ -2900,6 +2906,7 @@ __attribute__((noinline)) static int runDownwell(void) {
     // style select (the gameplay partitions hold the garden's caches then),
     // and the gameplay art lease starts here and lasts into the run.
     UBYTE* gardenChip = nullptr;
+    const auto gardenWellMask=[&]()->UBYTE*{return gardenChip?gardenChip+2*gardenFrameBytes+DOWNWELL_HUD_BANK_BYTES:nullptr;};
     static AmigaGameplayRows gardenRows; // BOB/effect damage: recomposed every frame
     bool gardenEffectsDone = false;
     // Plane-one rows [first, end) the buffer's last BOBs or effects drew.
@@ -2940,6 +2947,18 @@ __attribute__((noinline)) static int runDownwell(void) {
            !timerHud.bind(activeGamePack,activeGamePackEnd))return false;
         gardenPlaneOneFirst[0]=gardenPlaneOneFirst[1]=0;
         gardenPlaneOneEnd[0]=gardenPlaneOneEnd[1]=AmigaGardenComposite::rows;
+        if(frontPack){
+            // W1.46: the well's silhouette, from its front-pack frame. Splash
+            // stage 6 comes up before the front bank: the menu's entry builds
+            // it (the allocation starts clear: no mask).
+            const UBYTE* well=downwell::DwapPack::find(frontPack,frontPackEnd,642,0);
+            if(!well||downwell::readBE16(well+8)!=AmigaGardenComposite::wellWidth||downwell::readBE16(well+12)!=128||
+               downwell::readBE16(well+10)<AmigaGardenComposite::wellRows||
+               downwell::readBE32(well+20)!=ULONG(128/8)*downwell::readBE16(well+10)*3)return false;
+            const UBYTE* white=frontPack+downwell::readBE32(well+16);
+            if(white<frontPack||white+downwell::readBE32(well+20)>frontPackEnd)return false;
+            AmigaGardenComposite::buildWellMask(gardenWellMask(),white,white+ULONG(128/8)*downwell::readBE16(well+10),128/8);
+        }
         // The stamp payload's home is the scene cache, as at gameplay entry.
         memcpy(effectStamps,effectStampTable.data+AmigaEffectStampBank::payloadOffset,effectPayloadBytes);
         if(effectAssets.shade()&&!copyShade())return false;
@@ -3018,20 +3037,22 @@ __attribute__((noinline)) static int runDownwell(void) {
                 0,0,0,WORD(C::rowBytes-2*C::blitWords),0,0,0xffff,0xffff,
                 UWORD((gardenPlaneOneEnd[back]-gardenPlaneOneFirst[back])<<6|C::blitWords)});
         {
-            AmigaGardenBlit blits[2];
+            AmigaGardenBlit blits[3];
             const unsigned count=C::blits(entry?memory.menuEntry():memory.menuForeground(),memory.menuBackground(),
-                frame,gardenView,blits);
+                gardenWellMask(),frame,gardenView,blits);
             for(unsigned i=0;i<count;++i){
                 const AmigaGardenBlit& b=blits[i];
                 AmigaHardware::blitterGeneral({reinterpret_cast<const UWORD*>(b.a),reinterpret_cast<const UWORD*>(b.b),
-                    nullptr,reinterpret_cast<UWORD*>(b.d),WORD(b.aModulo),WORD(b.bModulo),0,WORD(b.dModulo),
-                    UWORD(b.aShift<<12|(b.b?C::unionMinterm:C::aloneMinterm)),UWORD(b.bShift<<12),0xffff,0xffff,
+                    b.masked?reinterpret_cast<const UWORD*>(b.d):nullptr,reinterpret_cast<UWORD*>(b.d),
+                    WORD(b.aModulo),WORD(b.bModulo),WORD(b.masked?b.dModulo:0),WORD(b.dModulo),
+                    UWORD(b.aShift<<12|(b.masked?C::maskedMinterm:b.b?C::unionMinterm:C::aloneMinterm)),UWORD(b.bShift<<12),0xffff,0xffff,
                     UWORD(b.rows<<6|C::blitWords)});
             }
         }
         DW_PROFILE_PHASE(profileTitle);
         const auto& player=world->player();
-        if(player.ammo()!=gardenShownAmmo||player.ammoCapacity()!=gardenShownCapacity){
+        // W1.45: the shot's and recharge's jiggle too, as gameplay's ammoChanged.
+        if(scenes.takeGardenAmmoChanged()||player.ammo()!=gardenShownAmmo||player.ammoCapacity()!=gardenShownCapacity){
             redrawAmmo(&renderer,unsigned(player.ammo()),unsigned(player.ammoCapacity()),world->ammoHudOffset(),
                 &world->ammoGauge(),world->ammoMeterOffset());
             gardenShownAmmo=player.ammo();gardenShownCapacity=player.ammoCapacity();
@@ -3118,7 +3139,7 @@ __attribute__((noinline)) static int runDownwell(void) {
         const AmigaGardenView v=C::view(mainViewX+world->cameraSteadyOffsetX(),
             mainInitialViewY+world->cameraOffsetY(),entry);
         C::compose(scratch,scratch+bytes/2,entry?memory.menuEntry():memory.menuForeground(),
-            memory.menuBackground(),v);
+            memory.menuBackground(),gardenWellMask(),v);
         Bitmap composed(scratch+2*C::blitFirstWord,16*C::blitWords,C::rows,1,false,false,downwellDmaWidth);
         AmigaGardenView shifted=v;
         shifted.foregroundX+=16*C::blitFirstWord;
@@ -3603,16 +3624,16 @@ __attribute__((noinline)) static int runDownwell(void) {
                     // front-bank reload, only after retiring its DMA.
                     AmigaHardware::blitterDrain();
                     const bool fieldBankResident=gameplayFields.resident(
-                        sceneBank+downwellTerrainBatchBytes,amiga_field_images,
+                        sceneBank+fieldStageOffset,amiga_field_images,
                         amiga_field_images_end-amiga_field_images);
                     DW_PROFILE_PHASE(profileEntrySmallFields);
-                    if(fieldBandOffset<downwellTerrainBatchBytes || !gameplayFields.bind(
-                        sceneBank+downwellTerrainBatchBytes,fieldBandOffset-downwellTerrainBatchBytes,
+                    if(fieldBandOffset<fieldStageOffset || !gameplayFields.bind(
+                        sceneBank+fieldStageOffset,fieldBandOffset-fieldStageOffset,
                         amiga_field_images,amiga_field_images_end-amiga_field_images,memory.game())){
                         exitCode=downwellGameplayFailed(__LINE__);break;
                     }
 #ifdef DOWNWELL_PROFILE_ENTRY
-                    gDownwellEntryFields=sceneBank+downwellTerrainBatchBytes;
+                    gDownwellEntryFields=sceneBank+fieldStageOffset;
                     gDownwellEntryFieldBytes=amiga_field_images_end-amiga_field_images;
 #endif
                     if(!fieldBankResident){
@@ -3886,11 +3907,11 @@ __attribute__((noinline)) static int runDownwell(void) {
                     front = back;
                     DW_PROFILE_PHASE(profileOther);
 #if defined(DOWNWELL_PREPARED_FIELDS)
-                    static_assert(DOWNWELL_FRONT_STYLE_BYTES<=downwellTerrainBatchBytes,
+                    static_assert(DOWNWELL_FRONT_STYLE_BYTES<=fieldStageOffset,
                         "Small-field staging must not overwrite style sources");
                     if(!presentationChanged&&!style.paintedPixels)
-                        gameplayFields.stageBank(sceneBank+downwellTerrainBatchBytes,
-                            fieldBandOffset-downwellTerrainBatchBytes,amiga_field_images,
+                        gameplayFields.stageBank(sceneBank+fieldStageOffset,
+                            fieldBandOffset-fieldStageOffset,amiga_field_images,
                             amiga_field_images_end-amiga_field_images,256);
 #endif
 #ifdef DOWNWELL_SCENE_VERIFY
@@ -4081,7 +4102,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                         actorSpriteAt(bulletSprites + back * gameplayRegularSpriteCount, enemySprites[back], channel - 1);
                     sprite.hide();
                 }
-                unsigned playerId = port.player().spriteId(), playerFrame = port.player().spriteFrame();
+                unsigned playerId = port.player().spriteId();
                 // The upgrade bank keeps style 0's living poses only (its
                 // DMA budget); other styles use the matching usual pose.
                 switch (playerId) {
@@ -4091,6 +4112,13 @@ __attribute__((noinline)) static int runDownwell(void) {
                 default: break;
                 }
                 const auto playerArt = upgradeSource.view();
+                // W1.43: Result's Draw keeps animating the last pose (the
+                // spin, say) at image speed 0.3, wrapped by its frame count.
+                unsigned playerFrames = 0;
+                while (playerFrames < 24 && amigaRendererHardwareSpritePartCount(playerArt.data,
+                           playerArt.data + playerArt.bytes, playerId, playerFrames))
+                    ++playerFrames;
+                const unsigned playerFrame = playerFrames ? snapshot.playerImage / 20 % playerFrames : 0;
                 const unsigned parts = amigaRendererHardwareSpritePartCount(playerArt.data, playerArt.data + playerArt.bytes, playerId, playerFrame);
                 bool ready = parts > 0 && parts <= 8;
                 for (unsigned part = 0; ready && part < parts; ++part) {

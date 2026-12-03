@@ -252,6 +252,7 @@ void AmigaSceneRuntime::enterStyleSelect()
     styleSmoothX_ = 0;
     styleCursor_ = int(playStyle_);
     styleSelected_ = false;
+    styleFlashAge_ = -1;
     stylePlayerDescent_ = stylePlayerSpeedY_ = 0;
     styleVerticalDitherY_ = -320 * fixedOne;
 }
@@ -327,7 +328,7 @@ void AmigaSceneRuntime::stepMenu(const downwell::Input& input)
     // or gone through the teleport), its gun and grass, and camMain.
     if (garden_) {
         garden_->setGardenControlsLocked(controlsLocked);
-        (void)garden_->step(downwell::packReplayInput(input));
+        if (garden_->step(downwell::packReplayInput(input)).ammoChanged) gardenAmmoChanged_ = true;
         const PlayerMotion& player = garden_->player();
         menuX_ = 240L * fixedOne + player.offsetXFixed();
         menuY_ = 176L * fixedOne + player.offsetYFixed();
@@ -434,6 +435,9 @@ void AmigaSceneRuntime::stepStyleSelect(const downwell::Input& input,
     if (styleTileY_ <= -16 * fixedOne)
         styleTileY_ += 16 * fixedOne;
     styleDitherY_ += 16 * fixedOne;
+    // W1.42: the confirmation's sprSuperFlash (emitMovingFx 118 at image
+    // speed 0.7) advances each step and dies past its eighth frame.
+    if (styleFlashAge_ >= 0 && (++styleFlashAge_) * 7 >= 80) styleFlashAge_ = -1;
 
     // PlayMenu Step: past either end the carousel nudges by 4; left at the
     // first style toggles hard mode once it is unlocked. Locked styles
@@ -456,6 +460,7 @@ void AmigaSceneRuntime::stepStyleSelect(const downwell::Input& input,
             playStyle_ = unsigned(styleCursor_);
             styleSelected_ = true;
             styleConfirmed_ = true;
+            styleFlashAge_ = 0;
             sounds_.playOL(332, 90, false, true, "UI");
         }
     }

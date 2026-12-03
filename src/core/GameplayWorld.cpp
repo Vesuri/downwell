@@ -529,6 +529,11 @@ bool GameplayWorld::wakeGardenPlayer(bool fireHeld){
     configureSolidResolver(&GameplayWorld::gardenSolid,this,&GameplayWorld::gardenSegment,nullptr,&GameplayWorld::gardenWalls);
     configureLandingResolver(&GameplayWorld::gardenLanding,this);
     run_.soundLand(enemyRandom_,playerFloorMaterial(),dead());
+    // ...and instance_create(xx, yy, objJumpSmallerFx) with emitTo 0: the
+    // puff and its mirrored copy where the player slept.
+    const auto px=downwell::Fixed16::fromInteger(240+int(downwell::roundGameMakerQ8(x)));
+    const auto py=downwell::Fixed16::fromInteger(176+int(downwell::roundGameMakerQ8(y)));
+    if(!compactCosmeticEffect(px,py,94,half,0)||!compactCosmeticEffect(px,py,62094,half,0))return false;
     return run_.effectsSucceeded;
 }
 

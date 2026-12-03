@@ -41,6 +41,9 @@ public:
     // The garden world while the garden runs (its sounds, draw state, HUD).
     const GameplayWorld* garden() const { return garden_; }
     GameplayWorld* gardenWorld() { return garden_; } // the host draws and leases art for it
+    // W1.45: the garden's ammo HUD changed (count, capacity or jiggle) in a
+    // step since the last call.
+    bool takeGardenAmmoChanged() { const bool changed = gardenAmmoChanged_; gardenAmmoChanged_ = false; return changed; }
     downwell::SoundRequests* gardenSounds();
     bool gardenGood() const;
     void step(const downwell::Input& input);
@@ -86,6 +89,8 @@ public:
     int styleSmoothX() const { return roundedPixel(styleSmoothX_); }
     int styleCursor() const { return styleCursor_; }
     bool styleSelected() const { return styleSelected_; }
+    // W1.42: the confirmation flash's frame (sprSuperFlash), or -1.
+    int styleFlashFrame() const { return styleFlashAge_ < 0 ? -1 : styleFlashAge_ * 7 / 10; }
     int stylePlayerDescent() const {
         return roundedFinePixel(stylePlayerDescent_);
     }
@@ -147,6 +152,7 @@ private:
     unsigned menuTitleRevealTicks_;
     int menuTitleReadyTimer_;
     bool menuTitleReady_;
+    bool gardenAmmoChanged_ = false;
     bool gardenFresh_ = false; // W1.33: made at splash stage 6, not yet stepped
     bool menuTitleBurstPending_ = false; // W1.35: objTitle's Alarm 0 next Step
     int menuSequenceDelay_;
@@ -173,6 +179,7 @@ private:
     long styleSmoothX_;
     int styleCursor_;
     bool styleSelected_;
+    int styleFlashAge_ = -1;
     long stylePlayerDescent_;
     long stylePlayerSpeedY_;
     long styleVerticalDitherY_;

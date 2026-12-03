@@ -277,9 +277,12 @@ bool amigaRenderStyleFrame(const UBYTE* pack, const UBYTE* packEnd,
                 return false;
         }
 #endif
-    } else if (scenes.styleSelected() && !draw(output, pack, packEnd, reference ? 27 : 65500,
+    } else if (scenes.styleSelected() && (!draw(output, pack, packEnd, reference ? 27 : 65500,
                      (UWORD)scenes.styleRunFrame(), 80,
-                     centerY - 14 + scenes.stylePlayerDescent())) {
+                     centerY - 14 + scenes.stylePlayerDescent()) ||
+                 // W1.42: the confirmation's sprSuperFlash, over the player.
+                 (scenes.styleFlashFrame() >= 0 &&
+                  !draw(output, pack, packEnd, 118, (UWORD)scenes.styleFlashFrame(), 80, centerY - 14)))) {
         return false;
     }
 

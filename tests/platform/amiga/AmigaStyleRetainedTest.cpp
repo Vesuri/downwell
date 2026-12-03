@@ -23,7 +23,7 @@ int main(int argc,char** argv) {
     std::vector<UBYTE> canvases[2];
     for(auto& c:canvases) c.resize(AmigaSelectionLayer::bytes+32,0xa5);
     std::vector<UBYTE> game(downwellGameRingBytes), expected(downwellLayerBytes);
-    unsigned frames=0,retained=0,cursors=0;
+    unsigned frames=0,retained=0,cursors=0,flashes=0;
     for(unsigned tick=0;tick<400 && runtime.scene()==AmigaScene::styleSelect;++tick) {
         downwell::Input input;
         input.right=tick>=80 && tick<=140 && tick%20==0;
@@ -55,7 +55,11 @@ int main(int argc,char** argv) {
         // Original full-redraw style layout, using uncropped resource IDs and
         // individual labels rather than the optimized precomposed panel.
         const int center=142+runtime.styleYOffset();
-        if(runtime.styleSelected()) draw(27,runtime.styleRunFrame(),80,center-14+runtime.stylePlayerDescent());
+        if(runtime.styleSelected()) {
+            draw(27,runtime.styleRunFrame(),80,center-14+runtime.stylePlayerDescent());
+            // W1.42: the confirmation's sprSuperFlash, created after PlayMenu.
+            if(runtime.styleFlashFrame()>=0) { draw(118,unsigned(runtime.styleFlashFrame()),80,center-14); ++flashes; }
+        }
         else {
             for(int style=0;style<5;++style) {
                 const int x=80+style*48-runtime.styleSmoothX(),distance=x-80;
@@ -76,6 +80,6 @@ int main(int argc,char** argv) {
         }
         ++frames;
     }
-    assert(cursors==31 && frames>300 && retained>20 && runtime.scene()==AmigaScene::gameplay);
+    assert(cursors==31 && frames>300 && retained>20 && flashes==12 && runtime.scene()==AmigaScene::gameplay);
     std::printf("%u style frames match full source-order draws across all five cursors; %u unchanged canvases untouched\n",frames,retained);
 }

@@ -137,6 +137,8 @@ public:
     void face(int direction) { facing_ = direction < 0 ? -1 : 1; }
     int spriteId(bool dead = false) const;
     unsigned spriteFrame(bool dead = false, int deathAnimation = 1) const;
+    // The living pose's image_index in twentieths (fractional phases kept).
+    unsigned imagePhaseTwentieths() const;
     unsigned jumps() const { return jumps_; }
     // scrPlayerShootN's empty-charge branch: each call emits two smoke puffs;
     // the first since the last landing also raises "EMPTY!" (noChargeMsg).

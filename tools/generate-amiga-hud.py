@@ -372,12 +372,13 @@ STYLE_TEXT_IDS = {*range(65021, 65025), *range(65026, 65031)}
 FRONT_BANK_IDS = {43, 44, 409, 65401, *range(65000, 65006), *range(65510, 65518),
                   *range(65500, 65508), *STYLE_TEXT_IDS, MENU_TITLE_ALIGNED_ID}
 # Copied into front because its scenes read them from the same bank: the
-# garden's well-surface tile, the style border tiles, and the player run
-# frames the verification-only style oracle draws.
-FRONT_SHARED = lambda ident, frame: (ident, frame) in ((76, 0), (51, 7), (51, 13)) or ident == 27
+# garden's well-surface tile, the style border tiles, the player run
+# frames the verification-only style oracle draws, and style select's
+# confirmation flash (sprSuperFlash, W1.42).
+FRONT_SHARED = lambda ident, frame: (ident, frame) in ((76, 0), (51, 7), (51, 13)) or ident in (27, 118)
 # Includes the scalar style oracle as well as the retained renderer. Garden
 # title/scenery and its writable hardware sprites retire before this subset.
-FRONT_STYLE_IDS = {27, 43, 44, 51, 409, 65401, *STYLE_TEXT_IDS,
+FRONT_STYLE_IDS = {27, 43, 44, 51, 118, 409, 65401, *STYLE_TEXT_IDS,
                    *range(65000, 65006), *range(65500, 65508), *range(65510, 65518)}
 # The uncropped title fade is a host oracle only; targets use the aligned form.
 DROPPED_IDS = {654}

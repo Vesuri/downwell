@@ -7,6 +7,9 @@ struct LevelClearPresentation {
     struct Frame {
         int tileY = 0, borderRow = 36, area = 1, level = 1;
         unsigned circle = 0, time = 0;
+        // global.playerImageIndex in twentieths, after this Draw's advance;
+        // the renderer wraps it by the drawn sprite's frame count.
+        unsigned playerImage = 0;
         bool choices = false;
         template<class Emit> void borders(Emit emit) const {
             // Both source loops include the boundary row. The next-area pair
@@ -23,6 +26,10 @@ struct LevelClearPresentation {
     };
     int tileY = 0, borderRow = 36;
     unsigned circle = 0, time = 0;
+    // objPlayer_n's last Step copies image_index and image_speed (always
+    // 0.3) to global.playerImageIndex/Speed; Result's Draw advances the
+    // index before drawing global.playerSprite with it.
+    unsigned playerImage = 0;
     Frame advance(int area, int level, int next, bool choices) {
         Frame frame;
         frame.tileY = tileY; frame.borderRow = borderRow; frame.area = area; frame.level = level;
@@ -33,6 +40,9 @@ struct LevelClearPresentation {
         }
         circle += 3;
         if (choices) ++time;
+        playerImage += 6;
+        if (playerImage >= 20u * 240u) playerImage -= 20u * 240u; // a multiple of every pose's frame count
+        frame.playerImage = playerImage;
         frame.circle = circle; frame.time = time; frame.choices = choices;
         return frame;
     }

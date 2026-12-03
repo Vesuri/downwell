@@ -28,7 +28,8 @@ void blit(const AmigaGardenBlit& b, const std::uint8_t* lo, const std::uint8_t* 
             const std::uint16_t as = std::uint16_t(((std::uint32_t(oldA) << 16 | aw) >> b.aShift) & 0xffff);
             const std::uint16_t bs = std::uint16_t(((std::uint32_t(oldB) << 16 | bw) >> b.bShift) & 0xffff);
             oldA = aw; oldB = bw;
-            const std::uint16_t out = std::uint16_t(s ? (as | bs) : as);
+            const std::uint16_t old = word(d);
+            const std::uint16_t out = std::uint16_t(b.masked ? (as | (old & ~bs)) : s ? (as | bs) : as);
             d[0] = std::uint8_t(out >> 8); d[1] = std::uint8_t(out);
             a += 2; if (s) s += 2; d += 2;
         }
@@ -43,12 +44,30 @@ int main() {
     auto next = [&] { seed = seed * 1664525u + 1013904223u; return std::uint8_t(seed >> 24); };
     // One arena so the blits' edge reads (a word before a row, past the
     // last) stay inside it; the pads are random too and must be masked.
-    constexpr std::size_t pad = 64, fgBytes = 64 * 384, skyBytes = 64 * 384, entryBytes = 24 * 1152;
-    std::vector<std::uint8_t> arena(pad + fgBytes + pad + skyBytes + pad + entryBytes + pad);
+    constexpr std::size_t pad = 64, fgBytes = 64 * 384, skyBytes = 64 * 384, entryBytes = 24 * 1152,
+        maskBytes = C::wellMaskSize;
+    std::vector<std::uint8_t> arena(pad + fgBytes + pad + skyBytes + pad + entryBytes + pad + maskBytes + pad);
     for (auto& b : arena) b = next();
     const std::uint8_t* fgData = arena.data() + pad;
     const std::uint8_t* skyData = fgData + fgBytes + pad;
     const std::uint8_t* entryData = skyData + skyBytes + pad;
+    // W1.46: the well's mask from random sprite planes; its padding clear.
+    std::uint8_t* maskData = arena.data() + pad + fgBytes + pad + skyBytes + pad + entryBytes + pad;
+    {
+        std::vector<std::uint8_t> white(16 * 128), black(16 * 128);
+        for (auto& b : white) b = next();
+        for (auto& b : black) b = next();
+        C::buildWellMask(maskData, white.data(), black.data(), 16);
+        for (int r = 0; r < C::wellRows; ++r)
+            for (int x = 0; x < 8 * C::wellMaskBytes; ++x) {
+                const int room = C::wellMaskX + x, c = room - C::wellLeft;
+                const bool inside = c >= 0 && c < C::wellWidth;
+                const bool want = inside && (((white[r * 16 + c / 8] | black[r * 16 + c / 8]) >> (7 - (c & 7))) & 1);
+                require(((maskData[r * C::wellMaskBytes + x / 8] >> (7 - (x & 7))) & 1) == want, "the well mask is the sprite's opacity");
+            }
+    }
+    const std::vector<std::uint8_t> mask(maskData, maskData + maskBytes);
+    unsigned maskedViews = 0;
     const std::vector<std::uint8_t> fg(fgData, fgData + fgBytes), sky(skyData, skyData + skyBytes),
         entry(entryData, entryData + entryBytes);
     std::vector<std::uint8_t> q0(48 * 320);
@@ -68,15 +87,19 @@ int main() {
                 require(int(scroll.backgroundVisibleLines) == v.skyLines, "the sky cut matches");
                 for (auto& b : p0) b = 0xa5;
                 for (auto& b : p1) b = 0x5a;
-                C::compose(p0.data(), p1.data(), entryMode ? entryData : fgData, skyData, v);
+                C::compose(p0.data(), p1.data(), entryMode ? entryData : fgData, skyData, maskData, v);
                 const auto& source = entryMode ? entry : fg;
                 for (int y = 0; y < C::rows; ++y)
                     for (int x = 32 * C::firstLong; x < 32 * (C::firstLong + C::longCount); ++x) {
                         bool want = false;
                         if (x >= C::apertureX && x < C::apertureX + C::apertureWidth) {
                             const int c = x - C::apertureX;
+                            const int roomX = C::worldLeft(v) + c, roomY = C::worldTop(v) + y;
+                            const bool well = roomY >= C::wellTop && roomY < C::wellTop + C::wellRows &&
+                                roomX >= C::wellMaskX && roomX < C::wellMaskX + 8 * C::wellMaskBytes &&
+                                bit(mask, C::wellMaskBytes, roomX - C::wellMaskX, roomY - C::wellTop);
                             want = bit(source, fgRowBytes, v.foregroundX + c, v.foregroundRow + y) ||
-                                   (y < v.skyLines && bit(sky, 64, v.skyX + c, v.skyRow + y));
+                                   (y < v.skyLines && !well && bit(sky, 64, v.skyX + c, v.skyRow + y));
                         }
                         if (bit(p0, 48, x, y) != want) {
                             std::fprintf(stderr, "view %d,%d entry %d: pixel %d,%d\n", viewX, viewY, entryMode, x, y);
@@ -87,9 +110,18 @@ int main() {
                 // The blits compose the aperture's pixels; the rest of
                 // their words (x 80..271) is PF2's margin; nothing else changes.
                 for (auto& b : q0) b = 0xa5;
-                AmigaGardenBlit blits[2];
-                const unsigned count = C::blits(entryMode ? entryData : fgData, skyData, q0.data(), v, blits);
-                require(count == (v.skyLines > 0 && v.skyLines < C::rows ? 2u : 1u), "one blit per sky span");
+                AmigaGardenBlit blits[3];
+                const unsigned count = C::blits(entryMode ? entryData : fgData, skyData, maskData, q0.data(), v, blits);
+                const unsigned spans = v.skyLines > 0 && v.skyLines < C::rows ? 2u : 1u;
+                require(count == spans || (count == spans + 1 && blits[spans].masked), "one blit per sky span, then the well's");
+                // Every view that shows the well's rows over the sky gets its blit.
+                {
+                    const int top = C::worldTop(v), left = C::worldLeft(v);
+                    const bool meets = top < C::wellTop + C::wellRows && top + (v.skyLines < C::rows ? v.skyLines : C::rows) > C::wellTop &&
+                        left < C::wellLeft + C::wellWidth && left + C::apertureWidth > C::wellLeft;
+                    require(meets == (count == spans + 1), "the well's blit runs exactly where it meets the sky");
+                    if (meets) ++maskedViews;
+                }
                 for (unsigned i = 0; i < count; ++i) {
                     require(blits[i].aShift < 16 && blits[i].bShift < 16, "shifts fit the blitter");
                     blit(blits[i], arena.data(), arena.data() + arena.size());
@@ -144,6 +176,8 @@ int main() {
                     require(set == (was && !opaque), "the HUD dither keeps the pristine HUD under clear pixels");
                 }
     }
-    std::printf("Garden composite: %u views match the scrolled garden's pixels, by CPU and by blits\n", views);
+    require(maskedViews > 20, "views cover the well");
+    std::printf("Garden composite: %u views (%u over the well) match the scrolled garden's pixels, by CPU and by blits\n",
+                views, maskedViews);
     return 0;
 }

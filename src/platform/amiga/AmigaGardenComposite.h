@@ -9,6 +9,9 @@
 // EnterSequence); plane one is cleared for the BOBs and effects to come.
 // The target runs it as blits (blits()); compose() is their portable
 // oracle, and the host test checks both against per-pixel cache reads.
+// W1.46: objWell has the sky's depth and draws after it, so its opaque
+// pixels hide the sky (the moon): a third blit clears the sky under the
+// well's silhouette (wellMask) and restores the foreground there.
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -21,7 +24,8 @@ struct AmigaGardenView {
 };
 
 // One blitter pass of the composite: D = A | B, or A alone below the sky's
-// cut (b null). Only the aperture's pixels are the composite: the rest of
+// cut (b null); masked: D = A | (D & ~B), C reading D, with B the well's
+// mask. Only the aperture's pixels are the composite: the rest of
 // the blitted words (the shifts' carry, source bits from beyond a row) lie
 // under PF2's opaque margins (buildHudPicture), so nothing masks them.
 struct AmigaGardenBlit {
@@ -29,6 +33,7 @@ struct AmigaGardenBlit {
     std::uint8_t* d;
     int aModulo, bModulo, dModulo;
     unsigned aShift, bShift, rows;
+    bool masked;
 };
 
 struct AmigaGardenComposite {
@@ -45,6 +50,29 @@ struct AmigaGardenComposite {
     // sources' shift carry (up to 15 bits), so x 110 is always source data.
     static constexpr int blitFirstWord = 5, blitWords = 12;
     static constexpr unsigned unionMinterm = 0xfc, aloneMinterm = 0xf0; // A|B, A
+    static constexpr unsigned maskedMinterm = 0xf2;                       // A|(C&~B)
+
+    // W1.46: objWell at (272, 512): sprWell (642, 128x128, origin 8,8) from
+    // room x 264, y 504. Its black from y + 64 down is the sky's cut
+    // (skyLines, the entry's; the garden's sky art ends above it), so the
+    // mask holds the silhouette's 72 rows above the cut, at room x
+    // wellMaskX.., padded with clear pixels so the 12-word window of any
+    // view that shows the well reads inside its row.
+    static constexpr int wellLeft = 264, wellTop = 504, wellWidth = 128, wellRows = 72;
+    static constexpr int wellMaskX = 48, wellMaskBytes = 68;
+    static constexpr unsigned wellMaskSize = unsigned(wellMaskBytes) * wellRows;
+    // The mask from the sprite's white and black planes (opaque = either),
+    // `rowBytes` bytes a sprite row. The rest of `mask` is left clear.
+    static void buildWellMask(std::uint8_t* mask, const std::uint8_t* white, const std::uint8_t* black, int rowBytes) {
+        std::memset(mask, 0, wellMaskSize);
+        for (int r = 0; r < wellRows; ++r)
+            for (int i = 0; i < wellWidth / 8; ++i)
+                mask[r * wellMaskBytes + (wellLeft - wellMaskX) / 8 + i] =
+                    std::uint8_t(white[r * rowBytes + i] | black[r * rowBytes + i]);
+    }
+    // The view's room left/top (the chosen foreground cache's origin).
+    static int worldLeft(const AmigaGardenView& v) { return v.entry ? v.foregroundX + entryWorldX : v.foregroundX; }
+    static int worldTop(const AmigaGardenView& v) { return v.entry ? v.foregroundRow : v.foregroundRow + cacheWorldY; }
 
     static int clamp(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -110,9 +138,10 @@ struct AmigaGardenComposite {
         shift = unsigned(16 * word - t);
     }
     // The composite as one or two blits (two when the sky's cut splits the
-    // rows). plane0 is the frame's first plane; returns the blit count.
-    static unsigned blits(const std::uint8_t* foreground, const std::uint8_t* sky,
-                          std::uint8_t* plane0, const AmigaGardenView& v, AmigaGardenBlit (&out)[2]) {
+    // rows), then the well's masked blit where its silhouette meets the
+    // sky. plane0 is the frame's first plane; returns the blit count.
+    static unsigned blits(const std::uint8_t* foreground, const std::uint8_t* sky, const std::uint8_t* wellMask,
+                          std::uint8_t* plane0, const AmigaGardenView& v, AmigaGardenBlit (&out)[3]) {
         const int fgBytes = (v.entry ? entryWidth : cacheWidth) / 8, skyBytes = cacheWidth / 8;
         int fgOffset, skyOffset;
         unsigned fgShift, skyShift;
@@ -125,22 +154,41 @@ struct AmigaGardenComposite {
         unsigned count = 0;
         if (skyRows)
             out[count++] = {a, b, d, fgBytes - 2 * blitWords, skyBytes - 2 * blitWords,
-                            rowBytes - 2 * blitWords, fgShift, skyShift, unsigned(skyRows)};
+                            rowBytes - 2 * blitWords, fgShift, skyShift, unsigned(skyRows), false};
         if (skyRows < rows)
             out[count++] = {a + skyRows * fgBytes, nullptr, d + skyRows * rowBytes, fgBytes - 2 * blitWords, 0,
-                            rowBytes - 2 * blitWords, fgShift, 0, unsigned(rows - skyRows)};
+                            rowBytes - 2 * blitWords, fgShift, 0, unsigned(rows - skyRows), false};
+        int first, end, maskOffset;
+        unsigned maskShift;
+        if (wellMask && wellSpan(v, first, end, maskOffset, maskShift))
+            out[count++] = {a + first * fgBytes, wellMask + (worldTop(v) + first - wellTop) * wellMaskBytes + maskOffset,
+                            d + first * rowBytes, fgBytes - 2 * blitWords, wellMaskBytes - 2 * blitWords,
+                            rowBytes - 2 * blitWords, fgShift, maskShift, unsigned(end - first), true};
         return count;
+    }
+    // The composed rows [first, end) where the well's silhouette meets the
+    // sky, and the mask's source word and shift; false when none.
+    static bool wellSpan(const AmigaGardenView& v, int& first, int& end, int& maskOffset, unsigned& maskShift) {
+        const int top = worldTop(v), left = worldLeft(v);
+        first = clamp(wellTop - top, 0, rows);
+        end = clamp(wellTop + wellRows - top, 0, clamp(v.skyLines, 0, rows));
+        if (first >= end || left + apertureWidth <= wellLeft || left >= wellLeft + wellWidth) return false;
+        source(left - wellMaskX, maskOffset, maskShift);
+        return maskOffset >= 0 && maskOffset + 2 * blitWords <= wellMaskBytes;
     }
 
     // plane0/plane1: the PF1 frame's two planes (rowBytes per row, row 0 at
     // the view's top). foreground is the cache `view.entry` selects.
     static void compose(std::uint8_t* plane0, std::uint8_t* plane1,
                         const std::uint8_t* foreground, const std::uint8_t* sky,
-                        const AmigaGardenView& v) {
+                        const std::uint8_t* wellMask, const AmigaGardenView& v) {
         std::uint32_t masks[longCount];
         for (int i = 0; i < longCount; ++i) masks[i] = apertureMask(i);
         const int fgLongs = (v.entry ? entryWidth : cacheWidth) / 32, skyLongs = cacheWidth / 32;
+        const int top = worldTop(v), maskX = worldLeft(v) - wellMaskX;
         for (int r = 0; r < rows; ++r) {
+            const int maskRow = top + r - wellTop;
+            const std::uint8_t* well = wellMask && maskRow >= 0 && maskRow < wellRows ? wellMask + maskRow * wellMaskBytes : nullptr;
             const std::uint8_t* fg = foreground + (v.foregroundRow + r) * fgLongs * 4;
             const std::uint8_t* sk = sky + (v.skyRow + r) * skyLongs * 4;
             std::uint8_t* d0 = plane0 + r * rowBytes + firstLong * 4;
@@ -148,7 +196,8 @@ struct AmigaGardenComposite {
             for (int i = 0; i < longCount; ++i) {
                 const int x = 32 * (firstLong + i) - apertureX; // aperture column of bit 0
                 std::uint32_t out = pixels(fg, fgLongs, v.foregroundX + x);
-                if (r < v.skyLines) out |= pixels(sk, skyLongs, v.skyX + x);
+                if (r < v.skyLines)
+                    out |= pixels(sk, skyLongs, v.skyX + x) & ~(well ? pixels(well, wellMaskBytes / 4, maskX + x) : 0u);
                 store(d0 + 4 * i, out & masks[i]);
                 store(d1 + 4 * i, 0);
             }

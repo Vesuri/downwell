@@ -941,7 +941,7 @@ static int game_banks(Art* a)
         else if (IN(r->id, FRONT_IDS)) front[nf++] = i;
         else if (IN(r->id, GAME_IDS)) {
             game[ng++] = i;
-            if ((r->id == 76 && r->frame == 0) || (r->id == 51 && (r->frame == 7 || r->frame == 13)) || r->id == 27) front[nf++] = i;
+            if ((r->id == 76 && r->frame == 0) || (r->id == 51 && (r->frame == 7 || r->frame == 13)) || r->id == 27 || r->id == 118) front[nf++] = i;
         } else { dw_fail("a scene art record has no scene owner"); goto done; }
     }
     /* Cavern: the gameplay records whose IDs it admits. */

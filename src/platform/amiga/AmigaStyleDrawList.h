@@ -24,6 +24,8 @@ struct AmigaStyleDrawList {
         };
         if (scenes.styleSelected()) {
             add(runId(cursor),scenes.styleRunFrame(),80,center-14+scenes.stylePlayerDescent());
+            // W1.42: the flash, created after PlayMenu at its depth, over it.
+            if(scenes.styleFlashFrame()>=0) add(118,unsigned(scenes.styleFlashFrame()),80,center-14);
             return true;
         }
         for(int style=0;style<5;++style) {

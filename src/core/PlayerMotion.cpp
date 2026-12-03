@@ -106,12 +106,18 @@ void PlayerMotion::beginSpin()
     if (!spinJumping_) {
         // scrFjump does not reset image_index. Preserve fractional phase
         // from the currently selected animation when switching to spin.
-        spinPhaseTwentieths_ = grounded_
-            ? running_ ? runPhaseTenths_ * 2
-              : balancing_ ? balancePhaseQuarters_ * 5 : idlePhaseTenths_ * 2
-            : airborneShot_ ? shotPhaseQuarters_ * 5 : spriteFrame() * 20;
+        spinPhaseTwentieths_ = imagePhaseTwentieths();
     }
     spinJumping_ = true;
+}
+
+unsigned PlayerMotion::imagePhaseTwentieths() const
+{
+    if (grounded_)
+        return running_ ? runPhaseTenths_ * 2
+             : balancing_ ? balancePhaseQuarters_ * 5 : idlePhaseTenths_ * 2;
+    if (spinJumping_) return wallPose_ ? 0 : spinPhaseTwentieths_;
+    return airborneShot_ ? shotPhaseQuarters_ * 5 : spriteFrame() * 20;
 }
 
 void PlayerMotion::stompBounce(int playStyle)
