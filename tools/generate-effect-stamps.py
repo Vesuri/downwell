@@ -1,14 +1,23 @@
 #!/usr/bin/env python3
-"""Prepare immutable three-row (alpha/low/high) effect blit packets offline."""
+"""Prepare immutable three-row (alpha/low/high) effect blit packets offline (DWEF v2)."""
 import argparse
 import hashlib
 import json
 from pathlib import Path
 import struct
 
-VERSION = "effect-stamps-v1"
-KEYS = {(84, frame) for frame in range(9)} | {
-    (sprite, frame) for sprite in (133, 134) for frame in range(4)}
+VERSION = "effect-stamps-v2"
+# (sprite, frames): every controller-surface stamp the native world draws
+# except the explosion pages (194 KB in this form, upgrade routes only):
+# jet flame, smoke, debris, corpse expiry, drone, currency, the corpses
+# (and their mirrored pages at 62000 + sprite), balloons. AmigaEffectStampBank
+# and the installer (tools/install-data/derived.c) list the same groups.
+CORPSES = (158, 165, 172, 179, 206, 281, 291, 337)
+GROUPS = ((21, 3), (22, 3), (23, 3), (84, 9), (91, 6), (102, 12), (115, 4), (116, 4), (131, 2),
+          (133, 4), (134, 4)) + tuple((s, 1) for s in CORPSES) + ((526, 4), (700, 4), (701, 4)) + \
+    tuple((62000 + s, 1) for s in CORPSES)
+KEYS = {(sprite, frame) for sprite, frames in GROUPS for frame in range(frames)}
+assert [key for sprite, frames in GROUPS for key in ((sprite, f) for f in range(frames))] == sorted(KEYS)
 
 
 def prepare(pack):
@@ -39,8 +48,8 @@ def prepare(pack):
             coverage += mask[row] * 3
         images[sprite, frame] = width, height, stride, bytes(pixels), bytes(coverage)
     if set(images) != KEYS:
-        raise ValueError("missing currency/smoke frame")
-    header = struct.pack(">4sHHII32s", b"DWEF", 1, len(images), 20,
+        raise ValueError("missing effect stamp frame")
+    header = struct.pack(">4sHHII32s", b"DWEF", 2, len(images), 20,
                          48 + len(images) * 20, hashlib.sha256(pack).digest())
     records, payload = bytearray(), bytearray()
     for (sprite, frame), (width, height, stride, pixels, mask) in sorted(images.items()):

@@ -1799,7 +1799,7 @@ extern "C" {
 // for the native routes, which read them by name.
 extern const volatile ULONG downwellChipRequirement;
 extern const volatile ULONG downwellPublicRequirement;
-__attribute__((used)) const volatile ULONG downwellChipRequirement = 940u * 1024u;
+__attribute__((used)) const volatile ULONG downwellChipRequirement = 980u * 1024u;
 __attribute__((used)) const volatile ULONG downwellPublicRequirement = 661u * 1024u;
 }
 
@@ -2216,19 +2216,18 @@ __attribute__((noinline)) static int runDownwell(void) {
     const ULONG effectStampBytes=effectStampTable.bytes;
     // The enemy shade's alpha plane (sprite 117, 96x96) follows the effect
     // surface in Chip: its subtraction is a blit only from Chip.
-    // Then the Chip mirror arena for other catalogue effect assets.
+    // Then the Chip mirror arena for the explosion pages, then the stamp
+    // bank's DMA words (all other surface art, W3.28), resident for the run.
     constexpr unsigned shadeChipCapacity=12*96,effectMirrorBytes=6144;
     const ULONG shadeChipOffset=(AmigaEffectSurface::bytes+3)&~3UL;
-    const ULONG sceneBankOffset=shadeChipOffset+shadeChipCapacity+effectMirrorBytes;
-    // The retired selection cache holds two game rings followed by DMA-only
-    // effect words. Other scenes may overwrite them; reload on gameplay entry.
-    constexpr unsigned effectStampCacheOffset=2*downwellGameRingBytes;
-    static_assert(sceneCacheBytes>=effectStampCacheOffset,"Gameplay rings exceed scene cache");
+    const ULONG effectStampChipOffset=shadeChipOffset+shadeChipCapacity+effectMirrorBytes;
+    // The installed bank's payload is about 40 KB; a damaged table fails.
     if(effectStampBytes<AmigaEffectStampBank::payloadOffset||
-       effectStampBytes-AmigaEffectStampBank::payloadOffset>sceneCacheBytes-effectStampCacheOffset){
+       effectStampBytes-AmigaEffectStampBank::payloadOffset>65536UL){
         platform.restore();FreeMem(startupCopperWords,4*sizeof(UWORD));return 20;
     }
     const unsigned effectPayloadBytes=effectStampBytes-AmigaEffectStampBank::payloadOffset;
+    const ULONG sceneBankOffset=effectStampChipOffset+((effectPayloadBytes+3)&~3UL);
     gDownwellStartupChipFree = AvailMem(MEMF_CHIP);
     gDownwellStartupChipLargest = AvailMem(MEMF_CHIP | MEMF_LARGEST);
     gDownwellStartupAssetBytes = 0;
@@ -2253,7 +2252,7 @@ __attribute__((noinline)) static int runDownwell(void) {
     auto& soundBanks = *new (soundBankStorage) downwell::AmigaSoundBanks();
     (void)soundBanks.acquire(platform);
     sceneBank = memory.assets() + sceneBankOffset;
-    UBYTE* effectStamps=memory.sceneCache()+effectStampCacheOffset;
+    UBYTE* const effectStamps=memory.assets()+effectStampChipOffset;
     memcpy(effectStamps,effectStampTable.data+AmigaEffectStampBank::payloadOffset,effectPayloadBytes);
     UBYTE* const shadeChip=memory.assets()+shadeChipOffset;
     downwell::BuilderPatternPack builders(nullptr,0);
@@ -2993,8 +2992,6 @@ __attribute__((noinline)) static int runDownwell(void) {
             if(white<frontPack||white+downwell::readBE32(well+20)>frontPackEnd)return false;
             AmigaGardenComposite::buildWellMask(gardenWellMask(),white,white+ULONG(128/8)*downwell::readBE16(well+10),128/8);
         }
-        // The stamp payload's home is the scene cache, as at gameplay entry.
-        memcpy(effectStamps,effectStampTable.data+AmigaEffectStampBank::payloadOffset,effectPayloadBytes);
         if(effectAssets.shade()&&!copyShade())return false;
         AmigaEffectSurface::resetMirrors();
         if(pristine){
@@ -3761,7 +3758,6 @@ __attribute__((noinline)) static int runDownwell(void) {
                     }
                     DW_PROFILE_PHASE(profileEntryAssets);
                     AmigaHardware::blitterDrain();
-                    memcpy(effectStamps,effectStampTable.data+AmigaEffectStampBank::payloadOffset,effectPayloadBytes);
                     if(effectAssets.shade())copyShade();
                     AmigaEffectSurface::resetMirrors();
                     const unsigned hudBytes = DOWNWELL_HUD_BANK_BYTES;

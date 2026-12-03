@@ -16,8 +16,10 @@ int main(){
     for(bool split:{false,true}){
     assert(split?bank.bindPayload(data.data(),data.size(),payload.data(),payload.size(),assets):
         bank.bind(data.data(),data.size(),assets));
-    for(unsigned i=0;i<17;++i){
-        const auto* asset=i<9?assets.smoke(i):assets.currency(i>=13,(i-9)%4);
+    for(unsigned i=0;i<AmigaEffectStampBank::count;++i){
+        const auto* asset=assets.surfaceImage(i);assert(asset);
+        assert(bank.kind(bank.find({asset->mask.data,asset->mask.bytes,asset->mask.width,asset->mask.height,
+            asset->mask.stride},asset->low,asset->high))==(i>=9&&i<18?0u:i>=46&&i<54?1u:2u));
         const auto& a=asset->mask;
         downwell::PaletteEffectSurface<>::Mask mask{a.data,a.bytes,a.width,a.height,a.stride};
         const auto* entry=bank.find(mask,asset->low,asset->high);assert(entry);
@@ -37,6 +39,10 @@ int main(){
     const auto& shade=assets.shade()->mask;
     assert(!bank.find({shade.data,shade.bytes,shade.width,shade.height,shade.stride},nullptr,nullptr));
     }
+    assert(assets.smoke(0)==assets.surfaceImage(9)&&assets.currency(true,0)==assets.surfaceImage(50));
+    downwell::EffectMaskAssets::Asset corpse{};
+    assert(assets.corpse(158,true,corpse)&&corpse.low==assets.surfaceImage(74)->low);
+    assert(!assets.corpse(159,false,corpse)&&!assets.debris(91,6,corpse));
     auto bad=data;bad[48]=0xff;assert(!bank.bind(bad.data(),bad.size(),assets));
     const auto* first=assets.smoke(0);const auto& m=first->mask;
     assert(!bank.find({m.data,m.bytes,m.width,m.height,m.stride},first->low,first->high));
@@ -44,5 +50,5 @@ int main(){
     assert(!bank.bindPayload(data.data(),data.size(),payload.data(),payload.size()-1,assets));
     assert(!bank.bindPayload(data.data(),data.size(),nullptr,payload.size(),assets));
     assert(bank.bind(data.data(),data.size(),assets));
-    std::puts("Effect stamp bank: 17 identities, exact streams, fallback guards and failed-rebind invalidation pass");
+    std::puts("Effect stamp bank: 82 identities, exact streams, fallback guards and failed-rebind invalidation pass");
 }

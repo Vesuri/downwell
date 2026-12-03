@@ -155,9 +155,9 @@ bool stamp(void* context,const Surface::Mask& m,const std::uint8_t* low,const st
 #ifdef DOWNWELL_EFFECT_REFERENCE
     if(low)reference->add({m,low,high},x,y);else reference->subtract(m,x,y);
 #endif
-    // The stamp bank's Chip copies of the smoke and currency stamps serve
-    // wherever the CPU catalogue lives (Fast RAM on an expanded machine).
-    // Other immutable DWAP images are word-aligned; unusual host-style masks
+    // The stamp bank's Chip copies of the surface art (all but the explosion
+    // pages) serve wherever the CPU catalogue lives (Fast RAM on an expanded
+    // machine). Other immutable DWAP images are word-aligned; unusual host-style masks
     // and Fast-RAM masks retain the scalar path, after draining queued DMA.
     if((m.stride&1)||m.stride>=8192)return false;
     const auto* combined=AmigaEffectSurface::interleaved&&low?stampBank.find(m,low,high):nullptr;
@@ -196,7 +196,7 @@ bool stamp(void* context,const Surface::Mask& m,const std::uint8_t* low,const st
     // surface's 24-byte rows with a guard word left of x=0).
     auto* data=static_cast<UBYTE*>(context);
 #if defined(DOWNWELL_EFFECT_BLIT_CENSUS) && DOWNWELL_EFFECT_BLIT_CENSUS==2
-    SerialBlit timed(combined?(stampBank.smoke(combined)?effectBlitSmoke:effectBlitCurrency):
+    SerialBlit timed(combined?DownwellEffectBlit(stampBank.kind(combined)):
         low?effectBlitOther:effectBlitShade);
 #endif
     const unsigned sourceWords=m.stride/2,surfaceWords=destinationStride/2;
@@ -247,7 +247,7 @@ bool stamp(void* context,const Surface::Mask& m,const std::uint8_t* low,const st
     ++gDownwellEffectDmaStamps;
 #endif
 #ifdef DOWNWELL_EFFECT_BLIT_CENSUS
-    if(combined)downwellEffectBlitCensus(stampBank.smoke(combined)?effectBlitSmoke:effectBlitCurrency,
+    if(combined)downwellEffectBlitCensus(DownwellEffectBlit(stampBank.kind(combined)),
         static_cast<unsigned long>(words)*blitHeight);
     else downwellEffectBlitCensus(low?effectBlitOther:effectBlitShade,
         static_cast<unsigned long>(words)*height*(low?3:1));

@@ -329,7 +329,8 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       drawn corpse costs about 15,500 (6122: 2.7 corpses and 1.3 debris an
       update, 4.6 ms): a DWAP binary search for its art every update (about
       2,300) and three blits through the Chip mirror (low, high, alpha),
-      where smoke and gems take one from the stamp bank. A small prepared
+      where smoke and gems took one from the stamp bank (since then all
+      surface art but the explosion pages does). A small prepared
       BOB costs about 1,900 (1,075 to draw, about 400 of row damage and 400
       in assignment).
     - 41% of the raster gems are in updates where no shade touches the
@@ -341,21 +342,11 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     `REFERENCE_EFFECT_COMPOSITION=1` (the all-raster native reference),
     `EFFECT_PIXEL_VERIFY=1` on world-one, `verify-amiga-gameplay-bobs` and
     the retained alpha raster's exact queries as oracles.
-    1. **One blit per surface stamp, its art resolved once.**
-       `EffectMaskAssets` resolves the corpse (eight sprites, both facings),
-       debris (91, 115, 116), corpse-expiry, drone, balloon and jet-flame
-       records once at bind, as it does smoke, shade and currency.
-       `generate-effect-stamps.py` adds them to the stamp bank in its
-       three-row form (a variable record count; about 36 KB, so the
-       payload moves from the scene cache into the effect allocation,
-       whose 6 KB mirror arena stays for the explosion pages: 194 KB in
-       that form, upgrade routes only). The installed tables change
-       (`make test-installer`). Removed work per corpse or debris stamp:
-       the binary search (about 2,300 cycles) and two of its three blit
-       issues (about 5,000). Expected about 0.5 ms a stamp: 1.5–2 ms at
-       6122–6124, 2.0 ms in the updates over 10 ms of composition, 0.5 ms
-       in those over 20 ms.
-    2. **Unshaded gems below the controller surface.** Currency is the
+    `verify-amiga-gameplay-bobs` fails its publication check: no update
+    before its frame-100 breakpoint composes effects (0 full-ring
+    comparisons, the stamp and mirror fixtures pass), so the check needs a
+    controller producer in that window or a later breakpoint.
+    1. **Unshaded gems below the controller surface.** Currency is the
        surface's first producer, so a gem that no shade meets and that no
        gem kept on the surface earlier in the order overlaps shows the same
        pixels drawn after every room actor and before the surface's
@@ -372,8 +363,10 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
        Oracles: `test-amiga-currency-promotion` extended to mixed surfaces
        (smoke over and under admitted gems, a shade beside them, a raster
        gem under an admitted one), and the pixel oracles above.
-    3. **Corpses, then the retained layer.** After step 1 a drawn corpse
-       costs about 8,000 cycles. Re-measure the corpse-heavy updates
+    2. **Corpses, then the retained layer.** Since every surface stamp but
+       the explosion pages takes one blit from the stamp bank with its art
+       cached at bind (6122-6124 composition 2.2, 0.7 and 2.0 ms lower), a
+       drawn corpse should cost about 8,000 cycles. Re-measure the corpse-heavy updates
        (world-one 5228 and 6122, the hard-mode route with up to 16 corpses).
        Take the retained layer for resting corpses (approved 27.11.2026)
        only where corpses still own 3 ms in a budget update, otherwise
@@ -386,7 +379,7 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     blits already in the next step's shadow); one shade blit per enemy
     instead of one per touched rectangle (about 0.1 ms a shade); CPU work
     moved between the queueing and the first read (at most the wait, which
-    step 2 shortens). Left for W3.22: the blit issue path
+    step 1 shortens). Left for W3.22: the blit issue path
     (`processBlitterQueue` 2.8–3.1 ms per heavy update, about 1,800 cycles
     a blit with its queue copy and interrupt) and the core stamp's per-row
     bounds.

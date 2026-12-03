@@ -28,10 +28,10 @@ the unexpanded A1200 has 1,963,176 in all.
 | Constant and initialised data | 125,432 | Fast | `.data` 73,992 (`terrainRaster` 30,788, `actorList` 21,028, `wallDamage` 16,390), `.rodata` 51,440 |
 | State (BSS) | 753,816 | Fast | `portRuntimeStorage` (`GameplayWorld`) 241,768; terrain 253,450 (`nativeTerrainStorage` 145,888, `terrainIndex` 76,814, `terrainTiles` 18,436, `roomTerrainPlan` 12,312); `actorFrames` 55,528; `ammoHud` 42,404; `clearStorage` 32,198; `blitterQueueBuffer` 24,002 |
 | Graphics, Fast | 748,382 | Fast | cavern CPU art bank 511,294 + entry mask 31,104 (`acquireGameCatalogue`), terrain raster 135,168, field columns 70,816 |
-| Graphics, Chip | 583,634 | Chip | cavern plane atlas 200,592, effect surface + shared scene bank 174,562, menu planes 76,800 (reused as HUD, results and clear storage), scene cache 66,704, game ring 30,720, HUD 27,264, copper 4,800, sprites 2,192 |
+| Graphics, Chip | 624,278 | Chip | cavern plane atlas 200,592, effect surface + effect stamps + shared scene bank 215,206 (stamps 40,644), menu planes 76,800 (reused as HUD, results and clear storage), scene cache 66,704, game ring 30,720, HUD 27,264, copper 4,800, sprites 2,192 |
 | Audio | 409,294 | Chip | run sound bank (`Downwell.sndrun`) |
-| Tables | 350,547 | Fast | converter tables (`Downwell.tables`) 279,768, builder patterns 70,779 |
-| Total | 3,681,849 | | with 136 bytes of palettes; Fast 2,688,921 of 4,082,896 free (66%); Chip 992,928 of 2,074,232 (48%) |
+| Tables | 387,559 | Fast | converter tables (`Downwell.tables`) 316,780, builder patterns 70,779 |
+| Total | 3,759,505 | | with 136 bytes of palettes; Fast 2,725,933 of 4,082,896 free (67%); Chip 1,033,572 of 2,074,232 (50%) |
 
 End to end on the A500 route build, shell free minus the route's low-water
 marks is about 3.74 MB; that build carries 282 KB more BSS and 26 KB more

@@ -672,7 +672,9 @@ firing/destruction slowdown to sprite drawing. These scopes compile away in
 ordinary builds and retain painter order and the offline asset representation.
 `REFERENCE_EFFECT_COMPOSITION=1` retains separate-plane effect stamps and
 publication. The default surface uses interleaved alpha/low/high rows and
-offline repeated-mask smoke/gem assets for one masked blit per stamp.
+offline repeated-mask assets (all surface art but the explosion pages, 82
+images: `generate-effect-stamps.py`) for one masked blit per stamp, their
+Chip payload resident after the mirror arena.
 It still owns a complete alpha raster: overlap and visibility queries do not
 replay producer commands. Uncommon masks retain the scalar or separate-plane
 fallback with the same row stride. `make test-effect-stamps` checks assets and

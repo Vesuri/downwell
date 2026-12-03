@@ -617,7 +617,10 @@ static void exposeGameplayFrame(const AmigaMemory& memory, const Bitmap& display
                 resultsOracle.blitterEnabled = 0;
                 if (!selectOverlayAssetBank(true)) ++gDownwellResultsAssetFailures;
                 else {
-                    static AmigaShopMenu shopActual, shopOracle;
+                    // Placement storage: no guarded statics without a runtime.
+                    alignas(AmigaShopMenu) static UBYTE shopMenuStorage[2][sizeof(AmigaShopMenu)];
+                    auto& shopActual = *new (shopMenuStorage[0]) AmigaShopMenu;
+                    auto& shopOracle = *new (shopMenuStorage[1]) AmigaShopMenu;
                     shopActual.reset(); shopOracle.reset();
                     alignas(downwell::ShopWorld::Instance) static UBYTE
                         shopFixtureStorage[sizeof(downwell::ShopWorld::Instance)];

@@ -50,19 +50,25 @@ static int terrain_phase(Context* c, const Buf* game, u8* out)
     return 1;
 }
 
-/* tools/generate-effect-stamps.py: alpha/low/high rows of the currency and
-   smoke effects, sorted by (sprite, frame). */
+/* tools/generate-effect-stamps.py: alpha/low/high rows of every
+   controller-surface stamp but the explosion pages, sorted by (sprite,
+   frame). */
+#define EFFECT_STAMP_GROUPS 30
+#define EFFECT_STAMPS 82
 static int effect_stamps(Context* c, const Buf* game)
 {
-    static const u16 sprites[3] = {84, 133, 134};
-    static const u8 frames[3] = {9, 4, 4};
-    u32 n = dwap_count(game), found[17], k = 0, s, f, i;
+    static const u16 sprites[EFFECT_STAMP_GROUPS] = {
+        21, 22, 23, 84, 91, 102, 115, 116, 131, 133, 134, 158, 165, 172, 179, 206, 281, 291, 337,
+        526, 700, 701, 62158, 62165, 62172, 62179, 62206, 62281, 62291, 62337};
+    static const u8 frames[EFFECT_STAMP_GROUPS] = {
+        3, 3, 3, 9, 6, 12, 4, 4, 2, 4, 4, 1, 1, 1, 1, 1, 1, 1, 1, 4, 4, 4, 1, 1, 1, 1, 1, 1, 1, 1};
+    u32 n = dwap_count(game), found[EFFECT_STAMPS], k = 0, s, f, i;
     SHA256 sha;
     u8 digest[32];
     Buf* out;
     u32 payload;
     REQUIRE(n, "Downwell.game is not a DWAP v2 bank");
-    for (s = 0; s < 3; ++s)
+    for (s = 0; s < EFFECT_STAMP_GROUPS; ++s)
         for (f = 0; f < frames[s]; ++f) {
             u32 hit = n;
             for (i = 0; i < n; ++i) {
@@ -75,16 +81,16 @@ static int effect_stamps(Context* c, const Buf* game)
                         r.size == (u32)r.stride / 8 * r.height * 3, "Downwell.game: invalid effect frame");
                 hit = i;
             }
-            REQUIRE(hit < n, "Downwell.game lacks a currency or smoke frame");
+            REQUIRE(hit < n, "Downwell.game lacks an effect stamp frame");
             found[k++] = hit;
         }
     sha_init(&sha); sha_update(&sha, game->p, game->n); sha_final(&sha, digest);
     out = tables_add(&c->tables, "STMP");
     if (!out) return 0;
-    buf_put(out, "DWEF", 4); buf_u16(out, 1); buf_u16(out, 17); buf_u32(out, 20); buf_u32(out, 48 + 17 * 20);
+    buf_put(out, "DWEF", 4); buf_u16(out, 2); buf_u16(out, EFFECT_STAMPS); buf_u32(out, 20); buf_u32(out, 48 + EFFECT_STAMPS * 20);
     buf_put(out, digest, 32);
-    payload = 48 + 17 * 20;
-    for (k = 0; k < 17; ++k) {
+    payload = 48 + EFFECT_STAMPS * 20;
+    for (k = 0; k < EFFECT_STAMPS; ++k) {
         DwapRecord r;
         u32 stride, bytes;
         dwap_record(game, found[k], &r);
@@ -93,7 +99,7 @@ static int effect_stamps(Context* c, const Buf* game)
         buf_u32(out, stride); buf_u32(out, payload); buf_u32(out, payload + bytes);
         payload += 2 * bytes;
     }
-    for (k = 0; k < 17; ++k) {
+    for (k = 0; k < EFFECT_STAMPS; ++k) {
         DwapRecord r;
         u32 stride, plane, y;
         const u8 *low, *high, *mask;
