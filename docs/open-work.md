@@ -342,10 +342,6 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     `REFERENCE_EFFECT_COMPOSITION=1` (the all-raster native reference),
     `EFFECT_PIXEL_VERIFY=1` on world-one, `verify-amiga-gameplay-bobs` and
     the retained alpha raster's exact queries as oracles.
-    `verify-amiga-gameplay-bobs` fails its publication check: no update
-    before its frame-100 breakpoint composes effects (0 full-ring
-    comparisons, the stamp and mirror fixtures pass), so the check needs a
-    controller producer in that window or a later breakpoint.
     1. **Unshaded gems below the controller surface.** Currency is the
        surface's first producer, so a gem that no shade meets and that no
        gem kept on the surface earlier in the order overlaps shows the same
@@ -1126,10 +1122,12 @@ Reference: [scene architecture](scene-architecture.md).
 ## 8. Broaden end-to-end verification
 
 - Restore `make verify-amiga-gameplay-bobs` (the blitter-against-CPU effect
-  pixel oracle and overflow actors). At 7c49136c it never reaches
-  `downwellGameplayBobsReady`: no failure breakpoint fires and the emulator
-  runs past 100,000 fields (480 s budget). Its script now sets
-  `remotetimeout`; the hang is in the game run, not the connection.
+  pixel oracle and overflow actors). At 5bbe39a5 it builds and reaches its
+  checks on `MACHINE=a1200-fast`: the DMA stamp (285) and Chip mirror
+  fixtures pass, but its publication check fails with 0 full-ring
+  comparisons, because no update before the frame-100 breakpoint composes
+  effects. It needs a controller producer in that window or a later
+  breakpoint.
 - Restore `verify_gameplay_camera.gdb`: at 2711c5b4 it never reaches
   `downwellGameplayLongRunReady` (120 s and 900 s budgets), like the BOB
   verify above. Its script now sets `remotetimeout`.
