@@ -2951,6 +2951,8 @@ __attribute__((noinline)) static int runDownwell(void) {
     // W1.33: splash stage 6's undithered HUD layer (Fast), until the menu.
     UBYTE* splashHudPristine = nullptr;
     bool styleHudHeld = false; // W1.39: style select's entry from a held HUD
+    // W3.25: the next level's entry from the upgrade choice's held HUD.
+    bool levelHudHeld = false;
     // W1.39: style select's second frame, and a Chip copy of the shown HUD
     // layer held on gameplay's display while a scene's own is prepared
     // (style select's from gameplay, gameplay's from style select). The
@@ -3643,7 +3645,13 @@ __attribute__((noinline)) static int runDownwell(void) {
                     if (priorPresentedScene == AmigaScene::styleSelect) {
                         // W1.39: the HUD stays up while the run is prepared.
                         if (!holdHud()) { exitCode=downwellGameplayFailed(__LINE__); break; }
+                    } else if (levelHudHeld && hudHoldChip &&
+                               platform.publishedCopper() == splashBlankList.data()) {
+                        // W3.25: the upgrade choice's hold stays up while the
+                        // next level is prepared, instead of a blank display.
+                        levelHudHeld = false;
                     } else {
+                        levelHudHeld = false;
                         splashBlankList.reset();
                         splashBlankList.move(bplcon0, 0);
                         for (unsigned channel = 0; channel < 8; ++channel)
@@ -4100,7 +4108,8 @@ __attribute__((noinline)) static int runDownwell(void) {
                 }
                 if (port.nextLevelRequested() && port.runStage().area == 1 && port.runStage().level < 3) {
                     // W3.25: the HUD stays up while the next level is prepared.
-                    if (!holdHud()) publishBlank();
+                    levelHudHeld = holdHud();
+                    if (!levelHudHeld) publishBlank();
                     AmigaHardware::blitterDrain();
                     clear.invalidateDisplay();
                     upgradeSource.release();
