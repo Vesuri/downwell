@@ -28,11 +28,14 @@ bool AmigaSelectionLayer::render(UBYTE* target, const UBYTE* pack, const UBYTE* 
         if (c.id > 65535 || c.frame > 65535 || c.pen < -1 || c.pen > 3) return false;
         bool bound = boundBank && i < count_ && previous_[i].id == c.id && previous_[i].frame == c.frame;
         const auto* r = records[i] = bound ? records_[i] : DwapPack::find(pack, end, c.id, c.frame);
-        if (!r || readBE16(r+14) != 3) return false;
+        // Format 3 is two colour planes and a mask; format 1 (W1.48's flash
+        // slot) is the mask alone, drawn only in a pen.
+        const unsigned format = r ? readBE16(r+14) : 0;
+        if (!r || (format != 3 && (format != 1 || c.pen < 0))) return false;
         const unsigned w = readBE16(r+8), h = readBE16(r+10), dma = readBE16(r+12);
         const unsigned offset = readBE32(r+16), length = readBE32(r+20);
         if (!w || !h || dma < w || (dma & 15) || offset > unsigned(end-pack) ||
-            length > unsigned(end-pack)-offset || length != (dma/8)*h*3u || length/3 > 65535) return false;
+            length > unsigned(end-pack)-offset || length != (dma/8)*h*format || length/format > 65535) return false;
         auto& b = next_[i];
         b = {c.x - static_cast<short>(readBE16(r+4)), c.y - static_cast<short>(readBE16(r+6)), int(w), int(h)};
         const int right = b.x+b.width < int(width) ? b.x+b.width : int(width);
@@ -91,7 +94,7 @@ bool AmigaSelectionLayer::render(UBYTE* target, const UBYTE* pack, const UBYTE* 
             const int sx = x - (c.x - static_cast<short>(readBE16(r+4)));
             const int sy = y - (c.y - static_cast<short>(readBE16(r+6)));
             Bitmap source(const_cast<UBYTE*>(pack+readBE32(r+16)), readBE16(r+8), readBE16(r+10), 2, false, false, readBE16(r+12));
-            Bitmap mask(static_cast<UBYTE*>(source.data)+source.bitplaneSizeInBytes*2,
+            Bitmap mask(static_cast<UBYTE*>(source.data)+(readBE16(r+14)==1?0:source.bitplaneSizeInBytes*2),
                         source.width, source.height, 1, false, false, source.dataWidth);
             if (c.pen < 0) destination.copyWithMask(source, mask, x,y,sx,sy,sx,sy,right-x,bottom-y);
             else for (unsigned plane = 0; plane < 2; ++plane) {

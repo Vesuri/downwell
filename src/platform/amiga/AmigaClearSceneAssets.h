@@ -12,6 +12,7 @@
 struct AmigaClearSceneAssets {
     static constexpr bool preparedBorders = true;
     static constexpr bool preparedHeadings = true;
+    static constexpr bool flashSlot = true; // W1.48
     GameplaySceneStorage layout;
     unsigned bankBytes = 0;
     static GameplaySceneStorage partition(unsigned retiredBytes, unsigned hudBytes) {
@@ -29,7 +30,7 @@ struct AmigaClearSceneAssets {
         if (!retiredStorage || !proposed.valid || !mask ||
             (maskBytes != AmigaExitMask::bytes && maskBytes != AmigaExitMask::selectionBytes)) return false;
         const unsigned bytes = AmigaClearBank::build(art, artBytes, offers, offerCount,
-            retiredStorage + proposed.resultsOffset, proposed.resultsCapacity, area, level, owned, true, preparedHeadings, preparedBorders);
+            retiredStorage + proposed.resultsOffset, proposed.resultsCapacity, area, level, owned, true, preparedHeadings, preparedBorders, flashSlot);
         if (!bytes) return false;
         for (unsigned i = 0; i < maskBytes; ++i) retiredStorage[i] = mask[i];
         layout = proposed; bankBytes = bytes;
@@ -40,7 +41,7 @@ struct AmigaClearSceneAssets {
                       const unsigned char* owned = nullptr) {
         if (!retiredStorage || !layout.valid || !bankBytes) return false;
         const unsigned bytes = AmigaClearBank::build(art, artBytes, offers, offerCount,
-            retiredStorage + layout.resultsOffset, layout.resultsCapacity, area, level, owned, true, preparedHeadings, preparedBorders);
+            retiredStorage + layout.resultsOffset, layout.resultsCapacity, area, level, owned, true, preparedHeadings, preparedBorders, flashSlot);
         if (!bytes) return false;
         bankBytes = bytes;
         return true;

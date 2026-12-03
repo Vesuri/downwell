@@ -10,7 +10,8 @@ VERSION = 'amiga-scene-admission/v1'
 
 # PlayerMotion::spriteId(false): selection retains the living entry pose.
 # Admit its offline DMA records explicitly, never the gameplay catalogue.
-UPGRADE_PLAYER_IDS = frozenset({1, 3, 15, 27, 31, 37})
+# W1.49 the spin's wall pose sprPlayerWall (20) too.
+UPGRADE_PLAYER_IDS = frozenset({1, 3, 15, 20, 27, 31, 37})
 
 GAME_IDS = frozenset({
     0, 1, 3, 12, 15, 27, 31, 37, 51, 76, 84, 85, 91, 92, 96, 101, 102,

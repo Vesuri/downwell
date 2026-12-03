@@ -1,3 +1,4 @@
+#include "core/DwapPack.h"
 #include "platform/amiga/AmigaClearBank.h"
 #include <cstdio>
 #include <cstdlib>
@@ -28,12 +29,13 @@ int main(int argc, char** argv) {
         unsigned char owned[23];
         for (unsigned i = 0; i < 23; ++i) owned[i] = (sample + i) % 2;
         const unsigned bytes = AmigaClearBank::build(source.data(), source.size(), offers, 4, target, 32140, area, level, owned);
-        require(bytes && bytes <= 13148, "selected offers, stage title and borders fit source-verified bound");
+        // W1.44 adds each upgrade offer's HUD icon (frame 1, at most 288 bytes).
+        require(bytes && bytes <= 13148 + 4 * 288, "selected offers, stage title and borders fit source-verified bound");
         if (bytes > maximum) maximum = bytes;
         require(std::memcmp(target + 12, source.data() + 12, 8) == 0, "input provenance prefix preserved");
         const unsigned count = AmigaClearBank::longword(target + 8);
         const unsigned sliceLabels=area==1&&level==3?2:0;
-        require(count >= 9+sliceLabels && count <= 18+sliceLabels, "duplicates deduplicated by resource ID/frame");
+        require(count >= 9+sliceLabels && count <= 22+sliceLabels, "duplicates deduplicated by resource ID/frame");
         unsigned borders = 0;
         unsigned titles = 0;
         for (unsigned i = 0; i < count; ++i) {
@@ -46,7 +48,11 @@ int main(int argc, char** argv) {
             }
             require(i == 0 || AmigaClearBank::longword(copied - 24) < key,
                 "selected directory is strictly ordered for renderer binary search");
-            if (AmigaClearBank::word(copied + 2) != 0) {
+            bool icon = false;
+            for (unsigned o = 0; o < 4; ++o)
+                icon |= offers[o] < 23 && AmigaClearBank::word(copied) == downwell::levelUpgradeSprite(offers[o]) &&
+                    AmigaClearBank::word(copied + 2) == 1;
+            if (AmigaClearBank::word(copied + 2) != 0 && !icon) {
                 const unsigned id = AmigaClearBank::word(copied);
                 require((id == downwell::levelBorderSprite(area) || id == downwell::levelBorderSprite(area + 1)) &&
                     (AmigaClearBank::word(copied + 2) == 7 || AmigaClearBank::word(copied + 2) == 13),
@@ -83,7 +89,7 @@ int main(int argc, char** argv) {
         require(outlinedBytes && outlinedBytes <= 31756, "outlined bank fits existing retired storage");
         if (outlinedBytes > maximumOutlined) maximumOutlined = outlinedBytes;
         const unsigned outlinedCount = AmigaClearBank::longword(target+8);
-        require(outlinedCount <= 26+sliceLabels, "outlined directory fits bounded scratch storage");
+        require(outlinedCount <= 30+sliceLabels, "outlined directory fits bounded scratch storage");
         for (unsigned id : offers) {
             const unsigned labels[] = {downwell::levelUpgradeNameLabel(id,id<23?owned[id]:0),64300+id};
             for (unsigned label : labels) for (unsigned frame = 0; frame < 2; ++frame) {
@@ -139,6 +145,7 @@ int main(int argc, char** argv) {
     for(unsigned option=0;option<24;++option) for(unsigned owned=0;owned<(option==23?1u:2u);++owned) {
         const unsigned id=option==23?100:option;
         const unsigned bytes=payload(downwell::levelUpgradeSprite(id),0)+
+            (id<23?payload(downwell::levelUpgradeSprite(id),1):0)+ // W1.44's HUD icon
             payload(downwell::levelUpgradeNameLabel(id,owned),1)+payload(64300+id,1);
         if(bytes>preparedBundle) preparedBundle=bytes;
     }
@@ -160,7 +167,7 @@ int main(int argc, char** argv) {
         require(bytes && bytes<=preparedBase+4*preparedBundle,"prepared selection respects the all-offer bound");
         if(bytes>maximumPrepared) maximumPrepared=bytes;
         const unsigned count=AmigaClearBank::longword(bank+8);
-        require(count<=36,"prepared selection fits its bounded record array");
+        require(count<=41,"prepared selection fits its bounded record array");
         unsigned titles=0;
         for(unsigned i=0;i<count;++i) {
             const auto* record=bank+20+i*24;
@@ -184,6 +191,32 @@ int main(int argc, char** argv) {
         for(unsigned i=0;i<16;++i) require(prepared[i]==0x69 && prepared[31756+16+i]==0x69,"prepared bank preserves allocation guards");
     }
     std::printf("256 prepared heading banks verified; largest sampled bank %u bytes\n",maximumPrepared);
+    // W1.48: the flash slot fits the scene's real Chip region (76,800 bytes
+    // less the 31,104-byte mask and the resident HUD), and every frame's
+    // mask replaces it in place with its own geometry.
+    unsigned maximumFlash=0;
+    for(unsigned sample=0;sample<256;++sample) {
+        unsigned offers[4]; unsigned char owned[23];
+        for(unsigned i=0;i<4;++i) { const unsigned id=(sample*(i+1)+i*7)%24; offers[i]=id==23?100:id; }
+        for(unsigned i=0;i<23;++i) owned[i]=(sample+i)%2;
+        std::vector<std::uint8_t> bank(31708);
+        const unsigned bytes=AmigaClearBank::build(source.data(),source.size(),offers,4,
+            bank.data(),unsigned(bank.size()),1+sample%4,1+sample%3,owned,true,true,true,true);
+        require(bytes,"flash slot fits beside every sampled selection");
+        if(bytes>maximumFlash) maximumFlash=bytes;
+        if(sample) continue;
+        for(unsigned frame=0;frame<12;++frame) {
+            require(AmigaClearBank::setFlash(bank.data(),bytes,source.data(),unsigned(source.size()),frame),"flash frame replaces the slot");
+            const auto* slot=downwell::DwapPack::find(bank.data(),bank.data()+bytes,113,frame);
+            const auto* r=downwell::DwapPack::find(source.data(),source.data()+source.size(),113,frame);
+            require(slot && r && AmigaClearBank::word(slot+14)==1 && !std::memcmp(slot+4,r+4,10),"slot takes the frame's geometry");
+            const unsigned plane=AmigaClearBank::longword(r+20)/3;
+            require(AmigaClearBank::longword(slot+20)==plane && !std::memcmp(bank.data()+AmigaClearBank::longword(slot+16),
+                source.data()+AmigaClearBank::longword(r+16)+2*plane,plane),"slot holds the frame's mask plane");
+        }
+        require(!AmigaClearBank::setFlash(bank.data(),bytes,source.data(),unsigned(source.size()),12),"no thirteenth flash frame");
+    }
+    std::printf("256 flash-slot banks fit; largest %u of 31708 bytes\n",maximumFlash);
     unsigned char invalidOwned[23] = {};
     invalidOwned[0] = 2;
     const unsigned ownedOffer[] = {0};

@@ -253,6 +253,7 @@ void AmigaSceneRuntime::enterStyleSelect()
     styleCursor_ = int(playStyle_);
     styleSelected_ = false;
     styleFlashAge_ = -1;
+    styleSmokeCount_ = 0;
     stylePlayerDescent_ = stylePlayerSpeedY_ = 0;
     styleVerticalDitherY_ = -320 * fixedOne;
 }
@@ -438,6 +439,7 @@ void AmigaSceneRuntime::stepStyleSelect(const downwell::Input& input,
     // W1.42: the confirmation's sprSuperFlash (emitMovingFx 118 at image
     // speed 0.7) advances each step and dies past its eighth frame.
     if (styleFlashAge_ >= 0 && (++styleFlashAge_) * 7 >= 80) styleFlashAge_ = -1;
+    stepStyleSmoke();
 
     // PlayMenu Step: past either end the carousel nudges by 4; left at the
     // first style toggles hard mode once it is unlocked. Locked styles
@@ -452,7 +454,7 @@ void AmigaSceneRuntime::stepStyleSelect(const downwell::Input& input,
             else {
                 styleSmoothX_ -= 4 * fixedOne;
                 if (hardUnlocked_) hardMode_ = !hardMode_;
-                if (hardMode_) sounds_.playOL(320, 90, false, true, "UI");
+                if (hardMode_) { sounds_.playOL(320, 90, false, true, "UI"); emitStyleSmoke(); }
                 else { sounds_.stop(320); sounds_.playOL(333, 90, false, true, "UI"); }
             }
         }
@@ -479,6 +481,38 @@ void AmigaSceneRuntime::stepStyleSelect(const downwell::Input& input,
             scene_ = AmigaScene::gameplay;
     }
     (void)input;
+}
+
+// The puffs born last step skip nothing: animation, then Step, as the
+// gameplay owner (no walls here, so the collision response never runs).
+void AmigaSceneRuntime::stepStyleSmoke()
+{
+    unsigned kept = 0;
+    for (unsigned i = 0; i < styleSmokeCount_; ++i) {
+        auto& smoke = styleSmoke_[i];
+        if (!smoke.advanceImage() || smoke.destroyRequested || !smoke.step(styleRandom_)) continue;
+        styleSmoke_[kept++] = smoke;
+    }
+    styleSmokeCount_ = kept;
+}
+
+// PlayMenu Step: scrSmokefxAngle(skull x, screenCenter_y - 14, 6, 2, 180,
+// 90). The VM evaluates instance_create's y offset before x, and each
+// puff's random(90) before its choose(1, -1).
+void AmigaSceneRuntime::emitStyleSmoke()
+{
+    using downwell::Fixed16;
+    const unsigned count = 4 + styleRandom_.irandomSmall(4); // 6 + irandom_range(-2, 2)
+    const std::int32_t skullX = (80 - 42) * 65536 - std::int32_t(styleSmoothX_) * (65536 / fixedOne);
+    for (unsigned i = 0; i < count && styleSmokeCount_ < styleSmokeCapacity; ++i) {
+        const int dy = int(styleRandom_.chooseIndexSmall(5)) - 2;
+        const int dx = int(styleRandom_.chooseIndexSmall(5)) - 2;
+        auto& smoke = styleSmoke_[styleSmokeCount_];
+        if (!smoke.create(Fixed16::raw(skullX + dx * 65536), Fixed16::fromInteger(dy), styleRandom_)) return;
+        const Fixed16 spread = Fixed16::random(styleRandom_.nextU32(), Fixed16::fromInteger(90));
+        smoke.direction = Fixed16::fromInteger(180) + (styleRandom_.chooseIndexSmall(2) ? Fixed16::raw(-spread.v) : spread);
+        ++styleSmokeCount_;
+    }
 }
 
 void AmigaSceneRuntime::step(const downwell::Input& input)

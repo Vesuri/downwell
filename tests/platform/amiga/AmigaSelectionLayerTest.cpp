@@ -2,6 +2,7 @@
 #include "platform/amiga/AmigaClearDrawList.h"
 #include "platform/amiga/AmigaClearBank.h"
 #include "platform/amiga/AmigaSelectionBorder.h"
+#include "platform/amiga/AmigaClearBorderColumns.h"
 #include <vector>
 #include <fstream>
 #include <iterator>
@@ -103,6 +104,30 @@ int main(int argc,char** argv) {
         }
     }
     std::printf("%u retained border frames match source-order fresh rendering\n",borderFrames);
+    // W1.44: the wall canvas is the full border's well words 0, 1, 8 and 9,
+    // and the full border has nothing between them.
+    {
+        std::vector<UBYTE> full(AmigaSelectionLayer::bytes), narrow(AmigaClearBorderColumns::cacheBytes);
+        unsigned cases=0;
+        for(int area=1;area<=4;++area) for(int row=0;row<=36;row+=4) {
+            assert(AmigaSelectionBorderPrepared::render(full.data(),pack.data(),pack.data()+pack.size(),area,row));
+            assert(AmigaSelectionBorderPrepared::render(narrow.data(),pack.data(),pack.data()+pack.size(),area,row,true));
+            for(unsigned p=0;p<2;++p) for(unsigned y=0;y<AmigaSelectionLayer::height;++y) for(unsigned w=0;w<10;++w) {
+                const UBYTE* a=full.data()+p*AmigaSelectionLayer::planeBytes+y*AmigaSelectionLayer::stride+w*2;
+                if(w>=2&&w<8){ assert(!a[0]&&!a[1]); continue; }
+                const UBYTE* b=narrow.data()+p*AmigaClearBorderColumns::planeBytes+y*AmigaClearBorderColumns::stride+(w<2?w:w-6)*2;
+                assert(a[0]==b[0]&&a[1]==b[1]);
+            }
+            UWORD lines[2*AmigaClearBorderColumns::lines];
+            for(unsigned c=0;c<AmigaClearBorderColumns::channels;++c){
+                AmigaClearBorderColumns::reference(narrow.data()+16*AmigaClearBorderColumns::stride,lines,c);
+                const UBYTE* q=narrow.data()+AmigaClearBorderColumns::planeBytes+(16+100)*AmigaClearBorderColumns::stride+c*2;
+                assert(lines[2*100+1]==UWORD(q[0]<<8|q[1]));
+            }
+            ++cases;
+        }
+        std::printf("%u wall canvases match the full border's visible columns\n",cases);
+    }
     // Real offer-bank replacements move directory/payload offsets but never
     // change a stage's border geometry or pixels. Rebinding must retain the
     // canvas, while a later seam change must read the NEW directory correctly.
@@ -322,6 +347,36 @@ int main(int argc,char** argv) {
     repeated[0].pen=4; // would be overwritten, but still must be rejected
     assert(!layer.render(canvas.data(),pack.data(),pack.data()+pack.size(),repeated,7,paint));
     assert(canvas==validHeading);
+    // W1.48: the level-up flash's mask-only slot draws in its pen exactly as
+    // the source frame does, frame after frame in one retained layer.
+    {
+        std::vector<UBYTE> bank(31708);
+        const unsigned offers[]={0,6,13,100};
+        const unsigned bytes=AmigaClearBank::build(pack.data(),unsigned(pack.size()),offers,4,bank.data(),
+            unsigned(bank.size()),1,1,nullptr,true,true,true,true);
+        assert(bytes);
+        layer.invalidate();
+        for(unsigned frame=0;frame<12;++frame){
+            assert(AmigaClearBank::setFlash(bank.data(),bytes,pack.data(),unsigned(pack.size()),frame));
+            AmigaSelectionLayer::Command flash[]={{64001,0,80,278,1},{113,frame,80,250,1}};
+            assert(layer.render(canvas.data(),bank.data(),bank.data()+bytes,flash,2,paint));
+            std::fill(expected.begin(),expected.end(),0);
+            AmigaRenderer renderer;
+            amigaRendererInit(&renderer,game.data(),expected.data());
+            renderer.target=renderer.hud; renderer.clipX=110; renderer.clipWidth=160;
+            const auto* view=layer.view(100);
+            for(const auto& c:flash)
+                amigaRendererDrawAssetPen(&renderer,pack.data(),pack.data()+pack.size(),c.id,c.frame,110+c.x,c.y-100,0,c.pen);
+            for(unsigned p=0;p<2;++p) for(unsigned y=0;y<284;++y) for(unsigned x=0;x<160;++x) {
+                const bool a=(view[p*AmigaSelectionLayer::planeBytes+y*22+x/8] & (128u>>(x&7)))!=0;
+                const bool b=(expected[p*downwellPlaneBytes+y*48+(110+x)/8] & (128u>>((110+x)&7)))!=0;
+                assert(a==b);
+            }
+            flash[1].pen=-1; // the mask alone has no colours
+            assert(!layer.render(canvas.data(),bank.data(),bank.data()+bytes,flash,2,paint));
+        }
+        std::puts("12 level-up flash frames match their source masks");
+    }
     std::printf("%u retained heading/pen/clipping cases match all original passes\n",headingCases);
     std::puts("325 selection camera positions match fresh rendering without repainting");
 }

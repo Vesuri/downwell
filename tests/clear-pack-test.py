@@ -17,6 +17,10 @@ records = {}
 for i in range(pack.HEADER.unpack_from(data)[3]):
     record = pack.RECORD.unpack_from(data, pack.HEADER.size + i * pack.RECORD.size)
     ident, frame, ox, oy, width, height, stride, flags, offset, length = record
+    if flags & 4:
+        # Player DMA streams: scene-asset-admission-test compares them with
+        # the game pack's.
+        continue
     if ident in (51, 74, 72, 70, 55):
         expected_geometry = (32, 32, 16, 16) if ident == 70 else (16, 16, 8, 8)
         if frame >= 256:
@@ -63,14 +67,21 @@ for i in range(pack.HEADER.unpack_from(data)[3]):
             expected = pack.Image.new("RGBA", (width, height))
             for row in range(9):
                 expected.alpha_composite(tile, (0, row*16))
-        assert (ox, oy) == (sprite["originX"], sprite["originY"])
+        if ident == 113:
+            # W1.48: cropped to its pixels (a blank frame to one pixel at the
+            # anchor), keeping the source anchor.
+            left, top = sprite["originX"] - ox, sprite["originY"] - oy
+            expected = expected.crop((left, top, left + width, top + height))
+        else:
+            assert (ox, oy) == (sprite["originX"], sprite["originY"])
     assert expected.size == (width, height)
     assert pack.decode_planar(data[offset:offset + length], width, height, stride) == [
         pack.pixel_to_pen(pixel) for pixel in expected.get_flattened_data()]
-expected_keys = {(ident, frame) for ident, frames in pack.SELECTIONS["clear"].items() for frame in frames}
+expected_keys = {(ident, frame) for ident, frames in pack.SELECTIONS["clear"].items() if frames for frame in frames}
+expected_keys |= {(113, frame) for frame in range(12)}
 expected_keys |= {(ident, frame) for ident in (51, 74, 72, 70, 55) for frame in (263, 269)}
 expected_keys |= {(ident, 0) for ident in texts}
-expected_keys |= {(ident, 1) for ident in texts if ident not in (64000, 64001) and not 64500 <= ident < 64512}
+expected_keys |= {(ident, 1) for ident in texts if ident not in (64000, 64001, 64700, 64701) and not 64500 <= ident < 64512}
 expected_keys |= {(ident, frame) for ident in (64001, *range(64500, 64512)) for frame in range(2, 8)}
 assert records.keys() == expected_keys
 for upgrade in range(23):

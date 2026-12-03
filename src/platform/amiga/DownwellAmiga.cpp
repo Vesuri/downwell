@@ -1062,6 +1062,32 @@ static void redrawUpgradeIcons(AmigaRenderer* renderer, const downwell::UpgradeI
     }
     shownUpgradeCount = upgrades.count;
 }
+// W1.44: an upgrade taken on LEVEL CLEARED adds its icon over the earlier
+// ones, from the upgrade bank (it keeps the offers' frame 1) before that
+// bank is rebuilt for the next offers; the game art is released there.
+static bool drawNewUpgradeIcons(AmigaRenderer* renderer, const UBYTE* pack, const UBYTE* end,
+                                const downwell::UpgradeInventory& upgrades) {
+    static const UWORD icons[23]={524,528,512,520,518,521,522,506,507,508,509,510,511,
+                                  516,523,525,529,530,531,532,533,534,535};
+    UBYTE* const saved = renderer->target;
+    renderer->target = renderer->hud;
+    amigaRendererClearClipRect(renderer);
+    bool drawn = true;
+    for (unsigned i = shownUpgradeCount + 1; i <= upgrades.count && i < sizeof(upgrades.order); ++i) {
+        const unsigned id = upgrades.order[i];
+        if (id >= sizeof(icons) / sizeof(icons[0])) continue;
+        int x = downwellPlayfieldX - 98 + 16 * int(i - 1);
+        if (i > 6) x += 178;
+        if (x - 12 >= downwellDmaWidth) continue;
+        int bx, by, bw, bh;
+        drawn &= amigaRendererAssetBounds(pack, end, icons[id], 1, x, downwellDisplayHeight - 12, 0,
+                                          &bx, &by, &bw, &bh) != 0;
+        amigaRendererDrawAsset(renderer, pack, end, icons[id], 1, x, downwellDisplayHeight - 12, 0);
+    }
+    renderer->target = saved;
+    shownUpgradeCount = upgrades.count;
+    return drawn;
+}
 static int streakYOffset=0;
 // W1.7: the whole scrDrawHud4x3Top streak block (bar, text, gem high).
 static AmigaGemStreakHud gemStreakHud;
@@ -1974,6 +2000,9 @@ __attribute__((noinline)) static int runDownwell(void) {
 #endif
     sceneAssetPlatform = &platform;
     UpgradeSource upgradeSource;
+    // W1.44: the HUD values the upgrade scene last showed.
+    struct ClearHud { int health, maximum, pieces, ammo, capacity; };
+    ClearHud clearHud{};
 #ifdef DOWNWELL_SCENE_VERIFY
     AmigaVerificationScratch::Storage verificationStorage;
     if (!verificationStorage.valid()) return 20;
@@ -4016,6 +4045,11 @@ __attribute__((noinline)) static int runDownwell(void) {
 #ifdef DOWNWELL_CLEAR_VERIFY
                     gDownwellClearPhase = 2;
 #endif
+                    // W1.44: objControlerN draws the HUD in rmResult too, but
+                    // nothing in the well (scrDrawHud4x3Top's block is rmMain's).
+                    clearHudWell(false);
+                    clearHud = {port.health(), port.healthMaximum(), int(port.healthReserve().pieces),
+                                port.player().ammo(), port.player().ammoCapacity()};
                     for (unsigned buffer = 0; buffer < 2; ++buffer) {
                         gameDisplay[buffer].data = memory.sceneCache() + buffer * downwellGameRingBytes;
                         gameplayScene.invalidate(buffer);
@@ -4078,6 +4112,28 @@ __attribute__((noinline)) static int runDownwell(void) {
                 const auto& room = port.levelClear();
                 const auto& snapshot = port.levelClearFrame();
                 const bool bankChanged = clear.needsArtwork(port);
+                {
+                    // W1.44: the HUD follows the upgrades: icons first, from
+                    // the bank that offered them; health, ammo and gems.
+                    const UBYTE* offered = memory.menuForeground() + clear.assets.layout.resultsOffset;
+                    if (port.upgrades().count != shownUpgradeCount &&
+                        !drawNewUpgradeIcons(&renderer, offered, offered + clear.assets.bankBytes, port.upgrades())) {
+                        exitCode=downwellGameplayFailed(__LINE__); break;
+                    }
+                    const ClearHud now{port.health(), port.healthMaximum(), int(port.healthReserve().pieces),
+                                       port.player().ammo(), port.player().ammoCapacity()};
+                    if (now.health != clearHud.health || now.maximum != clearHud.maximum || now.pieces != clearHud.pieces)
+                        redrawHealth(&renderer, unsigned(now.health), unsigned(now.maximum),
+                                     port.healthReserve().pieces, port.healthReserve().piecesPerHeart);
+                    if (now.ammo != clearHud.ammo || now.capacity != clearHud.capacity)
+                        redrawAmmo(&renderer, unsigned(now.ammo), unsigned(now.capacity), port.ammoHudOffset(),
+                                   &port.ammoGauge(), port.ammoMeterOffset());
+                    clearHud = now;
+                    if (port.currencyText() != shownCurrencyText) {
+                        shownCurrencyText = port.currencyText();
+                        redrawCurrency(&renderer, shownCurrencyText);
+                    }
+                }
                 if (bankChanged) {
                     DW_PROFILE_SCOPE(profileClearBank);
                     AmigaHardware::blitterDrain();
@@ -4090,14 +4146,17 @@ __attribute__((noinline)) static int runDownwell(void) {
 #ifdef DOWNWELL_CLEAR_VERIFY
                 gDownwellClearPhase = 3;
 #endif
-                target.game = back ? memory.game() : memory.hud();
                 target.hud = memory.sceneCache() + back * AmigaSelectionLayer::bytes;
                 const UBYTE* bank = memory.menuForeground() + clear.assets.layout.resultsOffset;
                 AmigaUpgradeScene::Frame frame;
-                if (!clear.render(back, memory.hud(), memory.game(), target.hud, bank,
+                // W1.44: the wall sprites and their canvas use the gameplay
+                // ring's Chip RAM; memory.hud() keeps the HUD.
+                static_assert(AmigaClearBorderColumns::bytes <= downwellGameRingBytes,
+                    "the upgrade scene's walls fit the retired gameplay ring");
+                if (!clear.render(back, memory.game(), target.hud, bank,
                         bank + clear.assets.bankBytes, port, frame)) { exitCode=downwellGameplayFailed(__LINE__); break; }
                 DW_PROFILE_PHASE(profileClearSprites);
-                for (unsigned channel = 0; channel < 8; ++channel) {
+                for (unsigned channel = 0; channel < AmigaUpgradeScene::playerChannels; ++channel) {
                     Sprite& sprite = channel == 0 ? playerSprites[back] :
                         actorSpriteAt(bulletSprites + back * gameplayRegularSpriteCount, enemySprites[back], channel - 1);
                     sprite.hide();
@@ -4120,7 +4179,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                     ++playerFrames;
                 const unsigned playerFrame = playerFrames ? snapshot.playerImage / 20 % playerFrames : 0;
                 const unsigned parts = amigaRendererHardwareSpritePartCount(playerArt.data, playerArt.data + playerArt.bytes, playerId, playerFrame);
-                bool ready = parts > 0 && parts <= 8;
+                bool ready = parts > 0 && parts <= AmigaUpgradeScene::playerChannels;
                 for (unsigned part = 0; ready && part < parts; ++part) {
                     Sprite& sprite = part == 0 ? playerSprites[back] :
                         actorSpriteAt(bulletSprites + back * gameplayRegularSpriteCount, enemySprites[back], part - 1);
@@ -4131,8 +4190,11 @@ __attribute__((noinline)) static int runDownwell(void) {
                 const UBYTE* mask = port.exitDither().active ? memory.menuForeground() +
                     std::uint16_t(AmigaExitMask::offset(port.exitDither().y - room.motion.viewY())) /
                     AmigaExitMask::stride * AmigaExitMask::selectionStride : nullptr;
-                if (!ready || !clear.updateDisplay(back, frame, mask, playerSprites[back],
-                        bulletSprites + back * gameplayRegularSpriteCount, gameplayRegularSpriteCount, enemySprites[back], palette)) {
+                const UWORD* playerChannels[AmigaUpgradeScene::playerChannels];
+                for (unsigned channel = 0; channel < AmigaUpgradeScene::playerChannels; ++channel)
+                    playerChannels[channel] = (channel == 0 ? playerSprites[back] :
+                        actorSpriteAt(bulletSprites + back * gameplayRegularSpriteCount, enemySprites[back], channel - 1)).data();
+                if (!ready || !clear.updateDisplay(back, frame, mask, playerChannels, nullSprite, palette, memory.hud())) {
                     exitCode=downwellGameplayFailed(__LINE__); break;
                 }
                 DW_PROFILE_PHASE(profileClearDrain);

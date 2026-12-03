@@ -30,10 +30,15 @@ SELECTIONS = {
         **{ident: None for ident in sorted(UPGRADE_PLAYER_IDS)},
         # Result Draw uses the current and incoming area border columns.
         **{ident: [7, 13] for ident in (51, 74, 72, 70, 55)},
-        # scrUpgrades' resource IDs, frame 0 as drawn by Result Draw.
-        **{ident: [0] for ident in (524, 528, 512, 520, 518, 521, 522,
+        # scrUpgrades' resource IDs, frame 0 as drawn by Result Draw, and
+        # frame 1, the HUD's owned-upgrade icon (W1.44), for upgrades.
+        **{ident: [0, 1] for ident in (524, 528, 512, 520, 518, 521, 522,
             506, 507, 508, 509, 510, 511, 516, 523, 525, 529, 530,
-            531, 532, 533, 534, 535, 152)},
+            531, 532, 533, 534, 535)},
+        152: [0],
+        # W1.48 scrResult's level-up flash sprFxLevelUp, cropped; the scene
+        # copies one frame's mask at a time into its Chip bank.
+        113: None,
     },
     # Bank separately: gameplay's resident Chip allocation has little headroom.
     # Full-size menu icons are frame 0; the cased world objects use frame 1.
@@ -373,12 +378,13 @@ FRONT_BANK_IDS = {43, 44, 409, 65401, *range(65000, 65006), *range(65510, 65518)
                   *range(65500, 65508), *STYLE_TEXT_IDS, MENU_TITLE_ALIGNED_ID}
 # Copied into front because its scenes read them from the same bank: the
 # garden's well-surface tile, the style border tiles, the player run
-# frames the verification-only style oracle draws, and style select's
-# confirmation flash (sprSuperFlash, W1.42).
-FRONT_SHARED = lambda ident, frame: (ident, frame) in ((76, 0), (51, 7), (51, 13)) or ident in (27, 118)
+# frames the verification-only style oracle draws, style select's
+# confirmation flash (sprSuperFlash, W1.42) and hard mode's smoke (fxSmoke's
+# sprite 84, W1.47).
+FRONT_SHARED = lambda ident, frame: (ident, frame) in ((76, 0), (51, 7), (51, 13)) or ident in (27, 84, 118)
 # Includes the scalar style oracle as well as the retained renderer. Garden
 # title/scenery and its writable hardware sprites retire before this subset.
-FRONT_STYLE_IDS = {27, 43, 44, 51, 118, 409, 65401, *STYLE_TEXT_IDS,
+FRONT_STYLE_IDS = {27, 43, 44, 51, 84, 118, 409, 65401, *STYLE_TEXT_IDS,
                    *range(65000, 65006), *range(65500, 65508), *range(65510, 65518)}
 # The uncropped title fade is a host oracle only; targets use the aligned form.
 DROPPED_IDS = {654}
@@ -825,7 +831,8 @@ def build_records(manifest, extracted, profile, language_path=None):
             if profile == "game" and sprite_id in (84, 85, 96, 101, 153, 154, 157, 162, 163, 164,
                     166, 168, 170, 173, 175, 176, 177, 178, 181, 182, 183, 184, 185, 186, 187, 188, 205, 207, 208, 278, 702, 703, 289, 352,
                     458, 459, 460, 461, 463, 470, 471, 485, 486, 487, 496, 497, 602, 603, 605,
-                    83, 118, 571, 572, 704, 711, 712, 472, 473, 601, 111, 457, 467, 112, 94, 95, 655, 656):
+                    83, 118, 571, 572, 704, 711, 712, 472, 473, 601, 111, 457, 467, 112, 94, 95, 655, 656) or \
+                    (profile == "clear" and sprite_id == 113):
                 # Prepare snail Y flips and crawler quarter turns on the host.
                 # Crop transparent padding to keep variants Chip-RAM cheap.
                 snail = sprite_id in (177, 178)
@@ -866,7 +873,7 @@ def build_records(manifest, extracted, profile, language_path=None):
                         for _ in range(turn):
                             ox, oy = oy, canvas.width - ox
                     bounds = variant.getbbox()
-                    if bounds is None and sprite_id in (83, 94, 95, 112, 118, 571, 572, 704, 711, 712, 472, 473, 601, 111):
+                    if bounds is None and sprite_id in (83, 94, 95, 112, 113, 118, 571, 572, 704, 711, 712, 472, 473, 601, 111):
                         # Fading room effects end on blank frames: keep a
                         # one-pixel transparent frame at the anchor.
                         bounds = (ox, oy, ox + 1, oy + 1)
@@ -898,7 +905,7 @@ def build_records(manifest, extracted, profile, language_path=None):
                     # fxSmoke also leaves image_xscale at its default +1.
                     # Room effects (sparkles, flash, splash, fire, small
                     # smoke) never set image_xscale either.
-                    facings = (False,) if gun_spread or w14_turned or sprite_id in (111, 112, 95, 457, 467, 83, 84, 85, 101, 118, 485, 486, 487, 496, 497, 571, 572,
+                    facings = (False,) if gun_spread or w14_turned or sprite_id in (111, 112, 113, 95, 457, 467, 83, 84, 85, 101, 118, 485, 486, 487, 496, 497, 571, 572,
                                                                        605, 704, 711, 712, 655, 656) else (False, True)
                     for flip_x in facings:
                         image = variant.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if flip_x else variant

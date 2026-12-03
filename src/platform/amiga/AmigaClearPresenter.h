@@ -32,11 +32,17 @@ struct AmigaClearPresenter {
     bool render(unsigned back, AmigaRenderer renderer, const UBYTE* pack, const UBYTE* end,
                 const downwell::LevelClearController& room,
                 const downwell::LevelClearPresentation::Frame& snapshot,
-                const downwell::UpgradeInventory& inventory, Frame& result) {
+                const downwell::UpgradeInventory& inventory, Frame& result,
+                int flashFrame = -1, int flashY = 0) {
         result = {};
         DW_PROFILE_SCOPE(profileClearDrawList);
         if (back >= 2 || !renderer.game || !renderer.hud || !pack || !end ||
             !drawList.build(room, snapshot, inventory)) return false;
+        // W1.48: the level-up flash over Result's draws, in its white pen.
+        if (flashFrame >= 0) {
+            if (drawList.count == AmigaClearOverlay::capacity) return false;
+            drawList.commands[drawList.count++] = {113, unsigned(flashFrame), 110 + 80, flashY - room.motion.viewY(), 1};
+        }
         auto& border = borders[back];
         auto& overlay = overlays[back];
         if (!initialized[back] || borderMemory[back] != renderer.game || overlayMemory[back] != renderer.hud) {

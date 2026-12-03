@@ -6,6 +6,8 @@
 #include "core/ResultsDestination.h"
 #include "core/FrontEndSounds.h"
 #include "core/Binary32Timeline.h"
+#include "core/GameMakerRandom.h"
+#include "core/SmokeParticle.h"
 #include <cstdint>
 
 class GameplayWorld;
@@ -91,6 +93,13 @@ public:
     bool styleSelected() const { return styleSelected_; }
     // W1.42: the confirmation flash's frame (sprSuperFlash), or -1.
     int styleFlashFrame() const { return styleFlashAge_ < 0 ? -1 : styleFlashAge_ * 7 / 10; }
+    // W1.47 hard mode's fxSmoke puffs: x in carousel pixels, y relative to
+    // the skull's row, and sprite 84's frame.
+    template<class Visit> void visitStyleSmoke(Visit visit) const {
+        for (unsigned i = 0; i < styleSmokeCount_; ++i)
+            visit(styleSmoke_[i].x, styleSmoke_[i].y, styleSmoke_[i].drawFrame());
+    }
+    static constexpr unsigned styleSmokeCapacity = 8; // scrSmokefxAngle(.., 6, 2, ..)
     int stylePlayerDescent() const {
         return roundedFinePixel(stylePlayerDescent_);
     }
@@ -180,6 +189,12 @@ private:
     int styleCursor_;
     bool styleSelected_;
     int styleFlashAge_ = -1;
+    downwell::SmokeParticle styleSmoke_[styleSmokeCapacity];
+    unsigned styleSmokeCount_ = 0;
+    // Cosmetic only: never the gameplay stream.
+    downwell::GameMakerRandom styleRandom_{0x48415244u};
+    void stepStyleSmoke();
+    void emitStyleSmoke();
     long stylePlayerDescent_;
     long stylePlayerSpeedY_;
     long styleVerticalDitherY_;

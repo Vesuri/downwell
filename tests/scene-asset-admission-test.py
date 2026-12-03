@@ -216,7 +216,12 @@ int main() {
         self.assertLess(len(cavern), len(full))
         clear = records(ROOT / 'generated/amiga-clear.dwap')
         dma_ids = {63000 + ident for ident in UPGRADE_PLAYER_IDS}
-        self.assertEqual({key: value for key, value in clear.items() if key[0] in dma_ids},
+        # W1.49: Result keeps animating the wall pose (image speed 0.3), so
+        # the upgrade bank also has sprPlayerWall's frame 1 (DMA frames 8-15),
+        # which gameplay never draws.
+        extra = {key for key in clear if key[0] == 63020 and key[1] >= 8}
+        self.assertEqual(sorted(extra), [(63020, 8), (63020, 12)])
+        self.assertEqual({key: value for key, value in clear.items() if key[0] in dma_ids and key not in extra},
                          {key: value for key, value in full.items() if key[0] in dma_ids})
         self.assertTrue(all(any(key[0] == ident for key in clear) for ident in dma_ids))
         self.assertFalse(any(key[0] in UPGRADE_PLAYER_IDS for key in clear))
@@ -227,7 +232,7 @@ int main() {
             hud.SELECTIONS['game'][ident] = None
         try:
             self.assertEqual(hud.SELECTIONS['clear'], selection)
-            self.assertEqual(UPGRADE_PLAYER_IDS, {1, 3, 15, 27, 31, 37})
+            self.assertEqual(UPGRADE_PLAYER_IDS, {1, 3, 15, 20, 27, 31, 37})
         finally:
             for ident in range(10000, 11000):
                 del hud.SELECTIONS['game'][ident]

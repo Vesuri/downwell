@@ -162,30 +162,6 @@ Reported from the Amiga (2.12.2026, after 0.2):
   draw under 5 ms at updates 1480-1484, the same states and RNG draws on
   `make verify-cross-replay`.
 
-Reported from the Amiga (3.12.2026, after 0.3):
-- **W1.44 The HUD on LEVEL CLEARED.** objControlerN's Draw and Draw GUI
-  draw the HUD in every room, rmResult included. The Amiga clear scene
-  releases the HUD bank and shows the narrow selection display, whose PF2
-  is the selection layer and which reuses `memory.hud()` as a border
-  buffer. Keep the HUD around the well there, within the clear bank's
-  Chip budget.
-
-Found missing after 0.3 (3.12.2026):
-- **W1.47 The hard-mode smoke.** Turning hard mode on at style 0 calls
-  `scrSmokefxAngle(skull x, screenCenter_y - 14, 6, 2, 180, 90)`
-  (`PlayMenu_Step_1`): fxSmoke puffs (sprite 84) drifting left from the
-  skull. The Amiga style scene plays the sound only; the front bank has
-  no sprite 84 and the draw list no smoke, and the style prefix has no
-  room to spare (the field staging starts behind it).
-- **W1.48 The level-up flash.** Confirming an upgrade calls
-  `scrEffectSpawn(global.plx, global.ply, 113, 0.5, 0, -50500)`
-  (`scrResult`): `sprFxLevelUp` (113, 128x128, twelve frames) at the
-  player. `LevelClearSelection` emits `Effect::confirmationEffect`, which
-  nothing handles, and the clear bank has no sprite 113.
-- **W1.49 The wall pose on the upgrade screen.** The clear bank's player
-  poses (1, 3, 15, 27, 31, 37) lack sprite 20, the spin's wall pose: a
-  level ended in it fails the clear scene's sprite build.
-
 ### WM. Music (deferred)
 
 The songs (`bgmOverworld` 193, `bgmArea1` 194, `bgmShopCave` 192 for the

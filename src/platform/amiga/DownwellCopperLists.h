@@ -85,15 +85,6 @@ private:
 
 // Narrow dual-playfield selection display, using retained world-space planes.
 // PF1 borders, PF2 text/icons above sprites; common high-bit wipe covers both.
-class DownwellSelectionCopperList : public CopperList {
-    unsigned borderOffset_=0, layerOffset_=0, maskOffset_=0, modeOffset_=0;
-public:
-    DownwellSelectionCopperList(UWORD* words,unsigned capacityWords) : CopperList(words,capacityWords) {}
-    bool build(const UBYTE* border,const UBYTE* layer,const UBYTE* mask,
-        const Sprite& player,const Sprite* actors,unsigned count,const Sprite& overflow,const Palette& palette);
-    bool update(const UBYTE* border,const UBYTE* layer,const UBYTE* mask);
-};
-
 class DownwellSplashCopperList : public CopperList {
 public:
     DownwellSplashCopperList(UWORD* words, unsigned capacityWords);
@@ -124,7 +115,11 @@ public:
     // and is delayed 14 pixels: content x 0 at logical x 110.
     static constexpr unsigned styleLead = 10, styleScroll = 0x000e;
     static constexpr UWORD styleModulo = UWORD(22 - 2 * downwellFetchWords);
+    // BPLCON2 for the next build: style select's sprites are above PF1;
+    // W1.44's upgrade scene puts PF1 (Result's texts) above them all.
+    void setPriority(UWORD priority) { bplcon2_ = priority; }
 private:
+    UWORD bplcon2_ = 0x0044;
     unsigned frame0Offset_, frame1Offset_, maskOffset_, hudOffset_ = 0, modeOffset_;
     unsigned framePlaneBytes_;
     unsigned spritesOffset_=0;

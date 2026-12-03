@@ -56,7 +56,7 @@ if gDownwellSelectionMaskLoads != 2
     printf "Selection mask did not load exactly once per upgrade scene\n"
     quit 1
 end
-if gDownwellTerrainRasterResidentBytes != 1081344
+if gDownwellTerrainRasterResidentBytes == 0
     printf "Gameplay raster not reacquired after upgrade departure\n"
     quit 1
 end

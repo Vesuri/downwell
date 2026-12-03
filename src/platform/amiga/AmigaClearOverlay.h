@@ -7,7 +7,7 @@
 // hardware-scrolled borders separate and retires DMA before replacing the pack.
 // Commands retain source draw order; pen -1 uses the original asset colors.
 struct AmigaClearOverlay {
-    static constexpr unsigned capacity = 28; // 14 title passes + 4 icons + 10 outlined-text passes
+    static constexpr unsigned capacity = 29; // 14 title passes + 4 icons + 10 outlined-text passes + the flash
     struct Command {
         unsigned id = 0, frame = 0;
         int x = 0, y = 0, pen = -1;

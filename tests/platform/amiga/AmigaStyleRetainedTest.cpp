@@ -82,4 +82,37 @@ int main(int argc,char** argv) {
     }
     assert(cursors==31 && frames>300 && retained>20 && flashes==12 && runtime.scene()==AmigaScene::gameplay);
     std::printf("%u style frames match full source-order draws across all five cursors; %u unchanged canvases untouched\n",frames,retained);
+    // W1.47: turning hard mode on puffs 6 +/- 2 smokes from the skull; they
+    // drift left (180 +/- 90 degrees), animate through sprite 84 and die.
+    {
+        AmigaSceneRuntime hard;
+        configureTestGarden(hard);
+        hard.configureStyles(0,true,0,false);
+        assert(hard.enterResultsDestination(downwell::ResultsDestination::styleSelect));
+        unsigned most=0,smokeFrames=0,leftward=0,total=0; bool seen=false;
+        AmigaSelectionLayer retainedLayer,freshLayer;
+        std::vector<UBYTE> a(AmigaSelectionLayer::bytes),b(AmigaSelectionLayer::bytes);
+        for(unsigned tick=0;tick<200;++tick) {
+            downwell::Input input; input.left=tick==100;
+            hard.step(input);
+            if(tick==100) assert(hard.hardMode());
+            unsigned count=0;
+            hard.visitStyleSmoke([&](int x,int,unsigned frame) {
+                assert(frame<9); ++count; ++total; if(x<80-42) ++leftward; });
+            if(count) { seen=true; ++smokeFrames; }
+            if(count>most) most=count;
+            assert(list.build(hard));
+            unsigned smokes=0;
+            for(unsigned i=0;i<list.count;++i) smokes+=list.commands[i].id==84;
+            assert(smokes==count);
+            unsigned paint=0;
+            assert(retainedLayer.render(a.data(),pack.data(),pack.data()+pack.size(),list.commands,list.count,paint));
+            freshLayer.invalidate();
+            assert(freshLayer.render(b.data(),pack.data(),pack.data()+pack.size(),list.commands,list.count,paint) && a==b);
+        }
+        assert(seen && most>=4 && most<=8 && smokeFrames<140 && leftward*2>total);
+        unsigned after=0; hard.visitStyleSmoke([&](int,int,unsigned){++after;});
+        assert(!after);
+        std::printf("hard mode smoke: %u puffs, visible for %u steps, retained layer matches fresh\n",most,smokeFrames);
+    }
 }

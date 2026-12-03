@@ -33,12 +33,23 @@ __attribute__((noinline, used)) void downwellClearReady() { __asm__ volatile("" 
                 // outline is drawn. The scalar oracle reads original frames
                 // from the immutable full source pack in ordinary memory.
                 if (!oracle.render(back, reference, upgradeSource.view().data,
-                        upgradeSource.view().data + upgradeSource.view().bytes, room, snapshot, port.upgrades(), expected))
+                        upgradeSource.view().data + upgradeSource.view().bytes, room, snapshot, port.upgrades(), expected,
+                        clear.flashFrame(), clear.flashY()))
                     ++gDownwellClearFailures;
                 // Compare visible pixels, not storage: the new canvases are
                 // world-space narrow planes, the oracle uses a wide ring.
+                // W1.44: the walls are sprites 4-7 composed from a canvas of
+                // the well's x 0-32 and 128-160; each must hold its rows.
+                if (!frame.wallRows) ++gDownwellClearFailures;
+                else for (unsigned channel = 0; channel < AmigaClearBorderColumns::channels; ++channel) {
+                    static UWORD lines[2 * AmigaClearBorderColumns::lines];
+                    AmigaClearBorderColumns::reference(frame.wallRows, lines, channel);
+                    for (unsigned i = 0; i < 2 * AmigaClearBorderColumns::lines; ++i)
+                        if (frame.walls[channel][2 + i] != lines[i]) { ++gDownwellClearFailures; break; }
+                }
                 for (unsigned layer = 0; layer < 2; ++layer) {
-                    const UBYTE* compact = layer ? frame.layer : frame.border;
+                    const UBYTE* compact = layer ? frame.layer : frame.wallRows;
+                    if (!compact) continue;
                     const UBYTE* wide = layer ? expectedHud[back] : expectedGame[back];
                     UBYTE* actual = layer ? actualHud : actualGame;
                     const unsigned size = layer ? downwellLayerBytes : downwellGameRingBytes;
@@ -48,8 +59,16 @@ __attribute__((noinline, used)) void downwellClearReady() { __asm__ volatile("" 
                             const unsigned row = layer ? y : (expected.origin + y) % downwellGameRingHeight;
                             for (unsigned word = 0; word < 10; ++word) {
                                 const unsigned index = plane * (size / 2) + row * 48 + 13 + word * 2;
-                                const UBYTE* src = compact + plane * AmigaSelectionLayer::planeBytes + y * 22 + word * 2;
-                                const unsigned value = (unsigned(src[0]) << 8) | src[1];
+                                unsigned value = 0;
+                                if (layer) {
+                                    const UBYTE* src = compact + plane * AmigaSelectionLayer::planeBytes + y * 22 + word * 2;
+                                    value = (unsigned(src[0]) << 8) | src[1];
+                                } else if (word < 2 || word >= 8) {
+                                    // Canvas words 0-3 are the well's words 0, 1, 8 and 9.
+                                    const UBYTE* src = compact + plane * AmigaClearBorderColumns::planeBytes +
+                                        y * AmigaClearBorderColumns::stride + (word < 2 ? word : word - 6) * 2;
+                                    value = (unsigned(src[0]) << 8) | src[1];
+                                }
                                 const unsigned expectedWord = ((unsigned(wide[index]) << 14) |
                                     (unsigned(wide[index+1]) << 6) | (wide[index+2] >> 2)) & 0xffff;
                                 if (value != expectedWord) ++gDownwellClearFailures;

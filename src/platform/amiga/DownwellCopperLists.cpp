@@ -88,29 +88,6 @@ DownwellStyleCopperList::DownwellStyleCopperList(UWORD* words, unsigned capacity
 {
 }
 
-bool DownwellSelectionCopperList::build(const UBYTE* border,const UBYTE* layer,const UBYTE* mask,
-    const Sprite& player,const Sprite* actors,unsigned count,const Sprite& overflow,const Palette& palette) {
-    if (!border || !layer || !beginNarrowDisplay(*this,true) ||
-        !move(bplcon0,mask ? 0x6401 : 0x4401) || !move(bplcon1,0) || !move(bplcon2,0x0044) ||
-        !move(bpl1mod,AmigaSelectionLayer::stride-20) || !move(bpl2mod,AmigaSelectionLayer::stride-20)) return false;
-    modeOffset_=moveOffset(bplcon0);
-    borderOffset_=size();
-    if (!pointer(bpl1pth,border) || !pointer(bpl3pth,border+AmigaSelectionLayer::planeBytes)) return false;
-    layerOffset_=size();
-    if (!pointer(bpl2pth,layer) || !pointer(bpl4pth,layer+AmigaSelectionLayer::planeBytes)) return false;
-    maskOffset_=size();
-    if (!pointer(bpl5pth,mask) || !pointer(bpl6pth,mask) || !showSprite(0,player)) return false;
-    for(unsigned i=0;i<count;++i) if(!showSprite(i+1,actors[i])) return false;
-    return showSprite(7,overflow) && setPalette(palette) && finish();
-}
-bool DownwellSelectionCopperList::update(const UBYTE* border,const UBYTE* layer,const UBYTE* mask) {
-    return valid() && border && layer && patchPointer(borderOffset_,border) &&
-        patchPointer(borderOffset_+4,border+AmigaSelectionLayer::planeBytes) &&
-        patchPointer(layerOffset_,layer) && patchPointer(layerOffset_+4,layer+AmigaSelectionLayer::planeBytes) &&
-        patchPointer(maskOffset_,mask) && patchPointer(maskOffset_+4,mask) &&
-        patchMove(modeOffset_,mask ? 0x6401 : 0x4401);
-}
-
 bool DownwellStyleCopperList::build(const UBYTE* frame, const UBYTE* mask,
                                     const Sprite& nullSprite, const Palette& palette, const UBYTE* hud,
                                     const UWORD* const* sprites)
@@ -123,7 +100,7 @@ bool DownwellStyleCopperList::build(const UBYTE* frame, const UBYTE* mask,
     // x 0 lands on the well's x 110; the fetch's other words lie under the
     // HUD's opaque margins. Carousel sprites are above PF1.
     if (!frame || !hud || !beginCroppedDisplay(*this) || !move(bplcon0, mask ? 0x5401 : 0x4401) ||
-        !move(bplcon1, styleScroll) || !move(bplcon2, 0x0044) ||
+        !move(bplcon1, styleScroll) || !move(bplcon2, bplcon2_) ||
         !move(bpl1mod, styleModulo) || !move(bpl2mod, downwellFetchModulo)) return false;
     modeOffset_ = moveOffset(bplcon0);
     frame0Offset_ = size();

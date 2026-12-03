@@ -38,9 +38,9 @@ static int any(u32 id, const u16* list, u32 n) { u32 i; for (i = 0; i < n; ++i) 
 static const u16 ORIENT[] = {84, 85, 96, 101, 153, 154, 157, 162, 163, 164, 166, 168, 170, 173, 175, 176, 177, 178,
     181, 182, 183, 184, 185, 186, 187, 188, 205, 207, 208, 278, 702, 703, 289, 352, 458, 459, 460, 461, 463, 470, 471,
     485, 486, 487, 496, 497, 602, 603, 605, 83, 118, 571, 572, 704, 711, 712, 472, 473, 601, 111, 457, 467, 112, 94, 95, 655, 656};
-static const u16 BLANK_OK[] = {83, 94, 95, 112, 118, 571, 572, 704, 711, 712, 472, 473, 601, 111};
+static const u16 BLANK_OK[] = {83, 94, 95, 112, 113, 118, 571, 572, 704, 711, 712, 472, 473, 601, 111};
 static const u16 ANCHORED[] = {111, 83, 84, 85, 101, 118, 181, 182, 183, 184, 185, 571, 572, 702, 703, 352, 704, 711, 712};
-static const u16 UNFLIPPED[] = {111, 112, 95, 457, 467, 83, 84, 85, 101, 118, 485, 486, 487, 496, 497, 571, 572, 605, 704, 711, 712,
+static const u16 UNFLIPPED[] = {111, 112, 113, 95, 457, 467, 83, 84, 85, 101, 118, 485, 486, 487, 496, 497, 571, 572, 605, 704, 711, 712,
     655, 656};
 static const u16 FOUR_TURNS[] = {278, 463, 470, 704};
 static const u16 MIRRORED[] = {127, 139, 550, 551, 568, 569, 0, 1, 3, 12, 15, 20, 27, 31, 37, 25, 26, 28, 29, 32, 33, 34,
@@ -450,7 +450,8 @@ static int sprite_frames(Art* a, const Selection* sel)
         }
         if (ok && a->profile == P_GAME && id == 96) { ok = check_flash(&canvas); recolour(&canvas, 1); }
         if (ok && a->profile == P_GAME && id == 704) recolour(&canvas, 0);
-        if (ok && a->profile == P_GAME && ANY(id, ORIENT)) {
+        /* W1.48 the clear bank's level-up flash is cropped like an effect. */
+        if (ok && ((a->profile == P_GAME && ANY(id, ORIENT)) || (a->profile == P_CLEAR && id == 113))) {
             ok = oriented(a, &s, id, fi, &canvas);
             img_free(&canvas);
             TRY(ok);
@@ -941,7 +942,7 @@ static int game_banks(Art* a)
         else if (IN(r->id, FRONT_IDS)) front[nf++] = i;
         else if (IN(r->id, GAME_IDS)) {
             game[ng++] = i;
-            if ((r->id == 76 && r->frame == 0) || (r->id == 51 && (r->frame == 7 || r->frame == 13)) || r->id == 27 || r->id == 118) front[nf++] = i;
+            if ((r->id == 76 && r->frame == 0) || (r->id == 51 && (r->frame == 7 || r->frame == 13)) || r->id == 27 || r->id == 84 || r->id == 118) front[nf++] = i;
         } else { dw_fail("a scene art record has no scene owner"); goto done; }
     }
     /* Cavern: the gameplay records whose IDs it admits. */

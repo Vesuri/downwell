@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = 'generate-amiga-transient-banks/v7'
+VERSION = 'generate-amiga-transient-banks/v8'
 # Budgets are deliberately not inferred from payload sizes. Growth must be
 # reviewed against scene peak residency, not silently enlarge an allocation.
 # Upgrade owns the living player's DMA poses (16 KiB allowance), allowing the
@@ -14,7 +14,10 @@ VERSION = 'generate-amiga-transient-banks/v7'
 # less the 30,720-byte staging ring); the 31,104-byte cover masks need the
 # middle, so the HUD bank may not exceed 14,976 bytes.
 # W1.10: the pause menus share the overlay storage with shop and results.
-BANKS = {'results': 28672, 'shop': 16384, 'pause': 12288, 'clear': 188416,
+# W1.48's level-up flash frames (31,284 bytes), W1.49's wall pose (768) and
+# W1.44's HUD icons (the upgrades' frame 1, 6,540) take the upgrade source
+# (ordinary memory) from 187,708 to 226,256 bytes.
+BANKS = {'results': 28672, 'shop': 16384, 'pause': 12288, 'clear': 224 * 1024,
          'patterns': 72 * 1024, 'exitmask': 31104, 'selectionmask': 14256,
          'hud': 14976, 'entrymask': 31104, 'terrain': 384 * 1024}
 

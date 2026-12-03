@@ -13,7 +13,7 @@
 struct AmigaStyleDrawList {
     static constexpr int baseView = 160, center = baseView + 142, hardApart = 42;
     static unsigned runId(int style) { return style == 0 ? 65500u : 65503u + unsigned(style); }
-    AmigaSelectionLayer::Command commands[12];
+    AmigaSelectionLayer::Command commands[12 + AmigaSceneRuntime::styleSmokeCapacity];
     unsigned count = 0;
     bool build(const AmigaSceneRuntime& scenes) {
         count = 0;
@@ -22,10 +22,16 @@ struct AmigaStyleDrawList {
         const auto add = [&](unsigned id,unsigned frame,int x,int y,int pen=-1) {
             commands[count++] = {id,frame,x,y,pen};
         };
+        // W1.47: fxSmoke draws to surfaceFx, which objControlerN draws over
+        // the menu.
+        const auto smoke = [&] {
+            scenes.visitStyleSmoke([&](int x,int y,unsigned frame) { add(84,frame,x,center-14+y); });
+        };
         if (scenes.styleSelected()) {
             add(runId(cursor),scenes.styleRunFrame(),80,center-14+scenes.stylePlayerDescent());
             // W1.42: the flash, created after PlayMenu at its depth, over it.
             if(scenes.styleFlashFrame()>=0) add(118,unsigned(scenes.styleFlashFrame()),80,center-14);
+            smoke();
             return true;
         }
         for(int style=0;style<5;++style) {
@@ -51,6 +57,7 @@ struct AmigaStyleDrawList {
             add(cursor==0 ? 65001 : 65020+unsigned(cursor),0,80,center+10);
             add(cursor==0 ? 65002 : 65025+unsigned(cursor),0,80,center+32,1);
         } else add(65003,0,80,center+10);
+        smoke();
         return true;
     }
 };
