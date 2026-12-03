@@ -906,6 +906,13 @@ verify-corpse-particle: build/corpse-particle-test
 build/corpse-particle-test: tests/core/CorpseParticleTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/CorpseParticleTest.cpp src/core/GameMakerRandom.cpp
+.PHONY: verify-laser-column
+test: verify-laser-column
+verify-laser-column: build/laser-column-test
+	./build/laser-column-test
+build/laser-column-test: tests/core/LaserColumnScanTest.cpp src/core/LaserColumnScan.h
+	@mkdir -p build
+	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -Isrc -o $@ tests/core/LaserColumnScanTest.cpp
 .PHONY: verify-debris-particle
 test: verify-debris-particle
 verify-debris-particle: build/debris-particle-test

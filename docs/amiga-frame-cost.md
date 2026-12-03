@@ -3553,6 +3553,30 @@ with 2; the gameplay mean goes 32.35 to 32.33 ms and every class's worst
 falls. Falling gems (`GemMotion`'s two point probes) cost 1.3 ms on these
 updates, under the 3 ms owner limit, and keep their probes.
 
+## Laser column scan (W3.12)
+
+The world-one census's 300-530 ms gameplay and side-camera updates (126
+non-handoff updates over 100 ms at ee742f1d, the worst 529.1 ms) are laser
+shots: the host replay's 96 shots (sprite 601 with its 465 trails) fall on
+them, and a census to tick 3600 reproduces 326 ms at update 3582 with the
+step part saturated. `stepLaserBullet`'s halving search asked "is any pixel
+of the column from the muzzle down to here solid" once per step and
+rescanned the column from the muzzle each time, one `solidPoint` (terrain,
+`breakableAt` at about 900 cycles, gem chunks, shop walls) per pixel:
+quadratic in the ray's length, about 1,700 point tests for a 160-pixel ray.
+Nothing moves during the search, so `LaserColumnScan` keeps the clear
+prefix and the first solid row and tests each pixel once; its per-ask
+rescan is the oracle (`make verify-laser-column`: 4,000 random rays, the
+same answers and distances, 288,904 point tests instead of 4,708,141), and
+the 14 host route replays give the same draws and sounds.
+
+On the world-one census against ee742f1d: gameplay mean 32.33 -> 31.66 ms,
+worst 497.8 -> 128.9; side-camera mean 58.19 -> 44.50, worst 529.1 ->
+109.7; slowdown mean 51.14 -> 42.35, worst 416.0 -> 100.1; non-handoff
+updates over 100 ms 126 -> 11. Shot updates go 326 -> 84 ms (3582), 529 ->
+99 (4865), 498 -> 96 (8050). Updates under 60 ms are unchanged (median
++0.01 ms, 209 rise and 288 fall by more than 1 ms).
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.

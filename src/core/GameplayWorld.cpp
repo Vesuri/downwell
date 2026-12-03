@@ -20,6 +20,7 @@
 #include "core/EnemyContactResponse.h"
 #include "core/CurrencyReward.h"
 #include "core/CurrencyStep.h"
+#include "core/LaserColumnScan.h"
 #include "core/EnemyAlarmEvents.h"
 #include "core/AlarmBank.h"
 #include "core/FrogBehavior.h"
@@ -3946,18 +3947,18 @@ bool GameplayWorld::stepLaserBullet(BulletState& bullet,long generationCameraY){
         return false;
     };
     const auto mask=[&](int py){return downwell::contactPixelBounds(x,py,1,1,585);};
-    const auto lineHits=[&](int to){
-        for(int py=y;py<=to;++py)if(solidPoint(x,py))return true;
-        return false;
-    };
+    // Nothing moves during the search, so the column's answers are reused
+    // (LaserColumnScan): each pixel is tested once, not once per step.
+    const auto columnPoint=[&](int py){return solidPoint(x,py);};
+    downwell::LaserColumnScan column(y);
     int distance=0,add=8;
     for(unsigned guard=0;guard<512;++guard){
         const int ahead=distance+add;
-        if(enemyAt({x-8,x+9,y,y+ahead+1})||lineHits(y+ahead)||shootableAt({x,x+1,y,y+ahead+1})){
+        if(enemyAt({x-8,x+9,y,y+ahead+1})||column.hits(y+ahead,columnPoint)||shootableAt({x,x+1,y,y+ahead+1})){
             add/=2;if(add<1)add=1;
         }
         distance+=add;
-        if(enemyAt(mask(y+distance))||solidPoint(x,y+distance)||shootableAt(mask(y+distance)))break;
+        if(enemyAt(mask(y+distance))||column.point(y+distance,columnPoint)||shootableAt(mask(y+distance)))break;
         if(y+distance>bottom||y+distance<top)break;
     }
     // Trails every 8 pixels from the start; the first Step's index falls

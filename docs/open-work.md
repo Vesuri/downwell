@@ -282,11 +282,19 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     - Actor drawing, about 9 ms in the side room (CPU-drawn assets 5.1 ms,
       bordered glyphs 1.6 ms), the time-field overlay about 3 ms, terrain
       rows 2.4 ms, collection 1.7 ms.
+    - Laser shot updates: 54-102 ms on world-one after the column scan
+      (3.12.2026, [evidence](amiga-frame-cost.md#laser-column-scan-w312)),
+      96 shots, the worst gameplay update (128.9 ms at 6778) and most of
+      the 11 non-handoff updates over 100 ms. The rest of the shot is not
+      yet traced: `ROUTE_TRACE=N` gives update N the previous update's
+      input, so a single-update fire press is not captured, and a driver
+      change applying N's own input (tried 3.12.2026) traced update 3582 at
+      52.5 ms with a 2.65 ms laser step against the census's 84 ms.
     - The work W1 added, to measure when its workload is profiled: Hot
       Casing against every active enemy; Heart Balloon's string climb (up to
       21 point tests, five binary64 divisions) and enemy test; the blast and
       drone steps and the unowned enemy step order's insertion pass; the
-      laser's ray and up to 96 trail BOBs; every shot's RNG draws; the
+      laser's up to 96 trail BOBs; every shot's RNG draws; the
       eyefish's wall tests and the neon ball's enemy test; gem high's
       afterimages, streak block, `currencyText` and the Timer's HUD rows;
       up to 16 corpses with their `TimeStopBound` and wall queries; the 1-HP
