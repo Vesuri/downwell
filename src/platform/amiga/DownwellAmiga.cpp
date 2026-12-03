@@ -4563,6 +4563,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                 // backing and both hardware-scrolled world buffers throughout.
                 composeDeathFlash(&renderer, port.deathSequence().flashVisible());
             }
+            DW_CENSUS_PART(censusPartShop);
             const downwell::ShopWorld::Instance* activeShop = nullptr;
             for (const auto& shop : port.shops().instances)
                 if (shop.present && shop.menu.active) { activeShop = &shop; break; }
@@ -4603,6 +4604,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                 releaseShopScratch();
                 gDownwellShopPack = nullptr; gDownwellShopAssetBytes = 0;
             }
+            DW_CENSUS_PART(censusPartResults);
             if (port.deathResults().active && !port.exitDither().active) {
 #ifdef DOWNWELL_PROFILE_ENTRY
                 ++gDownwellEntryResultsFrames;

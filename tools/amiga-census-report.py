@@ -33,7 +33,7 @@ FLAG_NAMES = [(SLOWED, 'slowed'), (DELIBERATE, 'deliberate'), (HANDOFF, 'handoff
 CLASSES = ['gameplay', 'slowdown', 'handoff', 'overlay', 'camera jump', 'front end']
 BUDGET_MS = 20.0
 PARTS = ['other', 'step', 'hud', 'scroll', 'collect', 'rows', 'composition', 'assign',
-         'overlays', 'actors', 'effects', 'scene']
+         'overlays', 'actors', 'effects', 'scene', 'shop', 'results']
 HEADER = re.compile(r'^CENSUS count=(\d+) capacity=(\d+) ticks_per_field=(\d+)$', re.M)
 
 

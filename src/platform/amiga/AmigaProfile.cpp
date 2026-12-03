@@ -446,7 +446,7 @@ static void censusWait(bool begin)
     }
 }
 #ifdef DOWNWELL_CENSUS_PARTS
-static_assert(censusPartCount == 12, "census part layout");
+static_assert(censusPartCount == 14, "census part layout");
 extern "C" { UWORD gDownwellCensusParts[DOWNWELL_CENSUS_UPDATES][censusPartCount]; }
 static ULONG partTicks[censusPartCount], partStart, partWaited;
 static unsigned partCurrent;

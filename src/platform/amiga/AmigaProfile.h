@@ -31,7 +31,9 @@ void downwellCensusMark(unsigned flags);
 enum DownwellCensusPart : unsigned char {
     censusPartOther, censusPartStep, censusPartHud, censusPartScroll, censusPartCollect,
     censusPartRows, censusPartComposition, censusPartAssign, censusPartOverlays,
-    censusPartActors, censusPartEffects, censusPartScene, censusPartCount
+    censusPartActors, censusPartEffects, censusPartScene,
+    // W3: the HUD stage's shop overlay and results blocks, split out.
+    censusPartShop, censusPartResults, censusPartCount
 };
 void downwellCensusPart(unsigned part);
 #define DW_CENSUS_PART(part) downwellCensusPart(part)

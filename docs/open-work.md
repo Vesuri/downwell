@@ -298,6 +298,13 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       afterimages, streak block, `currencyText` and the Timer's HUD rows;
       up to 16 corpses with their `TimeStopBound` and wall queries; the 1-HP
       flicker; shop speech glyphs.
+    - The open shop menu: while the player stands in a shop room the
+      census's `shop` part (`shopMenuOverlay.draw`) runs 150–180 ms per
+      update in runs (world-one route 4608–4622, 4714–4719, 4767–4772) and
+      about 65 ms between them. The bank loads once per visit; a trace saw
+      only 30–40 ms of CPU, so most of it waits (the menu's `retireBlits`
+      drains, or the blitter behind them). Look inside `AmigaShopMenu.h`.
+      Not urgent: the menu is a still scene and nobody noticed it.
 13. **W3.13 Scene handoffs,** judged by total latency through the first
     interactive frame and by visible stalls: gameplay entry (763 ms of work,
     783 ms span on 2.12.2026 after W1.39, was 1,406 ms), level transitions
