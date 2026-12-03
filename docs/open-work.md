@@ -298,19 +298,21 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       afterimages, streak block, `currencyText` and the Timer's HUD rows;
       up to 16 corpses with their `TimeStopBound` and wall queries; the 1-HP
       flicker; shop speech glyphs.
-    - The open shop menu's whole-box redraws: while the cursor wobbles
-      (`cursorWobbleX` moves the arrow and every text line) the changed
-      union is the whole box, so each update recomposes it in the Fast RAM
-      scratch with the CPU. Wide assets take the word loop, outlined text one
-      pass and the scratch copies longwords (about 72 ms off each), but
-      these updates still cost 82-96 ms (world-one route 4608-4622,
-      4714-4719, 4767-4774, 6824-6831, 6923-6928, 6976-6990), the census
-      `shop` part about 52 ms; runs like 4775-4779 cost 23 ms.
-      Measure the menu's own stages (the command list and its bounds, the
-      first scratch copy, the fill and asset draws, the HUD overlay
-      callback, the copy back) and remove the redundant ones: for example
-      redraw only the moved lines, or keep the static box out of the
-      recomposition.
+    - The open shop menu's cursor wobble: `cursorWobbleX` moves the
+      arrow, the item sprite and every text line, so their rectangles
+      merge into most of the box and each wobble update recomposes it in
+      the Fast RAM scratch with the CPU. After the word loop for wide
+      assets, one-pass outlined text, longword copies and per-rectangle
+      recomposition these updates still cost 80-91 ms (world-one route
+      4608-4622, 4714-4719, 4767-4774, 6824-6831, 6923-6928, 6976-6990),
+      the census `shop` part about 50-60 ms: on trace update 4719 the box
+      asset 14.7 ms, the two scratch copies 14.2, the outlined text 9.1,
+      the price digits 3.9, the bounds 3.8 and the fill 2.4. A streaming
+      source window in the word loop and skipping the copy-in under the
+      fill measured no gain. What would remove the work: compose the
+      wobbling lines once per cursor move in a small prepared strip and
+      place it by the wobble offset, or blit the composition in Chip
+      memory instead of the CPU scratch.
 13. **W3.13 Scene handoffs,** judged by total latency through the first
     interactive frame and by visible stalls: gameplay entry (763 ms of work,
     783 ms span on 2.12.2026 after W1.39, was 1,406 ms), level transitions

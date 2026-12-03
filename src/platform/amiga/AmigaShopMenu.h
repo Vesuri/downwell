@@ -16,7 +16,9 @@ struct AmigaShopMenu {
         }
     };
     enum { capacity = 128 };
+    struct Rect { int left, top, right, bottom; };
     Command previous[capacity], current[capacity];
+    Rect rects[capacity + 1]; // draw()'s dirty rectangles, kept off the task stack
     unsigned previousCount = 0, count = 0;
     bool valid = true;
     bool hudDirty = false;
@@ -68,36 +70,58 @@ struct AmigaShopMenu {
         count = 0; valid = true;
         if (shop && !downwell::drawShopMenu(*shop, viewX, viewY, 284, currency, *this)) return false;
         if (!valid) return false;
-        int left = 160, top = 284, right = 0, bottom = 0;
-        if (hudDirty) { left = hudLeft; top = hudTop; right = hudRight; bottom = hudBottom; }
-        auto include = [&](const Command& command) {
+        // W3.12: one rectangle per changed command (its old and new
+        // bounds), merged while they touch, each recomposed on its own: the
+        // cursor wobble moves the arrow and the text lines, not the box.
+        unsigned rectCount = 0;
+        if (hudDirty) rects[rectCount++] = {hudLeft, hudTop, hudRight, hudBottom};
+        auto bounds = [&](const Command& command, Rect& r) {
             int x, y, w, h;
             if (!amigaRendererAssetBounds(pack, end, command.id, command.frame,
                     command.x, command.y, 0, &x, &y, &w, &h)) { valid = false; return; }
-            if (x < left) left = x;
-            if (y < top) top = y;
-            if (x + w > right) right = x + w;
-            if (y + h > bottom) bottom = y + h;
+            if (x < r.left) r.left = x;
+            if (y < r.top) r.top = y;
+            if (x + w > r.right) r.right = x + w;
+            if (y + h > r.bottom) r.bottom = y + h;
         };
         const unsigned maximum = count > previousCount ? count : previousCount;
         for (unsigned i = 0; i < maximum; ++i) {
             if (i < count && i < previousCount && current[i] == previous[i]) continue;
-            if (i < count) include(current[i]);
-            if (i < previousCount) include(previous[i]);
+            Rect r = {160, 284, 0, 0};
+            if (i < count) bounds(current[i], r);
+            if (i < previousCount) bounds(previous[i], r);
+            if (!valid) return false;
+            if (r.left < 0) r.left = 0;
+            if (r.top < 0) r.top = 0;
+            if (r.right > 160) r.right = 160;
+            if (r.bottom > 284) r.bottom = 284;
+            if (r.left < r.right && r.top < r.bottom) rects[rectCount++] = r;
         }
-        if (!valid) return false;
-        if (left < 0) left = 0;
-        if (top < 0) top = 0;
-        if (right > 160) right = 160;
-        if (bottom > 284) bottom = 284;
-        if (left < right && top < bottom) {
+        for (bool merged = true; merged;) {
+            merged = false;
+            for (unsigned a = 0; a < rectCount; ++a)
+                for (unsigned b = a + 1; b < rectCount; ++b) {
+                    Rect& p = rects[a];
+                    const Rect& q = rects[b];
+                    if (q.left > p.right || q.right < p.left || q.top > p.bottom || q.bottom < p.top) continue;
+                    if (q.left < p.left) p.left = q.left;
+                    if (q.top < p.top) p.top = q.top;
+                    if (q.right > p.right) p.right = q.right;
+                    if (q.bottom > p.bottom) p.bottom = q.bottom;
+                    rects[b--] = rects[--rectCount];
+                    merged = true;
+                }
+        }
+        if (rectCount && scratch && retireBlits) retireBlits();
+        for (unsigned k = 0; k < rectCount; ++k) {
+            const int left = rects[k].left, top = rects[k].top, right = rects[k].right, bottom = rects[k].bottom;
+            if (left >= right || top >= bottom) continue;
             AmigaRenderer off;
             AmigaRenderer* to = renderer;
             // The rows' whole width: the overlay's art may reach past the
-            // union (its publish clears the clip), as on the shown layer.
+            // rectangle (its publish clears the clip), as on the shown layer.
             const int wellLeft = downwellPlayfieldX, wellRight = downwellPlayfieldX + downwellPlayfieldWidth;
             if (scratch) {
-                if (retireBlits) retireBlits();
                 AmigaHudScratch::copy(renderer->hud, scratch, wellLeft, top, wellRight, bottom);
                 off = AmigaHudScratch::offscreen(*renderer, scratch); to = &off;
             }
