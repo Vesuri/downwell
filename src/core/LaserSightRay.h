@@ -28,6 +28,34 @@ struct LaserSightRay {
                                Coordinate viewBottom, std::uint32_t xSpeedTurns,
                                Walls walls, Enemies enemies,
                                std::uint32_t aimTurns = 0) {
+        return walk(originX, originY, viewBottom, xSpeedTurns, aimTurns,
+            [&](const ProjectileSegment& segment) { return walls(segment) || enemies(segment); });
+    }
+    // W3.14: the pixel box of every segment trace can test, [left, right] x
+    // [top, bottom]. ProjectileSegment::intersects needs a rectangle
+    // [l, r) x [t, b) to overlap its segment's pixel range on both axes, so
+    // a rectangle with l > right, r <= left, t > bottom or b <= top meets no
+    // tested segment: callers drop such candidates once per ray instead of
+    // testing them at every step, with the same endpoint.
+    struct Bounds { int left, right, top, bottom; };
+    static Bounds testedBounds(Coordinate originX, Coordinate originY, Coordinate viewBottom,
+                               std::uint32_t xSpeedTurns, std::uint32_t aimTurns = 0) {
+        Bounds box{originX.pixel, originX.pixel, originY.pixel, originY.pixel};
+        const auto extend = [&](int x, int y) {
+            if (x < box.left) box.left = x;
+            if (x > box.right) box.right = x;
+            if (y < box.top) box.top = y;
+            if (y > box.bottom) box.bottom = y;
+        };
+        walk(originX, originY, viewBottom, xSpeedTurns, aimTurns, [&](const ProjectileSegment& segment) {
+            extend(segment.x.pixel, segment.y.pixel); extend(segment.endX.pixel, segment.endY.pixel);
+            return false;
+        });
+        return box;
+    }
+    template<class Test>
+    static LaserSightRay walk(Coordinate originX, Coordinate originY, Coordinate viewBottom,
+                              std::uint32_t xSpeedTurns, std::uint32_t aimTurns, Test test) {
         const auto dx = MachineGunTrajectory::sineVelocity(aimTurns - xSpeedTurns);
         const auto dy = MachineGunTrajectory::sineVelocity(0x40000000u + aimTurns);
         ProjectileSegment segment(originX, originY, 0, 0);
@@ -36,7 +64,7 @@ struct LaserSightRay {
             // is the source's cumulative line, so testing only its new portion
             // preserves the stepped endpoint for a stable collision snapshot.
             // Queries must be pure: no RNG, actor mutation or event dispatch.
-            if (walls(segment) || enemies(segment)) return {segment.endX, segment.endY};
+            if (test(segment)) return {segment.endX, segment.endY};
             segment = ProjectileSegment(segment.endX, segment.endY, dx, dy);
             // Source tests the strict bottom limit AFTER advancing, BEFORE
             // querying collisions. Do not clamp to bottom or exact contact.

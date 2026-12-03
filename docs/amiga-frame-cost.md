@@ -3651,6 +3651,35 @@ shop-open update 6778, rose 128.8 -> 132.7 ms (shop part saturated, actors
 part +0.7 ms, neither touched), read as layout and accepted on 3.12.2026;
 `verify-cross-replay` passed.
 
+## Laser Sight candidates (W3.14)
+
+No coverage route had Laser Sight: `upgrade-12-v32` is never offered it
+(its clears offer 0/11/15, 5/16/8, 14/7/0). Host variant 17
+(`DOWNWELL_SLICE_PICK=12 DOWNWELL_SLICE_VARIANT=17`) takes it at the first
+clear and shows the beam on 4,832 updates of levels 2 and 3. Its census
+(`ROUTE=upgrade-12-v17 ROUTE_END_TICK=7000`) put the collect part at 9.2
+ms an update in level 2 and 11.2 in level 3 (1.1 in level 1, without the
+sight). A trace of 3358-3359 gave `traceLaserSight` 8.4 ms of the 9.8 ms
+collect: each of the ray's about 40 steps walked every breakable and
+every active enemy (2.9 ms of lambda self time) and intersected each
+(`ProjectileSegment::intersects` 3.9 ms, the enemy contact bounds
+recomputed per step); the line's draw is 1.8 ms more. A segment meets a
+rectangle only if their pixel ranges overlap on both axes, so the ray now
+keeps the breakables and enemies inside the box of its tested segments
+(`LaserSightRay::testedBounds`), found once, and tests only those;
+`traceLaserSightReference` is the per-step scan, and the host route test
+compares them at every beam (variants 17, 28 and 182: 16,226 beams, 2,833
+of them bent, all equal).
+
+Census against 405e7688. upgrade-12-v17: collect 9.21 -> 4.44 ms (level
+2) and 11.17 -> 4.44 (level 3); gameplay mean 38.30 -> 34.85 ms (levels
+2 and 3: 43.21 -> 38.56, 51.40 -> 44.84), worst 137.6 -> 122.9;
+side-camera mean 47.31 -> 43.32. world-one, which never has the sight:
+gameplay mean 31.30 -> 31.53 ms, over 20 ms 5,031 -> 5,059, worst 132.7
+-> 135.5 (6778, shop part saturated), the rise in the step part (+0.15
+to +0.24 ms by level) whose code is unchanged; read as layout and
+accepted on 4.12.2026. `verify-cross-replay` passed.
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.

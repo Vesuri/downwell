@@ -336,7 +336,12 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     - the upgrade routes that add per-update work (`UPGRADE_ROUTES`: Hot
       Casing `upgrade-8-v166`, Heart Balloon `upgrade-15-v40`, Gunpowder and
       Drone `upgrade-5-9-v113`, Rocket Jump `upgrade-0-18-v196`, the laser
-      `upgrade-12-v32`);
+      `upgrade-12-v32`). `upgrade-12-v32` never gets Laser Sight (it is
+      not offered); `upgrade-12-v17` takes it at the first clear, but has
+      no pinned sound summary yet. After its candidate filter (4.12.2026,
+      [evidence](amiga-frame-cost.md#laser-sight-candidates-w314)) the
+      sight still costs about 3.3 ms of collect and 1.8 ms of line draw
+      an update;
     - side rooms: the spray route reaches the first side room's time-stop
       field (875–1009); still to cover are a torch room and gem high with a
       `gemChunk`'s gems on screen. Room speed 30 makes 25 updates per second

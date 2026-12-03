@@ -98,5 +98,40 @@ int main() {
             assert(ray.y.pixel + double(ray.y.fraction)/MachineGunTrajectory::unit == expected);
         }
     }
+    {   // W3.14: a rectangle outside testedBounds meets no tested segment,
+        // so filtering candidates by it keeps every endpoint.
+        unsigned seed = 12345, rays = 0, dropped = 0;
+        const auto next = [&]() { seed = seed * 1103515245u + 12345u; return seed >> 8; };
+        for (int trial = 0; trial < 3000; ++trial) {
+            const C ox{int(next() % 160), next() % MachineGunTrajectory::unit};
+            const C oy{int(next() % 100), next() % MachineGunTrajectory::unit};
+            const C bottom{oy.pixel + 8 + int(next() % 300), next() % MachineGunTrajectory::unit};
+            const std::uint32_t speed = (next() % 41 - 20) * oneDegree;
+            const std::uint32_t aim = (next() % 31 - 15) * oneDegree;
+            const auto box = LaserSightRay::testedBounds(ox, oy, bottom, speed, aim);
+            for (int r = 0; r < 20; ++r) {
+                const int l = box.left - 12 + int(next() % (box.right - box.left + 25)), w = 1 + int(next() % 16);
+                const int t = box.top - 12 + int(next() % (box.bottom - box.top + 25)), h = 1 + int(next() % 16);
+                const bool near = l <= box.right && l + w > box.left && t <= box.bottom && t + h > box.top;
+                bool met = false;
+                LaserSightRay::walk(ox, oy, bottom, speed, aim, [&](const ProjectileSegment& segment) {
+                    assert(segment.x.pixel >= box.left && segment.endX.pixel <= box.right ||
+                           segment.endX.pixel >= box.left && segment.x.pixel <= box.right);
+                    met = met || segment.intersects(l, l + w, t, t + h);
+                    return false;
+                });
+                assert(near || !met);
+                dropped += !near;
+                const auto filtered = LaserSightRay::trace(ox, oy, bottom, speed,
+                    [&](const ProjectileSegment& s) { return near && s.intersects(l, l + w, t, t + h); }, emptyEnemy, aim);
+                const auto reference = LaserSightRay::trace(ox, oy, bottom, speed,
+                    [&](const ProjectileSegment& s) { return s.intersects(l, l + w, t, t + h); }, emptyEnemy, aim);
+                assert(filtered.x.pixel == reference.x.pixel && filtered.x.fraction == reference.x.fraction &&
+                       filtered.y.pixel == reference.y.pixel && filtered.y.fraction == reference.y.fraction);
+                ++rays;
+            }
+        }
+        std::printf("Laser Sight bounds: %u rays, %u rectangles outside the box dropped\n", rays, dropped);
+    }
     std::puts("Laser Sight stepped endpoint tests passed");
 }

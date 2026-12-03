@@ -937,7 +937,76 @@ int GameplayWorld::bulletY() const
     return 0;
 }
 
+// W3.14: Laser Sight's ray, tested against only the breakables and enemies
+// inside the box of its tested segments (LaserSightRay::testedBounds), found
+// once per ray. Each of its about 40 steps used to walk every breakable and
+// enemy (8.4 ms an update on upgrade-12-v17); the walls, shop walls and
+// terrain queries are unchanged, so the endpoint is the same.
+// traceLaserSightReference keeps the per-step scan as the oracle
+// (AmigaSceneRuntimeTest compares them at every beam).
 downwell::LaserSightRay GameplayWorld::traceLaserSight(
+    downwell::LaserSightRay::Coordinate x, downwell::LaserSightRay::Coordinate y,
+    downwell::LaserSightRay::Coordinate bottom, std::uint32_t speedTurns,
+    std::uint32_t aimTurns) const {
+    using downwell::ProjectileSegment;
+    using Ray = downwell::LaserSightRay;
+    struct Box { int left, right, top, bottom; };
+    constexpr unsigned candidateCapacity = 32;
+    Box blocks[candidateCapacity], foes[candidateCapacity];
+    unsigned blockCount = 0, foeCount = 0;
+    // Local coordinates, as the queries below use.
+    auto box = Ray::testedBounds(x, y, bottom, speedTurns, aimTurns);
+    box.left -= 240; box.right -= 240; box.top -= 176; box.bottom -= 176;
+    const auto near = [&](int left, int right, int top, int bottom) {
+        return left <= box.right && right > box.left && top <= box.bottom && bottom > box.top;
+    };
+    for (unsigned i = 0; i < breakableCount_; ++i) {
+        const auto& block = breakables_[i];
+        if (!block.active || block.destroyRequested ||
+            !near(block.x-8, block.x+8, block.y-8, block.y+8)) continue;
+        if (blockCount == candidateCapacity) return traceLaserSightReference(x, y, bottom, speedTurns, aimTurns);
+        blocks[blockCount++] = {block.x-8, block.x+8, block.y-8, block.y+8};
+    }
+    for (unsigned i = 0; i < enemyCount_; ++i) {
+        const auto& enemy = enemies_[i];
+        if (!enemy.active) continue;
+        const auto b = downwell::contactWorldBounds({enemy.x*256L, enemy.y*256L,
+            enemy.objectId == 117 ? enemy.motionState : enemy.facing,
+            enemy.imageScaleY(), downwell::enemyContactMask(enemy.objectId, enemy.spriteId,enemy.maskId)});
+        if (!near(b.left, b.right, b.top, b.bottom)) continue;
+        if (foeCount == candidateCapacity) return traceLaserSightReference(x, y, bottom, speedTurns, aimTurns);
+        foes[foeCount++] = {b.left, b.right, b.top, b.bottom};
+    }
+    const auto local = [](const ProjectileSegment& path) {
+        auto px = path.x, py = path.y;
+        px.pixel -= 240; py.pixel -= 176;
+        return ProjectileSegment(px, py, path.dx, path.dy);
+    };
+    return Ray::trace(x, y, bottom, speedTurns,
+        [&](const ProjectileSegment& roomPath) {
+            if (run_.shops.rayWallIntersects(roomPath)) return true;
+            const auto path = local(roomPath);
+            for (unsigned i = 0; i < blockCount; ++i)
+                if (path.intersects(blocks[i].left, blocks[i].right, blocks[i].top, blocks[i].bottom)) return true;
+            if (segmentResolver_) return segmentResolver_(solidResolverContext_, path);
+            if (!solidResolver_) return false;
+            const int left = path.x.pixel < path.endX.pixel ? path.x.pixel : path.endX.pixel;
+            const int right = path.x.pixel > path.endX.pixel ? path.x.pixel : path.endX.pixel;
+            const int top = path.y.pixel < path.endY.pixel ? path.y.pixel : path.endY.pixel;
+            const int bottom = path.y.pixel > path.endY.pixel ? path.y.pixel : path.endY.pixel;
+            for (int py = top; py <= bottom; ++py) for (int px = left; px <= right; ++px)
+                if (solidResolver_(solidResolverContext_, px, py) && path.intersects(px,px+1,py,py+1))
+                    return true;
+            return false;
+        }, [&](const ProjectileSegment& roomPath) {
+            const auto path = local(roomPath);
+            for (unsigned i = 0; i < foeCount; ++i)
+                if (path.intersects(foes[i].left, foes[i].right, foes[i].top, foes[i].bottom)) return true;
+            return false;
+        }, aimTurns);
+}
+
+downwell::LaserSightRay GameplayWorld::traceLaserSightReference(
     downwell::LaserSightRay::Coordinate x, downwell::LaserSightRay::Coordinate y,
     downwell::LaserSightRay::Coordinate bottom, std::uint32_t speedTurns,
     std::uint32_t aimTurns) const {

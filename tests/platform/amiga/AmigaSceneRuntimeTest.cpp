@@ -1145,6 +1145,12 @@ void testWorldOneSlice(const char* roomPath, const char* objectPath, const char*
                 }
                 if(game.upgrades().levels[12]&&!game.goalStopped()){ // W1.9 Laser Sight's beam
                     ++upgradeWitness["laserBeam"];
+                    // W3.14: the candidate-filtered ray equals the per-step scan.
+                    for(bool aim:{true,false}){
+                        const auto a=game.laserSightEndpoint(aim),b=game.laserSightEndpointReference(aim);
+                        require(a.x.pixel==b.x.pixel&&a.x.fraction==b.x.fraction&&a.y.pixel==b.y.pixel&&
+                            a.y.fraction==b.y.fraction,"Laser Sight's filtered ray equals the reference");
+                    }
                     if(game.aimAngle()!=0){
                         const auto aimed=game.laserSightEndpoint(),straight=game.laserSightEndpoint(false);
                         ++upgradeWitness["laserAimed"];
