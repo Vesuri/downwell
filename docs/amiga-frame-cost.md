@@ -3586,6 +3586,7 @@ named holds the numbers. Do not retry a row without removing the reason in its l
 | Fields | Prepared transfer-list batches | 32.4 → 40.0 ms | Queue scheduling overhead | e558b6a3, [`field-batch-rejected.patch`](rejected/field-batch-rejected.patch) |
 | Terrain | All-phase CPU tile bank (80 KB) | 844 painting 26 → 15 ms | Superseded by direct run composition | 947e8004, [`terrain-words-experiment.patch`](rejected/terrain-words-experiment.patch) |
 | Trig | Shared sine/cosine evaluation and one degree conversion per lengthdir pair (jelly effects, smokeTrigNarrowed) | Spray 400–700 within ±0.2 ms; spray fields 1906 → 1912 | Exact, but the duplicated reduction and series are a small part of each effect spawn | 200a76af, [`trig-pair-rejected.patch`](rejected/trig-pair-rejected.patch) |
+| Shop menu | Streaming source window in the wide blitter-less word loop, and no copy-in under the menu's fill | Wobble updates unchanged (±1.5 ms); gameplay mean 33.94 → 34.00 ms, overlay worst 146.6 → 154.1 ms | The union is narrower than the well, so the copy-in stays; the window costs as much as two `sourceSpanWord` calls on the 68020 | e78aee7a, [`shop-stream-copy-rejected.patch`](rejected/shop-stream-copy-rejected.patch) |
 
 ## Prepared terrain: scene-entry versus live publication
 

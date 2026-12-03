@@ -1,0 +1,61 @@
+diff -ru a/src/platform/amiga/AmigaRenderer.c b/src/platform/amiga/AmigaRenderer.c
+--- a/src/platform/amiga/AmigaRenderer.c	2026-12-03 14:42:18
++++ b/src/platform/amiga/AmigaRenderer.c	2026-12-03 14:42:18
+@@ -382,13 +382,31 @@
+             }
+             return;
+         }
++        /* Wider rows: one running window per plane, each source word read
++           once (W3.12; it was two sourceSpanWord calls per word). The
++           destination's first word starts at source pixel x0, the low
++           bits of source word j0 shifted left by s. */
++        {
++        const int x0 = firstWord*16 - left;
++        const int j0 = x0 >= 0 ? x0 >> 4 : -1;
++        const unsigned s = (unsigned)(x0 - j0 * 16), sourceWords = (unsigned)planeBytes >> 1;
+         for (y = firstY; y < lastY; ++y) {
+             int word;
++            unsigned j = (unsigned)j0;
++            ULONG lows = j < sourceWords ? readWord(source + 2*j) : 0;
++            ULONG highs = j < sourceWords ? readWord(source + sourcePlaneBytes + 2*j) : 0;
+             for (word = firstWord; word <= lastWord; ++word) {
+-                UWORD low = sourceSpanWord(source, planeBytes, word*16-left);
+-                UWORD high = sourceSpanWord(source+sourcePlaneBytes, planeBytes, word*16-left);
+-                UWORD mask = low | high;
++                UWORD low, high, mask;
+                 UBYTE* target = targetRow + word*2;
++                ++j;
++                lows <<= 16; highs <<= 16;
++                if (j < sourceWords) {
++                    lows |= readWord(source + 2*j);
++                    highs |= readWord(source + sourcePlaneBytes + 2*j);
++                }
++                low = (UWORD)(lows >> (16 - s));
++                high = (UWORD)(highs >> (16 - s));
++                mask = low | high;
+                 if (word == firstWord) mask &= firstMask;
+                 if (word == lastWord) mask &= lastMask;
+                 if (!mask) continue;
+@@ -402,6 +420,7 @@
+                 targetY = 0;
+                 targetRow = renderer->target;
+             }
++        }
+         }
+         return;
+     }
+diff -ru a/src/platform/amiga/AmigaShopMenu.h b/src/platform/amiga/AmigaShopMenu.h
+--- a/src/platform/amiga/AmigaShopMenu.h	2026-12-03 14:42:18
++++ b/src/platform/amiga/AmigaShopMenu.h	2026-12-03 14:42:18
+@@ -98,7 +98,10 @@
+             const int wellLeft = downwellPlayfieldX, wellRight = downwellPlayfieldX + downwellPlayfieldWidth;
+             if (scratch) {
+                 if (retireBlits) retireBlits();
+-                AmigaHudScratch::copy(renderer->hud, scratch, wellLeft, top, wellRight, bottom);
++                // The fill below rewrites every pixel of the union, so only
++                // the rows' columns outside it come from the HUD (W3.12).
++                AmigaHudScratch::copy(renderer->hud, scratch, wellLeft, top, downwellPlayfieldX + left, bottom);
++                AmigaHudScratch::copy(renderer->hud, scratch, downwellPlayfieldX + right, top, wellRight, bottom);
+                 off = AmigaHudScratch::offscreen(*renderer, scratch); to = &off;
+             }
+             UBYTE* saved = to->target;
