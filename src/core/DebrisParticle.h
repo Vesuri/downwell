@@ -83,7 +83,18 @@ struct DebrisParticle {
     // DebrisMotion::step on Q16 values. The compact owner publishes nothing
     // per coordinate, so Publish is accepted and unused.
     template<class Random,class Meeting,class Publish>
-    bool step(bool stopped,Random& random,Meeting meeting,Publish){
+    bool step(bool stopped,Random& random,Meeting meeting,Publish publish){
+        return step(stopped,random,meeting,publish,
+            [](std::int32_t,std::int32_t,std::int32_t,std::int32_t,bool& touched){touched=true;return true;});
+    }
+    // W3.24: Region(left, top, right, bottom, touched) asks one meeting for
+    // every position in the Q16 box (inclusive), as TimeShardParticle's
+    // W1.41 box: touched false proves the three probes of an unobstructed
+    // Step clear, so none is asked, with the same answers and RNG draws. A
+    // box that touches anything asks the probes one by one (the always
+    // touched Region above is that path, and the oracle).
+    template<class Random,class Meeting,class Publish,class Region>
+    bool step(bool stopped,Random& random,Meeting meeting,Publish,Region region){
         if(destroyRequested)return true;
         if(stopped){
             for(unsigned i=0;i<3;++i){
@@ -99,9 +110,27 @@ struct DebrisParticle {
         imageSpeed=rate;
         ysp+=ysp<fall?hardGravity:gravity;
         bool hit=false;
-        if(!meeting(x16+xsp,y16,hit))return false;
+        // Without a hit the probes are (x+xsp, y), (x, y+ysp) and the end,
+        // (x+xsp after the creep floor, y+ysp). Debris a floor stopped last
+        // Step (ysp just gravity again) touches it now: its box would only
+        // add a query, so it asks the probes.
+        bool clear=false;
+        if(ysp!=gravity){
+            const std::int32_t crept=xsp>-creep&&xsp<creep?(xsp>0?creep:xsp<0?-creep:0):xsp;
+            const std::int32_t first=x16+xsp,last=x16+crept;
+            std::int32_t left=x16,right=x16;
+            if(first<left)left=first;
+            if(first>right)right=first;
+            if(last<left)left=last;
+            if(last>right)right=last;
+            const std::int32_t top=ysp<0?y16+ysp:y16,bottom=ysp<0?y16:y16+ysp;
+            bool touched=true;
+            if(!region(left,top,right,bottom,touched))return false;
+            clear=!touched;
+        }
+        if(!clear&&!meeting(x16+xsp,y16,hit))return false;
         if(hit)xsp=-scale(xsp);
-        if(!meeting(x16,y16+ysp,hit))return false;
+        if(!clear&&!meeting(x16,y16+ysp,hit))return false;
         if(hit){
             if(ysp<=0)ysp=0;
             else ysp=std::int32_t(random.irandomSmall(0))*65536;
@@ -111,7 +140,7 @@ struct DebrisParticle {
         }
         if(xsp>-creep&&xsp<creep)xsp=xsp>0?creep:xsp<0?-creep:0;
         x16+=xsp;y16+=ysp;
-        if(!meeting(x16,y16,hit))return false;
+        if(!clear&&!meeting(x16,y16,hit))return false;
         if(hit){
             if(!meeting(x16+8*65536,y16,hit))return false;
             if(!hit)x16+=8*65536;

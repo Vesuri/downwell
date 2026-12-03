@@ -2361,17 +2361,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     // bulletExplosion1 272, explosionSmall 274 and bulletBlast 276.
     if(blastEnd_&&!stepCompactBlasts(blastStepLastSerial))return {};
     if(!scenery_.empty()&&!stepCompactScenery())return {};
-    if(compactDebris_.size()&&!compactDebris_.step(compactDebrisStepPhase,enemyRandom_,
-        [this](auto,const downwell::DebrisParticle& d,bool& frozen){ // !TimeStopBound, mask 598
-            if(!stopped()){frozen=false;return true;}
-            frozen=!timeStopBound(598,d.pixelX(),d.pixelY());return true;
-        },
-        [this](auto,const downwell::DebrisParticle&,std::int32_t x,std::int32_t y,bool& hit){
-            downwell::ContactBounds bounds;
-            if(!run_.effectsSucceeded||!downwell::CurrencyCollisionBounds::calculateMaskQ16(598,x,y,bounds))
-                return run_.effectsSucceeded=false;
-            return solidContact(bounds,true,hit);
-        })){run_.effectsSucceeded=false;return {};}
+    if(compactDebris_.size()&&!stepCompactDebris(compactDebrisStepPhase)){run_.effectsSucceeded=false;return {};}
     if(debrisStepDispatch_)for(unsigned i=0;i<debrisStepOrder_.size();++i){
         const auto key=debrisStepOrder_.handle(i);
         const auto* record=debrisInstances_?debrisInstances_->find(key):nullptr;
@@ -4426,6 +4416,34 @@ bool GameplayWorld::beginCompactTimeStop(int publishedX,int publishedY){
     if(!ok||!run_.effectsSucceeded)return run_.effectsSucceeded=false;
     run_.timeStopped=stopped();
     return true;
+}
+
+bool GameplayWorld::stepCompactDebris(decltype(compactDebris_)::Phase phase){
+    // Sprite 598's margins, looked up once for the whole pass.
+    const auto mask=downwell::contactSpriteBounds(598);
+    if(!downwell::CurrencyCollisionBounds::maskQ16Admitted(mask))return run_.effectsSucceeded=false;
+    const bool ok=compactDebris_.stepBoxed(phase,enemyRandom_,
+        [this](auto,const downwell::DebrisParticle& d,bool& frozen){ // !TimeStopBound, mask 598
+            if(!stopped()){frozen=false;return true;}
+            frozen=!timeStopBound(598,d.pixelX(),d.pixelY());return true;
+        },
+        [this,&mask](std::int32_t x,std::int32_t y,bool& hit){
+            downwell::ContactBounds bounds;
+            if(!run_.effectsSucceeded||!downwell::CurrencyCollisionBounds::calculateMaskQ16(mask,x,y,bounds))
+                return run_.effectsSucceeded=false;
+            return solidContact(bounds,true,hit);
+        },
+        [this,&mask](std::int32_t left,std::int32_t top,std::int32_t right,std::int32_t bottom,bool& touched){
+            // The mask's bounds grow with the position, as the shards' box
+            // (stepTimeShards): every probe's mask lies in this union.
+            downwell::ContactBounds first,last;
+            if(!run_.effectsSucceeded||!downwell::CurrencyCollisionBounds::calculateMaskQ16(mask,left,top,first)||
+               !downwell::CurrencyCollisionBounds::calculateMaskQ16(mask,right,bottom,last))
+                return run_.effectsSucceeded=false;
+            first.right=last.right;first.bottom=last.bottom;
+            return solidContact(first,true,touched);
+        });
+    return (ok&&run_.effectsSucceeded)||(run_.effectsSucceeded=false);
 }
 
 bool GameplayWorld::stepTimeShards(decltype(timeStop_.shards)::Phase phase){

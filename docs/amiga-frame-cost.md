@@ -3536,6 +3536,23 @@ against the plain census; traces of 1303–1305 and 6122–6124).
   step's shadow); one shade blit per enemy instead of one per touched
   rectangle (about 0.1 ms a shade).
 
+## Debris probe box (W3.24)
+
+A trace of world-one updates 5995-5997 (8 compact debris pieces alive,
+a1200-4m) prices the debris step at 4.0 ms an update: 7,181 cycles a piece,
+most of it 25 `solidContact` calls at about 1,900 cycles. Like the time
+shards' W1.41 box, `DebrisParticle::step` now asks one meeting over the
+union of an unobstructed Step's three probe masks (sprite 598's bounds grow
+with the position) and asks no probe when it touches nothing; debris a floor
+stopped last Step asks the probes directly. The per-probe Step stays as the
+oracle: `tests/core/DebrisParticleTest.cpp` steps both bit for bit (10,515
+boxes, 9,172 clear; 25,553 queries instead of 42,554), and the 14 host route
+replays give the same draws and sounds. On the world-one census the step
+part falls 1.8 ms on updates with 8 debris, 1.6 with 6, 0.9 with 4 and 0.3
+with 2; the gameplay mean goes 32.35 to 32.33 ms and every class's worst
+falls. Falling gems (`GemMotion`'s two point probes) cost 1.3 ms on these
+updates, under the 3 ms owner limit, and keep their probes.
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.

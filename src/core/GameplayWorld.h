@@ -3450,6 +3450,7 @@ private:
     bool timeStopBound(const downwell::ContactBounds& bounds,int x)const;
     bool timeStopBound(int sprite,int x,int y)const;
     bool beginCompactTimeStop(int publishedX,int publishedY);
+    bool stepCompactDebris(decltype(compactDebris_)::Phase phase);
     bool stepTimeShards(decltype(timeStop_.shards)::Phase phase);
     using TimeChangePhase=decltype(timeStop_.changes.beginPhase());
     using TimeShardPhase=decltype(timeStop_.shards.beginPhase());

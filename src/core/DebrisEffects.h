@@ -183,6 +183,20 @@ public:
         }
         return retireRequested(lifecycle);
     }
+    // W3.24: the compact debris with one box query for an unobstructed Step
+    // (DebrisParticle::step's Region).
+    template<class Random,class Stopped,class Meeting,class Region>
+    bool stepBoxed(Phase phase,Random& random,Stopped stopped,Meeting meeting,Region region){
+        if(!good_)return false;
+        for(unsigned i=0;i<count_;++i){auto& s=slots_[order_[i]];
+            if(s.handle>phase.newest||s.effect.destroyRequested)continue;
+            bool frozen=false;
+            if(!stopped(s.handle,static_cast<const Effect&>(s.effect),frozen)||
+               !s.effect.step(frozen,random,[&](auto x,auto y,bool& hit){return meeting(x,y,hit);},
+                   [](auto,auto){return true;},region)){good_=false;return false;}
+        }
+        return retireRequested();
+    }
     template<class Random,class Stopped,class Meeting,class Lifecycle=NoLifecycle>
     bool step(Phase phase,Random& random,Stopped stopped,Meeting meeting,Lifecycle&& lifecycle={}){
         return stepPublished(phase,random,stopped,meeting,

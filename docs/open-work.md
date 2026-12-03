@@ -398,17 +398,6 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     68020 code. Whether 1/1280 can become Q16 depends on the VM rounding
     in `FixedCollisionRoundingVerification.h`. `IntegerReal`
     (`SmokeTrig.h`) wraps binary64 for one oracle.
-24. **W3.24 The probe box for debris and gems.** W1.41 asks a falling
-    time shard's three unobstructed probes as one meeting over their box
-    (`TimeShardParticle::step`'s Region): the mask's bounds grow with the
-    position, so a box that touches nothing proves every probe clear, with
-    the same answers, states and RNG draws. `DebrisParticle` (370, mask 598,
-    Q16 like the shards) asks the same probes one by one; `GemMotion`'s two
-    point probes (x then y, the second at the first's outcome) could share
-    one box over x..x+vx and y..y+vy+4. Take it under the working rules'
-    3 ms owner limit, from a census or trace of updates with many debris or
-    falling gems (box bursts, `Scattered16`); verify with
-    `make verify-cross-replay`.
 27. **W3.27 Time shards leaving a side room (from W1.41).** Route
     `world-one`, updates 1480-1484 (`ROUTE_TRACE=1480
     ROUTE_TRACE_FIELDS=15`; at 16 fields the capture's field 16 traces
