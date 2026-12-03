@@ -404,6 +404,32 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     68020 code. Whether 1/1280 can become Q16 depends on the VM rounding
     in `FixedCollisionRoundingVerification.h`. `IntegerReal`
     (`SmokeTrig.h`) wraps binary64 for one oracle.
+24. **W3.24 The probe box for debris and gems.** W1.41 asks a falling
+    time shard's three unobstructed probes as one meeting over their box
+    (`TimeShardParticle::step`'s Region): the mask's bounds grow with the
+    position, so a box that touches nothing proves every probe clear, with
+    the same answers, states and RNG draws. `DebrisParticle` (370, mask 598,
+    Q16 like the shards) asks the same probes one by one; `GemMotion`'s two
+    point probes (x then y, the second at the first's outcome) could share
+    one box over x..x+vx and y..y+vy+4. Take it under the working rules'
+    3 ms owner limit, from a census or trace of updates with many debris or
+    falling gems (box bursts, `Scattered16`); verify with
+    `make verify-cross-replay`.
+25. **W3.25 The HUD through the clear and upgrade handoffs** (reported
+    3.12.2026). After a level ends the screen goes blank briefly before
+    LEVEL CLEARED, and again after CHOOSE UPGRADE before the next level
+    starts. The HUD should stay up through both handoffs, as it does on the
+    clear screen itself since W1.44. Judge by the transition's total
+    latency and visible stalls, like the other handoffs (W3.13).
+26. **W3.26 Holes in the HUD's well edges** (reported 3.12.2026,
+    `FS-UAE_Full_261203-1120_00.png`, on the upgrade screen). Both of the
+    HUD's white well-edge lines are missing over the same band of about
+    eight display lines (screen rows 32-48 of the doubled capture), level
+    with the health bar and the gem counter. Something clears or redraws a
+    HUD band that includes the edges. Suspect first the health and currency
+    redraws the clear scene gained in W1.44, then check whether gameplay can
+    do the same; find the writer, keep the edge columns intact and add the
+    edges to a pixel check.
 18. **W3.18 Re-audit and lock in.** Repeat the census on the target, with
     every active-gameplay update within 20 ms. Commit the results to the
     audit, and turn the cadences into regression ceilings: the quiet fall
