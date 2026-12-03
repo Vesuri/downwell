@@ -1077,6 +1077,65 @@ int main(int argc, char** argv) {
     }
     require(smallComparisons > 10000 && wideRows > 100, "small asset oracle covers one- and two-word rows");
     std::cout << smallComparisons << " small asset scalar comparisons\n";
+    // W3.12: wide assets (source rows over two words) without the blitter,
+    // as the Fast RAM scratch layers draw them, through the word loop:
+    // shifted, left-negative and right-clipped anchors, a clip rectangle,
+    // the ring wrap and the HUD layer, against the same scalar oracle.
+    unsigned wideComparisons = 0;
+    for (unsigned i = 0; i < records; ++i) {
+        const auto* r = gamePack.data() + 20 + i * 24;
+        const int width = word(r+8), height = word(r+10), stride = word(r+12)/8;
+        if (width <= 32 || !height || (stride & 1)) continue;
+        const int ox = static_cast<short>(word(r+4)), oy = static_cast<short>(word(r+6));
+        const auto* data = gamePack.data() + (word(r+16)*65536u + word(r+18));
+        const int shift = int(i % 16);
+        for (int place = 0; place < 4; ++place)
+            for (int clipped = 0; clipped < 2; ++clipped) {
+                const bool hud = place == 3;
+                const unsigned origin = place == 2 ? downwellGameRingHeight - 3u : 311u;
+                std::fill(actualGame.begin(), actualGame.end(), 0x5a);
+                std::fill(actualHud.begin(), actualHud.end(), 0xa5);
+                expectedGame = actualGame; expectedHud = actualHud;
+                amigaRendererInit(&actualRenderer, actualGame.data(), actualHud.data());
+                amigaRendererSetGameOrigin(&actualRenderer, origin);
+                const int x = place == 1 ? ox - width/2 + shift - 8 :
+                              place == 2 ? downwellVisibleWidth - width/2 + shift : 110 + shift;
+                const int y = place == 2 ? 2 + oy : 20 + shift;
+                const int cx = clipped ? x - ox + 5 : 0, cy = clipped ? y - oy + 1 : 0;
+                const int cw = clipped ? width - 9 : downwellVisibleWidth, ch = clipped ? (height + 1) / 2 : downwellDisplayHeight;
+                amigaRendererSetClipRect(&actualRenderer, cx, cy, cw, ch);
+                if (hud) actualRenderer.target = actualRenderer.hud; // the clip selects the game layer
+                amigaRendererDrawAsset(&actualRenderer, gamePack.data(), gamePack.data()+gamePack.size(),
+                    word(r), word(r+2), x, y, 0);
+                auto& expected = hud ? expectedHud : expectedGame;
+                const unsigned planeBytes = hud ? downwellPlaneBytes : downwellGameRingPlaneBytes;
+                for (int sy = 0; sy < height; ++sy)
+                    for (int sx = 0; sx < width; ++sx) {
+                        const int dx = x-ox+sx, dy = y-oy+sy;
+                        if (dx < cx || dx >= cx+cw || dy < cy || dy >= cy+ch ||
+                            dx < 0 || dx >= downwellVisibleWidth || dy < 0 || dy >= downwellDisplayHeight) continue;
+                        const unsigned bit = 0x80u >> (sx&7);
+                        const unsigned offset = sy*stride + sx/8;
+                        const unsigned pen = ((data[offset]&bit) ? 1 : 0) |
+                            ((data[offset+stride*height]&bit) ? 2 : 0);
+                        if (!pen) continue;
+                        const unsigned row = hud ? unsigned(dy) : (origin+dy)%downwellGameRingHeight;
+                        for (unsigned plane = 0; plane < 2; ++plane) {
+                            auto& dest = expected[plane*planeBytes + row*downwellBytesPerPlaneLine + dx/8];
+                            const unsigned mask = 0x80u >> (dx&7);
+                            dest = (dest & ~mask) | ((pen&(1u<<plane)) ? mask : 0);
+                        }
+                    }
+                if (actualGame != expectedGame || actualHud != expectedHud) {
+                    std::cerr << "wide asset " << word(r) << ":" << word(r+2) << " place " << place
+                              << " clipped " << clipped << " " << width << "x" << height << " stride " << stride << "\n";
+                    require(false, "wide asset word composition matches the scalar oracle");
+                }
+                ++wideComparisons;
+            }
+    }
+    require(wideComparisons > 100, "wide asset oracle covers the blitter-less word loop");
+    std::cout << wideComparisons << " wide asset scalar comparisons\n";
     // Bordered font-2 glyphs: the single prepared write against the source's
     // four pen-0 neighbour passes and the pen fill, over a patterned target,
     // at every pen, across both edges, the clip rectangle and the ring wrap.

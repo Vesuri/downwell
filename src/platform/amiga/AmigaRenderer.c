@@ -275,9 +275,12 @@ static void drawAssetNormal(AmigaRenderer* renderer,
        Resolve the circular row once, then advance/wrap pointers; no per-byte
        ring arithmetic or blitter setup is needed for a short exposed strip.
        One-word assets (hitWallFx's 30-row frames) take it at any height:
-       a row costs a few word writes, less than two drained masked blits. */
-    if (width <= 32 &&
-        (!renderer->blitterEnabled || lastY-firstY <= 24 || planeBytes == 2) && !(planeBytes & 1)) {
+       a row costs a few word writes, less than two drained masked blits.
+       W3.12: without the blitter (the Fast RAM scratch layers) wide assets
+       take its word loop too, not the byte loop below: the open shop
+       menu's whole-box redraws cost about 120 ms an update that way. */
+    if (((width <= 32 && (lastY-firstY <= 24 || planeBytes == 2)) || !renderer->blitterEnabled) &&
+        !(planeBytes & 1)) {
         const int firstWord = clipLeft >> 4, lastWord = (clipRight-1) >> 4;
         const UWORD firstMask = (UWORD)(0xffffu >> (clipLeft & 15));
         const UWORD lastMask = (UWORD)(0xffffu << (15 - ((clipRight-1) & 15)));
