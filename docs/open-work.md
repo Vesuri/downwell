@@ -301,10 +301,11 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     - The open shop menu's whole-box redraws: while the cursor wobbles
       (`cursorWobbleX` moves the arrow and every text line) the changed
       union is the whole box, so each update recomposes it in the Fast RAM
-      scratch with the CPU. Wide assets now take the word loop (about 62 ms
-      off each), but these updates still cost 88-106 ms (world-one route
-      4608-4622, 4714-4719, 4767-4774, 6824-6831, 6923-6928, 6976-6990),
-      the census `shop` part about 60 ms; runs like 4775-4779 cost 24 ms.
+      scratch with the CPU. Wide assets take the word loop, outlined text one
+      pass and the scratch copies longwords (about 72 ms off each), but
+      these updates still cost 82-96 ms (world-one route 4608-4622,
+      4714-4719, 4767-4774, 6824-6831, 6923-6928, 6976-6990), the census
+      `shop` part about 52 ms; runs like 4775-4779 cost 23 ms.
       Measure the menu's own stages (the command list and its bounds, the
       first scratch copy, the fill and asset draws, the HUD overlay
       callback, the copy back) and remove the redundant ones: for example

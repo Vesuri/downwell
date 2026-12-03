@@ -1,6 +1,7 @@
 #ifndef DOWNWELL_AMIGA_HUD_SCRATCH_H
 #define DOWNWELL_AMIGA_HUD_SCRATCH_H
 #include "AmigaRenderer.h"
+#include "AmigaMemoryCopy.h"
 
 // W1.26, W1.28: overlays that repaint part of the fixed HUD layer (PF2)
 // every few frames compose the change in a scratch copy of the layer and then
@@ -36,7 +37,8 @@ struct AmigaHudScratch {
                     continue;
                 }
                 t[first] = UBYTE((t[first] & ~firstMask) | (f[first] & firstMask));
-                for (unsigned b = first + 1; b < last; ++b) t[b] = f[b];
+                // Both layers share the row offsets: longword moves (W3.12).
+                if (last > first + 1) downwellMemoryCopy(t + first + 1, f + first + 1, last - first - 1);
                 t[last] = UBYTE((t[last] & ~lastMask) | (f[last] & lastMask));
             }
     }

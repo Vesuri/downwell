@@ -201,6 +201,17 @@ void amigaRendererDrawAssetPen(AmigaRenderer* renderer,
                                int anchorX, int anchorY, int flipX,
                                unsigned pen);
 /*
+ * W3.12: the shop menu's outlined text in one pass: the same pixels as
+ * amigaRendererDrawAssetPen with pen 3 at (x+1, y), (x-1, y), (x, y+1) and
+ * (x, y-1), then with fillPen at (x, y), all under the current clip. Returns
+ * zero, drawing nothing, when the asset is missing, has an odd row stride
+ * or the target is the game ring (callers then draw the five passes).
+ */
+int amigaRendererDrawAssetOutlined(AmigaRenderer* renderer,
+                                   const UBYTE* pack, const UBYTE* packEnd,
+                                   UWORD sprite, UWORD frame,
+                                   int anchorX, int anchorY, unsigned fillPen);
+/*
  * Returns zero on an invalid asset, one when at least one sprite pixel can
  * appear inside the game playfield, and two when the valid sprite is wholly
  * clipped.  A clipped result still writes a hidden hardware-sprite record.

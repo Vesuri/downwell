@@ -1680,6 +1680,94 @@ void amigaRendererDrawAsset(AmigaRenderer* renderer,
     }
 }
 
+int amigaRendererDrawAssetOutlined(AmigaRenderer* renderer,
+                                   const UBYTE* pack, const UBYTE* packEnd,
+                                   UWORD sprite, UWORD frame,
+                                   int anchorX, int anchorY, unsigned fillPen) {
+    const UBYTE* record = findAsset(pack, packEnd, sprite, frame);
+    const UBYTE* data;
+    int width, height, planeBytes, left, top;
+    int clipLeft, clipTop, clipRight, clipBottom, firstWord, lastWord, y;
+    ULONG sourcePlaneBytes;
+    UWORD firstMask, lastMask;
+    const UWORD fillLow = fillPen & 1 ? 0xffffu : 0, fillHigh = fillPen & 2 ? 0xffffu : 0;
+    if (!record || renderer->target == renderer->game)
+        return 0;
+    width = readWord(record + 8);
+    height = readWord(record + 10);
+    planeBytes = readWord(record + 12) >> 3;
+    if (!width || !height || (planeBytes & 1))
+        return 0;
+    data = pack + readLong(record + 16);
+    if (data < pack || data + readLong(record + 20) > packEnd)
+        return 0;
+    left = anchorX - (WORD)readWord(record + 4);
+    top = anchorY - (WORD)readWord(record + 6);
+    sourcePlaneBytes = (ULONG)(UWORD)planeBytes * (UWORD)height;
+    /* The outline reaches one pixel past the asset on every side. */
+    clipLeft = renderer->clipX;
+    clipTop = renderer->clipY;
+    clipRight = renderer->clipX + renderer->clipWidth;
+    clipBottom = renderer->clipY + renderer->clipHeight;
+    if (clipLeft < 0) clipLeft = 0;
+    if (clipTop < 0) clipTop = 0;
+    if (clipRight > downwellVisibleWidth) clipRight = downwellVisibleWidth;
+    if (clipBottom > downwellDisplayHeight) clipBottom = downwellDisplayHeight;
+    if (clipLeft < left - 1) clipLeft = left - 1;
+    if (clipTop < top - 1) clipTop = top - 1;
+    if (clipRight > left + width + 1) clipRight = left + width + 1;
+    if (clipBottom > top + height + 1) clipBottom = top + height + 1;
+    if (clipLeft >= clipRight || clipTop >= clipBottom)
+        return 1;
+    firstWord = clipLeft >> 4;
+    lastWord = (clipRight - 1) >> 4;
+    firstMask = (UWORD)(0xffffu >> (clipLeft & 15));
+    lastMask = (UWORD)(0xffffu << (15 - ((clipRight - 1) & 15)));
+    for (y = clipTop; y < clipBottom; ++y) {
+        const int row = y - top;
+        /* Source rows row-1, row and row+1; a missing row is empty. */
+        const UBYTE* above = row - 1 >= 0 && row - 1 < height ? data + (ULONG)(UWORD)(row - 1) * (UWORD)planeBytes : 0;
+        const UBYTE* centre = row >= 0 && row < height ? data + (ULONG)(UWORD)row * (UWORD)planeBytes : 0;
+        const UBYTE* below = row + 1 < height && row + 1 >= 0 ? data + (ULONG)(UWORD)(row + 1) * (UWORD)planeBytes : 0;
+        UBYTE* targetRow = renderer->target + (ULONG)(UWORD)y * downwellBytesPerPlaneLine;
+        int word;
+        for (word = firstWord; word <= lastWord; ++word) {
+            const int x = word * 16 - left;
+            UWORD c = 0, around = 0, mask;
+            UBYTE* target = targetRow + word * 2;
+            if (centre) {
+                c = (UWORD)(sourceSpanWord(centre, planeBytes, x) |
+                            sourceSpanWord(centre + sourcePlaneBytes, planeBytes, x));
+                /* Drawn at x+1 a source pixel lands one to the right; at x-1
+                   one to the left. */
+                around = (UWORD)(sourceSpanWord(centre, planeBytes, x - 1) |
+                                 sourceSpanWord(centre + sourcePlaneBytes, planeBytes, x - 1) |
+                                 sourceSpanWord(centre, planeBytes, x + 1) |
+                                 sourceSpanWord(centre + sourcePlaneBytes, planeBytes, x + 1));
+            }
+            if (above)
+                around |= (UWORD)(sourceSpanWord(above, planeBytes, x) |
+                                  sourceSpanWord(above + sourcePlaneBytes, planeBytes, x));
+            if (below)
+                around |= (UWORD)(sourceSpanWord(below, planeBytes, x) |
+                                  sourceSpanWord(below + sourcePlaneBytes, planeBytes, x));
+            mask = (UWORD)(c | around);
+            if (word == firstWord) mask &= firstMask;
+            if (word == lastWord) mask &= lastMask;
+            if (!mask) continue;
+            {
+                /* The outline is pen 3 in both planes; the fill wins. */
+                const UWORD low = (UWORD)(((UWORD)~c) | (c & fillLow));
+                const UWORD high = (UWORD)(((UWORD)~c) | (c & fillHigh));
+                writeWord(target, (UWORD)((readWord(target) & (UWORD)~mask) | (low & mask)));
+                writeWord(target + downwellPlaneBytes,
+                    (UWORD)((readWord(target + downwellPlaneBytes) & (UWORD)~mask) | (high & mask)));
+            }
+        }
+    }
+    return 1;
+}
+
 void amigaRendererDrawAssetPen(AmigaRenderer* renderer,
                                const UBYTE* pack, const UBYTE* packEnd,
                                UWORD sprite, UWORD frame,

@@ -1136,6 +1136,59 @@ int main(int argc, char** argv) {
     }
     require(wideComparisons > 100, "wide asset oracle covers the blitter-less word loop");
     std::cout << wideComparisons << " wide asset scalar comparisons\n";
+    // W3.12: the one-pass outlined draw against drawShopMenuText's five
+    // DrawAssetPen passes, for the shop bank's text masks and the game
+    // pack's even-stride assets, on the HUD layer, shifted and clipped.
+    {
+        std::ifstream shopFile("generated/amiga-shop.dwap", std::ios::binary);
+        std::vector<UBYTE> shopBank((std::istreambuf_iterator<char>(shopFile)), {});
+        require(!shopBank.empty(), "offline shop bank exists");
+        unsigned outlinedComparisons = 0, outlinedText = 0;
+        const std::vector<UBYTE>* banks[2] = {&shopBank, &gamePack};
+        for (const auto* bank : banks) {
+            const UBYTE* pack = bank->data();
+            const unsigned count = (unsigned(pack[8])<<24)|(unsigned(pack[9])<<16)|(unsigned(pack[10])<<8)|pack[11];
+            const unsigned recordsAt = word(pack+6);
+            for (unsigned i = 0; i < count; ++i) {
+                const auto* r = pack + recordsAt + i * 24;
+                const int width = word(r+8), height = word(r+10), stride = word(r+12)/8;
+                if (!width || !height || (stride & 1)) continue;
+                if (bank == &gamePack && i % 7) continue; // a sample of the game pack
+                outlinedText += word(r) >= 65410;
+                const int ox = static_cast<short>(word(r+4)), oy = static_cast<short>(word(r+6));
+                for (int place = 0; place < 3; ++place)
+                    for (int clipped = 0; clipped < 2; ++clipped)
+                        for (unsigned pen = 1; pen <= 2; ++pen) {
+                            const int x = place == 0 ? 110 + int(i % 16) : place == 1 ? ox - width/2 :
+                                          downwellVisibleWidth - width/2;
+                            const int y = place == 0 ? 30 + int(i % 9) : place == 1 ? oy : downwellDisplayHeight - height/2;
+                            const int cx = clipped ? x - ox + 2 : 0, cy = clipped ? y - oy + 1 : 0;
+                            const int cw = clipped ? (width > 6 ? width - 5 : 1) : downwellVisibleWidth;
+                            const int ch = clipped ? (height + 1) / 2 : downwellDisplayHeight;
+                            for (unsigned k = 0; k < actualHud.size(); ++k) actualHud[k] = expectedHud[k] = UBYTE(k * 29 + 7);
+                            AmigaRenderer a, e;
+                            amigaRendererInit(&a, actualGame.data(), actualHud.data());
+                            amigaRendererInit(&e, expectedGame.data(), expectedHud.data());
+                            amigaRendererSetClipRect(&a, cx, cy, cw, ch); a.target = a.hud;
+                            amigaRendererSetClipRect(&e, cx, cy, cw, ch); e.target = e.hud;
+                            require(amigaRendererDrawAssetOutlined(&a, pack, pack + bank->size(), word(r), word(r+2), x, y, pen),
+                                    "outlined draw takes every even-stride asset");
+                            const int dx[5] = {1, -1, 0, 0, 0}, dy[5] = {0, 0, 1, -1, 0};
+                            for (unsigned pass = 0; pass < 5; ++pass)
+                                amigaRendererDrawAssetPen(&e, pack, pack + bank->size(), word(r), word(r+2),
+                                    x + dx[pass], y + dy[pass], 0, pass == 4 ? pen : 3);
+                            if (actualHud != expectedHud) {
+                                std::cerr << "outlined asset " << word(r) << ":" << word(r+2) << " place " << place
+                                          << " clipped " << clipped << " pen " << pen << "\n";
+                                require(false, "outlined draw matches the five pen passes");
+                            }
+                            ++outlinedComparisons;
+                        }
+            }
+        }
+        require(outlinedText > 5 && outlinedComparisons > 1000, "outlined oracle covers the shop text masks");
+        std::cout << outlinedComparisons << " outlined asset comparisons (" << outlinedText << " text masks)\n";
+    }
     // Bordered font-2 glyphs: the single prepared write against the source's
     // four pen-0 neighbour passes and the pen fill, over a patterned target,
     // at every pen, across both edges, the clip rectangle and the ring wrap.

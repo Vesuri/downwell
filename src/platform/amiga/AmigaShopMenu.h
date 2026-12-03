@@ -24,6 +24,17 @@ struct AmigaShopMenu {
     // Retires queued blits before the CPU copies a composed scratch over the HUD.
     void (*retireBlits)() = nullptr;
     void reset() { previousCount = count = 0; valid = true; hudDirty = false; }
+    bool outlined(unsigned i) const {
+        if (i + 4 >= count) return false;
+        const Command* c = current + i;
+        const int x = c[4].x, y = c[4].y;
+        static const int dx[4] = {1, -1, 0, 0}, dy[4] = {0, 0, 1, -1};
+        if (!c[4].pen) return false;
+        for (unsigned k = 0; k < 4; ++k)
+            if (c[k].id != c[4].id || c[k].frame != c[4].frame || c[k].pen != 3 ||
+                c[k].x != x + dx[k] || c[k].y != y + dy[k]) return false;
+        return true;
+    }
     // Well columns [left, right) of rows [top, bottom) changed under the menu
     // (the overlay's art moved): recompose them on the next draw.
     void invalidate(int left,int top,int right,int bottom) {
@@ -96,6 +107,11 @@ struct AmigaShopMenu {
             amigaRendererFillRect(to, downwellPlayfieldX + left, top, right-left, bottom-top, 0);
             for (unsigned i = 0; i < count; ++i) {
                 const auto& c = current[i];
+                // W3.12: drawShopMenuText's outlined string (pen 3 at x+1,
+                // x-1, y+1 and y-1, then the fill at x, y) in one pass.
+                if (outlined(i) && amigaRendererDrawAssetOutlined(to, pack, end, current[i+4].id,
+                        current[i+4].frame, downwellPlayfieldX+current[i+4].x, current[i+4].y,
+                        current[i+4].pen)) { i += 4; continue; }
                 if (c.pen) amigaRendererDrawAssetPen(to, pack, end, c.id, c.frame,
                     downwellPlayfieldX+c.x, c.y, 0, c.pen);
                 else amigaRendererDrawAsset(to, pack, end, c.id, c.frame,
