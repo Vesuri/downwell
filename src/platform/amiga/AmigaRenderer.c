@@ -716,11 +716,12 @@ void amigaRendererCacheHudColumns(UWORD* cache, const UBYTE* source, unsigned fi
 
 void amigaRendererApplyHudColumns(AmigaRenderer* renderer, const UWORD* cache,
     unsigned firstWord, unsigned words, int shiftY, int top, int bottom, int masked) {
-    int y, word;
-    UWORD clips[3];
+    int y, word, i, active = 0;
+    UWORD clips[4];
+    unsigned char used[4]; /* the words a clip admits: an empty one costs nothing per row */
     const UWORD* source;
     UBYTE* targetRow;
-    if (words > 3) return;
+    if (words > 4) return;
     if (top < renderer->clipY) top = renderer->clipY;
     if (bottom > renderer->clipY + renderer->clipHeight) bottom = renderer->clipY + renderer->clipHeight;
     if (top < shiftY) top = shiftY;
@@ -734,13 +735,17 @@ void amigaRendererApplyHudColumns(AmigaRenderer* renderer, const UWORD* cache,
         if (right > 16) right = 16;
         clips[word] = left >= right || x >= downwellVisibleWidth ? 0 :
             (UWORD)((0xffffu >> left) & (0xffffu << (16-right)));
+        if (clips[word]) used[active++] = (unsigned char)word;
     }
-    source = cache + (ULONG)(UWORD)(top-shiftY)*(UWORD)(words*2); /* <284 and <=6 whenever a row is written */
+    if (!active) return;
+    source = cache + (ULONG)(UWORD)(top-shiftY)*(UWORD)(words*2); /* <284 and <=8 whenever a row is written */
     targetRow = renderer->hud + top*downwellBytesPerPlaneLine + firstWord*2;
     for (y = top; y < bottom; ++y) {
-        for (word = 0; word < (int)words; ++word) {
-            UWORD mask = clips[word];
+        for (i = 0; i < active; ++i) {
+            UWORD mask;
             UBYTE* target;
+            word = used[i];
+            mask = clips[word];
             if (masked) mask &= source[word] | source[words+word];
             if (!mask) continue;
             target = targetRow + word*2;

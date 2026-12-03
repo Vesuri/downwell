@@ -366,7 +366,16 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     items are done: every hot spot, the working rules' 1 ms and 3 ms limits
     lifted. First the BOB word compositor (`drawAssetNormal`, about 3,100
     cycles a BOB, 6.3 ms at the pooled over-budget updates).
-23. **W3.23 binary32 in core (follow-up of W3.20, not decided).** The
+23. **W3.23 binary32 in core (follow-up of W3.20; decided 3.12.2026:
+    Q16, speed before exactness).** Image phases and speeds become Q16
+    counters; animation boundaries may land one update from the VM's
+    (0.2 and 0.4 speeds lag at every fifth update, 0.15 at every
+    twentieth). The game logic must not break: the host and native route
+    tapes (world-one, hard mode, the upgrade routes) still reach the same
+    outcomes, deaths, clears and Retry; every frame-driven event still
+    fires; the cross-replay and state oracles are re-pinned with the
+    divergence explained, not loosened blindly. Take it owner by owner from
+    the census (the time shards' animation first, about 0.6 ms). The
     shipping world links no binary64 since 28.11.2026, but positions, image
     speeds and animation phases still narrow through `RunnerImageValue`
     (binary32) to match the VM; converting them to Q16 is the follow-up
