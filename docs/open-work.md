@@ -390,7 +390,8 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     outcomes, deaths, clears and Retry; every frame-driven event still
     fires; the cross-replay and state oracles are re-pinned with the
     divergence explained, not loosened blindly. Take it owner by owner from
-    the census (the time shards' animation first, about 0.6 ms). The
+    the census; the compact time shards' animation is Q16 since 3.12.2026
+    (their VM form `TimeShardAnimation` stays the oracle). The
     shipping world links no binary64 since 28.11.2026, but positions, image
     speeds and animation phases still narrow through `RunnerImageValue`
     (binary32) to match the VM; converting them to Q16 is the follow-up
@@ -435,7 +436,7 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     | Step, the region and meeting lambdas | 0.59 | |
     | Step, the mask bounds (36 calls) | 0.50 | 196 cycles, two per box |
     | Step, the slot loop, eligibility, view test and retirement | 0.66 | |
-    | Animation (`advanceImage`, binary32 timeline) | 0.85 | about 630 cycles a shard |
+    | Animation (`advanceImage`, Q16 since W3.23) | 0.85 before | about 630 cycles a shard with the binary32 timeline |
     | Alarms (one pass) | 0.53 | |
     | Collision with the player | 0.13 | |
     | Collection (`drawCompactRoomEffects`) | 1.29 | about 950 cycles a shard |

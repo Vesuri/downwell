@@ -1,7 +1,6 @@
 #ifndef DOWNWELL_CORE_TIME_SHARD_PARTICLE_H
 #define DOWNWELL_CORE_TIME_SHARD_PARTICLE_H
 #include "TimeShardBirth.h"
-#include "EffectSequenceAnimation.h"
 #include "FixedPoint.h"
 #include "Binary32Timeline.h"
 #include "AlarmBank.h"
@@ -24,9 +23,12 @@ struct TimeShardParticle {
     static constexpr bool fixedPoint=true;
     WholePixel x,y;
     std::int32_t x16=0,y16=0,xsp=0,ysp=0; // Q16
-    RunnerImageValue imageSpeed{},imageIndex{},timeline{},savedSpeed{};
-    std::int32_t frame27=0; // the timeline once timed (Q27)
-    bool timed=false;
+    // W3.23: image_speed, its saved rate and image_index in Q16 (decided
+    // 3.12.2026: speed before exactness). 0.3 and 0.1 round to 19661 and
+    // 6554, so a frame boundary may land one update from the VM's binary32
+    // timeline; nothing reads the phase but the Draw (no Animation End).
+    std::int32_t imageSpeed=0,savedSpeed=0,imageIndex=0;
+    static constexpr std::int32_t frames=6*65536;
     int alarm0=0,alarm1=40,alarm2=30,shardLimit=20,dflash=-1;
     bool disappearing=false,noTouch=true,destroyRequested=false;
     // Q16 constants: gravity 0.08 and 0.1, the -1 threshold, wall bounce 0.7,
@@ -48,10 +50,12 @@ struct TimeShardParticle {
         if(!place(px,py)||!birth.create(px,py,lowSpec,random)||
            x.v< -(1<<14)||x.v>=(1<<14)||y.v< -(1<<14)||y.v>=(1<<14))return false;
         Fixed16 vx,vy;
+        RunnerImageValue saved;
         if(!Fixed16::fromBinary64(birth.xsp,vx)||!Fixed16::fromBinary64(birth.ysp,vy)||
-           !savedSpeed.assign(birth.savedSpeed))return false;
+           !saved.assign(birth.savedSpeed)||!q16(saved.bits,savedSpeed)||
+           !q16(birth.imageSpeed.bits,imageSpeed)||!q16(birth.imageIndex.bits,imageIndex)||
+           imageIndex<0||imageIndex>=7*65536)return false;
         x16=x.v*65536;y16=y.v*65536;xsp=vx.v;ysp=vy.v;
-        imageSpeed=birth.imageSpeed;imageIndex=birth.imageIndex;timeline={};timed=false;frame27=0;
         alarm0=birth.alarm0;alarm1=birth.alarm1;alarm2=birth.alarm2;
         shardLimit=birth.shardLimit;dflash=birth.dflash;
         disappearing=birth.disappearing;noTouch=birth.noTouch;destroyRequested=false;
@@ -59,43 +63,41 @@ struct TimeShardParticle {
     }
     // TimeShardBirth::create on whole pixels with no binary64: the same RNG
     // draws in order (irandom(3) - 2, choose(7), choose(5), random(7) and the
-    // alarm), image_speed as the binary32 the table narrows to, and random(7)
-    // narrowed once to binary32 (7 * word / 2^32 is exact in binary64).
+    // alarm), image_speed in Q16, and random(7) as floor(7 * word / 2^16).
     template<class Random> bool createWhole(std::int32_t px,std::int32_t py,bool lowSpec,Random& random){
         if(px< -(1<<14)||px>=(1<<14)||py< -(1<<14)||py>=(1<<14))return false;
         x.v=px;y.v=py;x16=px*65536;y16=py*65536;
         xsp=(std::int32_t(random.irandomSmall(4))-2)*65536;
         ysp=timeShardVertical[random.chooseIndexSmall(7)]*65536;
         shardLimit=lowSpec?3:20;
-        // -0.5, -0.3, 0, 0.3, 0.5 narrowed to binary32.
-        static constexpr std::uint32_t rates[]={0xbf000000u,0xbe99999au,0,0x3e99999au,0x3f000000u};
-        savedSpeed=RunnerImageValue{rates[random.chooseIndexSmall(5)]};imageSpeed=savedSpeed;
-        imageIndex=RunnerImageValue{RunnerImageValue::randomSevenths(random.nextU32())};
+        // -0.5, -0.3, 0, 0.3, 0.5.
+        static constexpr std::int32_t rates[]={-32768,-19661,0,19661,32768};
+        savedSpeed=rates[random.chooseIndexSmall(5)];imageSpeed=savedSpeed;
+        const std::uint32_t word=random.nextU32();
+        imageIndex=std::int32_t((word>>16)*7u+(((word&0xffffu)*7u)>>16));
         alarm0=90+int(random.randomIntegerSmall(70));alarm1=40;alarm2=30;dflash=-1;
-        timeline={};timed=false;frame27=0;
         disappearing=false;noTouch=true;destroyRequested=false;
         return true;
     }
     // scrTimeShard's lengthdir velocity writes, after Create.
     void setVelocity(std::int32_t horizontal,std::int32_t vertical){xsp=horizontal;ysp=vertical;}
-    // TimeShardAnimation::advanceImage: the first advance reconciles
-    // Create's random(7) image_index through EffectSequenceAnimation; later
-    // advances add image_speed to the binary32 timeline in exact Q27.
+    // image_index += image_speed, wrapped into [0, 6): Create's random(7)
+    // may start it in [6, 7), which the first advance wraps as the VM's
+    // set-sequence-position does.
     bool advanceImage(){
         if(destroyRequested)return true;
-        constexpr std::int32_t frames=6;
-        std::int32_t rate27;bool exact=false;
-        if(timed&&(!Binary32Timeline::fromBits(imageSpeed.bits,rate27,exact)||!exact))timed=false;
-        if(!timed){
-            if(!EffectSequenceAnimation::advance(timeline,imageSpeed,frames,imageIndex))return false;
-            timed=Binary32Timeline::fromBits(timeline.bits,frame27,exact)&&exact&&frame27>=0&&
-                imageIndex.bits==(timeline.bits&0x7fffffffu);
-            return true;
-        }
-        if(rate27>frames*Binary32Timeline::one||rate27< -frames*Binary32Timeline::one)return false;
-        Binary32Timeline::advance(frame27,rate27,frames*Binary32Timeline::one);
-        timeline.bits=imageIndex.bits=Binary32Timeline::toBits(frame27);
+        imageIndex+=imageSpeed;
+        if(imageIndex>=frames)imageIndex-=frames;
+        else if(imageIndex<0)imageIndex+=frames;
         return true;
+    }
+    // Draw floors image_index; sprite 91 has six frames.
+    unsigned frame()const{return unsigned(imageIndex>>16)%6u;}
+    // A binary32 value (its bits) of magnitude below 16 in Q16, rounded.
+    static bool q16(std::uint32_t bits,std::int32_t& out){
+        std::int32_t q27;bool exact;
+        if(!Binary32Timeline::fromBits(bits,q27,exact))return false;
+        out=(q27+(std::int32_t(1)<<10))>>11;return true;
     }
     // TimeShardLifecycle's alarms and contact.
     void advanceAlarm(unsigned index){
@@ -154,7 +156,7 @@ struct TimeShardParticle {
             ysp+=ysp<fall?hardGravity:gravity;
             imageSpeed=savedSpeed;
         }else{
-            imageSpeed={};
+            imageSpeed=0;
             if(alarm0>0)++alarm0;
             if(alarm1>0)++alarm1;
         }
@@ -187,8 +189,9 @@ struct TimeShardParticle {
             // Both fractional bounds truncate to zero; the draws still happen.
             else ysp=std::int32_t(random.irandomSmall(0))*65536;
             xsp=Fixed16::scale(xsp,bounce);
-            static const std::uint32_t rates[]={0xbe99999au,0xbdcccccdu,0,0x3dcccccdu,0x3e99999au};
-            imageSpeed=RunnerImageValue{rates[random.chooseIndexSmall(5)]};
+            // -0.3, -0.1, 0, 0.1, 0.3.
+            static constexpr std::int32_t rates[]={-19661,-6554,0,6554,19661};
+            imageSpeed=rates[random.chooseIndexSmall(5)];
         }
         if(xsp>-creep&&xsp<creep)xsp=xsp>0?creep:xsp<0?-creep:0;
         x16+=xsp;y16+=ysp;

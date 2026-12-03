@@ -13,7 +13,10 @@
 // a burst from emitFixed beside emit (same RNG draws, velocities within
 // 1/256 pixel), then both stepped side by side in a walled pit while their
 // RNG streams agree. Published pixels stay within one, hits (which draw
-// RNG) rarely move and image_index (Q27 after the first advance) matches.
+// RNG) rarely move. W3.23: image_speed and image_index are Q16 (decided
+// 3.12.2026): the phase stays within a few Q16 units of the VM's binary32
+// timeline, so a drawn frame differs only where the VM's phase sits within
+// that distance of a frame boundary (one update early or late).
 static void checkAt(bool ok,int line){if(!ok){std::fprintf(stderr,"Time shard particle check failed at line %d\n",line);std::abort();}}
 #define check(ok) checkAt((ok),__LINE__)
 using N=downwell::MotionBinary64;
@@ -29,6 +32,13 @@ bool overlaps(const downwell::ContactBounds& b){
 }
 int pixel(downwell::RunnerImageValue v){std::int32_t n;checkAt(v.promoted().roundPixel(n),__LINE__);return int(n);}
 std::int32_t q16(N v){downwell::Fixed16 f;checkAt(downwell::Fixed16::fromBinary64(v,f),__LINE__);return f.v;}
+std::int32_t q16(downwell::RunnerImageValue v){std::int32_t q;checkAt(downwell::TimeShardParticle::q16(v.bits,q),__LINE__);return q;}
+// The circular distance of two Q16 phases on the six-frame timeline.
+std::int32_t phaseDistance(std::int32_t a,std::int32_t b){
+    std::int32_t d=std::abs(a-b)%downwell::TimeShardParticle::frames;
+    return std::min(d,downwell::TimeShardParticle::frames-d);
+}
+constexpr std::int32_t phaseTolerance=64; // Q16 units, about 1/1000 of a frame
 }
 int main(){
     {   // playerContact from signs against the binary64 speeds' form.
@@ -73,7 +83,8 @@ int main(){
             }
         std::printf("Q16 mask bounds: %u positions round as their edges do\n",checked);check(checked>=3*80*7);
     }
-    unsigned bursts=0,shards=0,steps=0,pixelDifferences=0,streamsParted=0,meetings=0,hits=0,timed=0;
+    unsigned bursts=0,shards=0,steps=0,pixelDifferences=0,streamsParted=0,meetings=0,hits=0,frameDifferences=0;
+    std::int32_t worstPhase=0;
     unsigned boxMeetings=0,boxQueries=0,boxClear=0; // W1.41: the same Steps with one box meeting
     std::int32_t worstVelocity=0;
     for(unsigned seed=0;seed<512;++seed){
@@ -107,7 +118,8 @@ int main(){
         for(unsigned i=0;i<3;++i){
             const std::int32_t dx=std::abs(q16(r[i]->xsp)-f[i]->xsp),dy=std::abs(q16(r[i]->ysp)-f[i]->ysp);
             worstVelocity=std::max(worstVelocity,std::max(dx,dy));
-            check(dx<=256&&dy<=256&&r[i]->alarm0==f[i]->alarm0&&r[i]->imageIndex.bits==f[i]->imageIndex.bits);
+            check(dx<=256&&dy<=256&&r[i]->alarm0==f[i]->alarm0&&
+                  std::abs(q16(r[i]->imageIndex)-f[i]->imageIndex)<=1&&q16(r[i]->imageSpeed)==f[i]->imageSpeed);
             ++shards;
         }
         // Step them side by side (one at a time keeps both RNG streams aligned).
@@ -145,23 +157,33 @@ int main(){
                     touched=overlaps(first);++boxQueries;boxClear+=!touched;return true;
                 }));
                 check(boxRandom.drawCount()==fixedRandom.drawCount()&&c.x16==b.x16&&c.y16==b.y16&&c.xsp==b.xsp&&
-                      c.ysp==b.ysp&&c.x.v==b.x.v&&c.y.v==b.y.v&&c.imageSpeed.bits==b.imageSpeed.bits&&
+                      c.ysp==b.ysp&&c.x.v==b.x.v&&c.y.v==b.y.v&&c.imageSpeed==b.imageSpeed&&c.imageIndex==b.imageIndex&&
                       c.destroyRequested==b.destroyRequested&&c.dflash==b.dflash);
                 if(referenceRandom.drawCount()!=fixedRandom.drawCount()){++streamsParted;i=3;break;}
-                ++steps;timed+=b.timed;
+                ++steps;
                 const int ax=pixel(a.x),ay=pixel(a.y);
                 check(std::abs(ax-b.x.v)<=1&&std::abs(ay-b.y.v)<=1);
                 pixelDifferences+=(ax!=b.x.v)+(ay!=b.y.v);
-                check(a.imageSpeed.bits==b.imageSpeed.bits&&a.imageIndex.bits==b.imageIndex.bits&&
+                const std::int32_t referencePhase=q16(a.imageIndex),phase=phaseDistance(referencePhase,b.imageIndex);
+                worstPhase=std::max(worstPhase,phase);
+                const unsigned referenceFrame=unsigned(referencePhase>>16)%6u;
+                if(referenceFrame!=b.frame()){
+                    ++frameDifferences;
+                    // Only at a boundary: the VM's phase is within the tolerance of one.
+                    check(phaseDistance(referencePhase&~0xffff,referencePhase)<=phaseTolerance||
+                          phaseDistance((referencePhase&~0xffff)+65536,referencePhase)<=phaseTolerance);
+                }
+                check(q16(a.imageSpeed)==b.imageSpeed&&phase<=phaseTolerance&&
                       a.dflash==b.dflash&&a.destroyRequested==b.destroyRequested);
             }
         }
     }
     std::printf("Time shards Q16: %u bursts, %u shards (velocities within %d/65536 px), %u steps, %u meetings (%u solid), "
-                "%u of %u published pixels differ by one, %u RNG streams parted by a moved hit; image_index timed on %u steps\n",
-                bursts,shards,worstVelocity,steps,meetings,hits,pixelDifferences,2*steps,streamsParted,timed);
+                "%u of %u published pixels differ by one, %u RNG streams parted by a moved hit; Q16 image_index within %d/65536 "
+                "of the VM's, %u drawn frames differ at a boundary\n",
+                bursts,shards,worstVelocity,steps,meetings,hits,pixelDifferences,2*steps,streamsParted,worstPhase,frameDifferences);
     std::printf("Time shards' box: the same %u steps with %u meetings and %u boxes (%u touched nothing), was %u meetings\n",
                 steps,boxMeetings,boxQueries,boxClear,meetings);
     check(boxClear>0&&boxMeetings+boxQueries<meetings);
-    check(timed*10>steps*8&&hits*20>meetings&&pixelDifferences*50<2*steps&&streamsParted*20<bursts);
+    check(frameDifferences*100<steps&&hits*20>meetings&&pixelDifferences*50<2*steps&&streamsParted*20<bursts);
 }
