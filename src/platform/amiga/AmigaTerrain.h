@@ -260,5 +260,7 @@ bool amigaResolveTerrainSegment(void* opaque, const downwell::ProjectileSegment&
 bool amigaResolveTerrainWallContacts(void* opaque,const downwell::ContactBounds& query,unsigned limit,unsigned& count);
 // Object 93 only, not every member of parentThinwall (87).
 bool amigaResolveTerrainPlatformContact(void* opaque,const downwell::ContactBounds& query,bool& hit);
+// Both of the above in one pass: a wall or box (limit 1), else with platforms a platform.
+bool amigaResolveTerrainSolidContact(void* opaque,const downwell::ContactBounds& query,bool platforms,bool& hit);
 
 #endif

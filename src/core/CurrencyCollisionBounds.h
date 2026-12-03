@@ -29,9 +29,17 @@ struct CurrencyCollisionBounds {
     // |x|, |y| < 2^30; false elsewhere.
     static bool calculateMaskQ16(int sprite,std::int32_t x,std::int32_t y,ContactBounds& out){
         const auto local=contactSpriteBounds(sprite);
+        return maskQ16Admitted(local)&&calculateMaskQ16(local,x,y,out);
+    }
+    // The sprite's margins as maskQ16Admitted accepted them, for callers
+    // that place one mask many times (W1.41: the time shards' Step).
+    static bool maskQ16Admitted(const ContactBounds& local){
+        return local.left<local.right&&local.top<local.bottom&&local.left>=-(1<<7)&&local.right<=(1<<7)&&
+            local.top>=-(1<<7)&&local.bottom<=(1<<7);
+    }
+    static bool calculateMaskQ16(const ContactBounds& local,std::int32_t x,std::int32_t y,ContactBounds& out){
         constexpr std::int32_t limit=std::int32_t(1)<<30;
-        if(local.left>=local.right||local.top>=local.bottom||local.left<-(1<<7)||local.right>(1<<7)||
-           local.top<-(1<<7)||local.bottom>(1<<7)||x<=-limit||x>=limit||y<=-limit||y>=limit)return false;
+        if(x<=-limit||x>=limit||y<=-limit||y>=limit)return false;
         ContactBounds next;
         // The margins are whole pixels, so each edge rounds as the position
         // does plus its margin; only an exact half (to even) depends on the

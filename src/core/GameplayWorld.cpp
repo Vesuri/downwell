@@ -450,7 +450,7 @@ bool GameplayWorld::prepareNextAreaOneLevel(const downwell::Input& input, unsign
     for (unsigned i = 0; i < gemCapacity; ++i) gems_[i].active = false;
     generationStep_ = nullptr; generationContext_ = nullptr;
     generationSucceeded_ = true;
-    solidResolver_ = nullptr; solidCorners_=nullptr; solidResolverContext_ = nullptr; wallContactResolver_ = nullptr; platformContactResolver_ = nullptr;
+    solidResolver_ = nullptr; solidCorners_=nullptr; solidResolverContext_ = nullptr; wallContactResolver_ = nullptr; platformContactResolver_ = nullptr; solidContactResolver_ = nullptr;
     solidCells_ = {};
     segmentResolver_ = nullptr;
     maskResolver_ = nullptr;
@@ -1343,9 +1343,11 @@ void GameplayWorld::advanceEnemyAlarms()
     }
 }
 
+// The shards' three alarms run in one pass at index 0 (W1.41): no other
+// object reads them, and none of their events draws RNG.
 bool GameplayWorld::advanceTimeEffectAlarm(TimeChangePhase changePhase,TimeShardPhase shardPhase,unsigned alarm){
     if(alarm<2)timeStop_.changes.advanceAlarm(changePhase,alarm,timeStop_.roomSpeed);
-    timeStop_.shards.advanceAlarm(shardPhase,alarm);
+    if(alarm==0)timeStop_.shards.advanceAlarms(shardPhase,2);
     if(!timeStop_.changes.succeeded()||!timeStop_.shards.succeeded())return run_.effectsSucceeded=false;
     return true;
 }
@@ -1845,7 +1847,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     }
     DW_PROFILE_PHASE(profilePlayer);
     // Wrappers own a runtime pointer; rebind after any host-side runtime copy.
-    if (solidResolver_) configureSolidResolver(solidResolver_, solidResolverContext_, segmentResolver_, maskResolver_,wallContactResolver_,platformContactResolver_,solidCorners_);
+    if (solidResolver_) configureSolidResolver(solidResolver_, solidResolverContext_, segmentResolver_, maskResolver_,wallContactResolver_,platformContactResolver_,solidCorners_,solidContactResolver_);
     if (landingResolver_) configureLandingResolver(landingResolver_, landingResolverContext_);
     // camera_get_view_y reads the runner's published cache, not camMain.y.
     // Normal following refreshes before Draw; post-Step refresh is dirty-only.
@@ -3140,6 +3142,11 @@ bool GameplayWorld::solidMeetingPixel(int mask,int x,int y,bool platforms,bool& 
 
 bool GameplayWorld::solidContact(const downwell::ContactBounds& bounds,bool platforms,bool& hit){
     bool found=false;
+    if(solidContactResolver_){
+        if(!solidContactResolver_(solidResolverContext_,bounds,platforms,found))return run_.effectsSucceeded=false;
+        if(!found&&!run_.shops.visitWallContacts(bounds,[&](){found=true;return true;}))return run_.effectsSucceeded=false;
+        hit=found;return true;
+    }
     if(wallContactResolver_&&(!platforms||platformContactResolver_)){
         unsigned count=0;
         if(!wallContactResolver_(solidResolverContext_,bounds,1,count))return run_.effectsSucceeded=false;
@@ -4422,23 +4429,26 @@ bool GameplayWorld::beginCompactTimeStop(int publishedX,int publishedY){
 }
 
 bool GameplayWorld::stepTimeShards(decltype(timeStop_.shards)::Phase phase){
+    // Sprite 91's margins, looked up once for the whole pass.
+    const auto mask=downwell::contactSpriteBounds(91);
+    if(!downwell::CurrencyCollisionBounds::maskQ16Admitted(mask))return run_.effectsSucceeded=false;
     const bool ok=timeStop_.shards.step(phase,stopped(),enemyRandom_,
-        [this](auto,const downwell::TimeShardParticle&,std::int32_t x,std::int32_t y,bool& hit){
+        [this,&mask](auto,const downwell::TimeShardParticle&,std::int32_t x,std::int32_t y,bool& hit){
             downwell::ContactBounds bounds; // sprite 91's mask from the Q16 position
-            if(!run_.effectsSucceeded||!downwell::CurrencyCollisionBounds::calculateMaskQ16(91,x,y,bounds))
+            if(!run_.effectsSucceeded||!downwell::CurrencyCollisionBounds::calculateMaskQ16(mask,x,y,bounds))
                 return run_.effectsSucceeded=false;
             return solidContact(bounds,true,hit);
         },[this](auto,const downwell::TimeShardParticle& effect,bool& retire){
             return timeShardOutsideView(effect.y.v,retire);
-        },[this](auto,const downwell::TimeShardParticle&,std::int32_t left,std::int32_t top,
+        },[this,&mask](auto,const downwell::TimeShardParticle&,std::int32_t left,std::int32_t top,
                  std::int32_t right,std::int32_t bottom,bool& touched){
             // W1.41: the mask's bounds grow with the position (each edge
             // rounds as the position does), so the box from the first
             // corner's top-left to the last's bottom-right holds every
             // probe's mask, and every contact test is an overlap.
             downwell::ContactBounds first,last;
-            if(!run_.effectsSucceeded||!downwell::CurrencyCollisionBounds::calculateMaskQ16(91,left,top,first)||
-               !downwell::CurrencyCollisionBounds::calculateMaskQ16(91,right,bottom,last))
+            if(!run_.effectsSucceeded||!downwell::CurrencyCollisionBounds::calculateMaskQ16(mask,left,top,first)||
+               !downwell::CurrencyCollisionBounds::calculateMaskQ16(mask,right,bottom,last))
                 return run_.effectsSucceeded=false;
             first.right=last.right;first.bottom=last.bottom;
             return solidContact(first,true,touched);

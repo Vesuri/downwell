@@ -532,6 +532,43 @@ bool amigaResolveTerrainPlatformContact(void* opaque,const downwell::ContactBoun
     hit=found;return true;
 }
 
+// W1.41: amigaResolveTerrainWallContacts with limit 1, then (platforms)
+// amigaResolveTerrainPlatformContact, in one scan. Both use the same
+// columns and last row; the platform rows start at or below the walls'.
+// Every test is a pure query, so the order of the hits does not matter.
+bool amigaResolveTerrainSolidContact(void* opaque,const downwell::ContactBounds& query,bool platforms,bool& hit){
+    hit=false;
+    const auto& context=*static_cast<const AmigaTerrainCollisionContext*>(opaque);
+    if(!context.index || !context.index->wallContactsComplete)return false;
+    const auto& index=*context.index;
+    if(query.left>=query.right || query.top>=query.bottom || query.right<=-521 ||
+       query.left>=1546 || query.bottom<=-8 || query.top>=8201)return true;
+    auto active=[&](unsigned object,int x,int y){
+        if(!context.runtime)return true;
+        if(object==293)return context.runtime->gemChunkSolidAt(x,y);
+        return object!=92 || context.runtime->breakableActiveAt(x-240,y-176);
+    };
+    int firstRow=((query.top-8)>>4)+1,lastRow=(query.bottom+7)>>4;
+    int platformRow=platforms?((query.top+6)>>4)+1:AmigaTerrainIndex::rows;
+    int firstColumn=((query.left+504)>>4)+1,lastColumn=(query.right+519)>>4;
+    if(firstRow<0)firstRow=0;
+    if(lastRow>=AmigaTerrainIndex::rows)lastRow=AmigaTerrainIndex::rows-1;
+    if(firstColumn<0)firstColumn=0;
+    if(lastColumn>=AmigaTerrainIndex::columns)lastColumn=AmigaTerrainIndex::columns-1;
+    for(int row=firstRow;row<=lastRow;++row){
+        const unsigned char* cell=index.cells+row*AmigaTerrainIndex::columns+firstColumn;
+        const unsigned wanted=wallContactMask|breakableCell|(row>=platformRow?platformCell:0);
+        for(int column=firstColumn;column<=lastColumn;++column,++cell){
+            const unsigned flags=*cell&wanted;
+            if(!flags)continue;
+            if((flags&(wallContactMask|platformCell)) ||
+               active(92,AmigaTerrainIndex::minX+column*16,row*16)){hit=true;return true;}
+        }
+    }
+    if(!index.extraContacts.size())return true;
+    return index.extraContacts.visit(query,active,[&](){hit=true;return false;})||hit;
+}
+
 unsigned amigaTerrainContactCount(const AmigaTerrainIndex& index) {
     unsigned count = index.extraContacts.size();
     for (unsigned flags : index.cells) count += flags / wallContactUnit + ((flags & breakableCell) != 0);

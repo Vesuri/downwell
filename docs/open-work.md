@@ -26,7 +26,8 @@ The goal, set by the user on 2026-10-23, is a **world 1 vertical slice**: the
 first world of Downwell, from boot to the end of level 1-3, fully implemented
 and feature complete in the normal Amiga executable. Work it in this order:
 
-1. gameplay and visuals (W1);
+1. gameplay and visuals (W1, closed on 3.12.2026: it is not reopened, and
+   world-1 work left after it belongs to W3);
 2. sound effects (W2, done; see [Amiga sound effects](amiga-audio.md); music
    is deferred to WM);
 3. performance (W3).
@@ -80,9 +81,9 @@ skeletons, so the skeleton encounter (section 1) is not part of it.
   verifier code goes into its `DownwellAmiga*Verify.inc` fragment, not
   inline in `DownwellAmiga.cpp`.
 
-### W1. Gameplay and visuals
+### World 1 as built (W1, closed 3.12.2026)
 
-Current state of the normal Amiga build: boot, garden, style select,
+The normal Amiga build: boot, garden, style select,
 area-1 generation and scrolling, movement, stomping and shooting, the health,
 ammo and gem HUD, damage numbers, six builder-placed enemy families (snake
 111, ground turtle 112, frog 113, bat 116, snail 117, crawler 119) plus the
@@ -142,25 +143,6 @@ RNG, and the host reference keeps the pre-W1.14 walk straight into the well
 (`useCaptureGarden`) only as the checkpoints' capture path.
 Every world-1 upgrade works in play, each on an `upgrade-<ids>-v<variant>`
 route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
-
-Reported from the Amiga (2.12.2026, after 0.2):
-
-- **W1.41 Leaving a side room.** The time shards (`fxTimeShard` 238, up
-  to 20) that fall out of the room after time resumes still cost about
-  7.5 ms of a 49 ms update on the A1200 (route `world-one` updates
-  1480-1484, traced with `ROUTE_TRACE=1480`; 16.3 ms of 55 ms before the
-  probe box, the live count and the prepared shard rows): their Step 4.8 ms
-  (18 meetings at about 1,350 cycles in `solidContact` plus two
-  `calculateMaskQ16` each, whose `contactSpriteBounds(91)` lookup is 0.3 ms;
-  the Step's own arithmetic 1.2 ms), their alarms and animation 1.7 ms,
-  their draws 1.5 ms (19 at about 1,140 cycles) and collection about 1 ms.
-  The doorway field's outlines cost 2.5 ms (restore and masked draw) and
-  gem high about 5 ms (the streak block 2.9, the afterimages' RNG 2.1).
-  Next: one wall-and-platform pass per meeting instead of two cell scans,
-  sprite 91's local bounds once per Step, and the shards' alarms and
-  animation in the Step's own pass. Gate: the shards' step, collection and
-  draw under 5 ms at updates 1480-1484, the same states and RNG draws on
-  `make verify-cross-replay`.
 
 ### WM. Music (deferred)
 
@@ -430,6 +412,46 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     redraws the clear scene gained in W1.44, then check whether gameplay can
     do the same; find the writer, keep the edge columns intact and add the
     edges to a pixel check.
+27. **W3.27 Time shards leaving a side room (from W1.41).** Route
+    `world-one`, updates 1480-1484 (`ROUTE_TRACE=1480
+    ROUTE_TRACE_FIELDS=15`; at 16 fields the capture's field 16 traces
+    only 191,429 of 284,204 cycles and the report stops). After W1.41,
+    19 shards cost about 8.5 ms of a 43.3 ms work mean (49.0 ms with the
+    VBlank waits). Per update:
+
+    | Owner | ms | Per call |
+    | --- | ---: | --- |
+    | Step, the particle's own arithmetic | 1.28 | about 950 cycles a shard |
+    | Step, solid contact (18 box queries) | 1.14 | 900 cycles; the terrain cells 681, the extra-contact list about 140 |
+    | Step, the region and meeting lambdas | 0.59 | |
+    | Step, the mask bounds (36 calls) | 0.50 | 196 cycles, two per box |
+    | Step, the slot loop, eligibility, view test and retirement | 0.66 | |
+    | Animation (`advanceImage`, binary32 timeline) | 0.85 | about 630 cycles a shard |
+    | Alarms (one pass) | 0.53 | |
+    | Collision with the player | 0.13 | |
+    | Collection (`drawCompactRoomEffects`) | 1.29 | about 950 cycles a shard |
+    | Draw (`amigaRendererDrawWordRows`) | 1.52 | 1,134 cycles a shard |
+
+    W1.41 already removed the separate wall and platform scans (one
+    combined pass), the per-meeting `contactSpriteBounds(91)` lookup and
+    the three alarm passes. It also added the box query for an unobstructed
+    Step, the population counted once, and the drawing of prepared rows.
+    Candidates, with their estimated savings:
+    - The mask edges computed inline in the box and meeting, from the
+      rounded position plus the margins (about 0.4 ms).
+    - One world-owned Step pass over the shard slots, without the
+      callback lambdas and per-slot eligibility (about 0.5 ms).
+    - The extra-contact list skipped when the box's rows hold no record
+      (about 0.15 ms).
+    - The shards' image phase as an integer frame counter instead of the
+      binary32 timeline (W3.23; about 0.6 ms).
+    - The collection emitting the shards straight from their store in one
+      pass, with their frame prepared once (about 0.6 ms).
+
+    The particle arithmetic and the draw are W3.22 hand tuning. The other
+    owners of these updates are the gem-high streak (`redrawStreak`
+    2.8 ms), its afterimages (2.4 ms) and the doorway field's outlines
+    (transfer 2.6 ms, prepare 1.5 ms).
 18. **W3.18 Re-audit and lock in.** Repeat the census on the target, with
     every active-gameplay update within 20 ms. Commit the results to the
     audit, and turn the cadences into regression ceilings: the quiet fall

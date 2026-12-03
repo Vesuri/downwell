@@ -91,22 +91,23 @@ public:
         return createWith([&](Effect& e){e.x.v=x;e.y.v=y;return true;},
                           [&](Effect& e){return e.createWhole(x,y,lowSpec,random);});
     }
-    // Global scheduler owns the outer alarm-index loop    // Global scheduler owns the outer alarm-index loop, including other types.
+    // Global scheduler owns the outer alarm-index loop, including other types.
     void advanceAlarm(Phase phase,unsigned index){
         if(!succeeded_)return;
         for(unsigned i=0;i<count_;++i){auto& slot=slots_[order_[i]];
-            if(slot.handle<=phase.newest&&!slot.effect.destroyRequested){
-                bool eligible=true;
-                if(!eventEligible(slot,eligible))return;
-                if(!eligible)continue;
-                slot.effect.advanceAlarm(index);
-                if(alarm_&&!alarm_(context_,slot.handle,slot.sourceId,slot.effect)){
-                    succeeded_=false;return;
-                }
-                if(slot.effect.destroyRequested&&destroyed_&&!destroyed_(context_,slot.handle,slot.sourceId,slot.effect)){
-                    succeeded_=false;return;
-                }
-            }
+            if(slot.handle<=phase.newest&&!advanceSlotAlarm(slot,index))return;
+        }
+        if(!deferCleanup_)retireRequested();
+    }
+    // W1.41: indices 0..last for each effect in one pass. The same events
+    // as advanceAlarm per index when nothing between the indices reads
+    // these effects: their alarm events touch only their own state and draw
+    // no RNG.
+    void advanceAlarms(Phase phase,unsigned last){
+        if(!succeeded_)return;
+        for(unsigned i=0;i<count_;++i){auto& slot=slots_[order_[i]];
+            if(slot.handle>phase.newest)continue;
+            for(unsigned index=0;index<=last;++index)if(!advanceSlotAlarm(slot,index))return;
         }
         if(!deferCleanup_)retireRequested();
     }
@@ -301,6 +302,18 @@ private:
         }
         if(!eligible)return true;
         if(!slot.effect.advanceImage()||(animation_&&!animation_(context_,slot.handle,slot.sourceId,slot.effect))){
+            succeeded_=false;return false;
+        }
+        return true;
+    }
+    bool advanceSlotAlarm(Slot& slot,unsigned index){
+        if(slot.effect.destroyRequested)return true;
+        bool eligible=true;
+        if(!eventEligible(slot,eligible))return false;
+        if(!eligible)return true;
+        slot.effect.advanceAlarm(index);
+        if(alarm_&&!alarm_(context_,slot.handle,slot.sourceId,slot.effect)){succeeded_=false;return false;}
+        if(slot.effect.destroyRequested&&destroyed_&&!destroyed_(context_,slot.handle,slot.sourceId,slot.effect)){
             succeeded_=false;return false;
         }
         return true;

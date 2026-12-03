@@ -100,7 +100,7 @@ struct HostGameplay::Run {
         world.configureLandingResolver(amigaResolveTerrainLanding, &collision);
         world.configureSolidResolver(amigaResolveTerrainSolid, &collision, amigaResolveTerrainSegment,
             amigaResolveTerrainPlayerMask, amigaResolveTerrainWallContacts, amigaResolveTerrainPlatformContact,
-            amigaResolveTerrainCorners);
+            amigaResolveTerrainCorners, amigaResolveTerrainSolidContact);
         world.configureSolidCells(amigaTerrainSolidCells(collision));
         return true;
     }

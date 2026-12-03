@@ -142,6 +142,9 @@ public:
     // count reaches limit: place_meeting callers need only the first.
     using WallContactResolver = bool (*)(void*,const downwell::ContactBounds&,unsigned limit,unsigned&);
     using PlatformContactResolver = bool (*)(void*,const downwell::ContactBounds&,bool&);
+    // W1.41: walls, boxes and (with platforms) thin platforms in one cell
+    // pass; the answer is the wall resolver's (limit 1) or the platform's.
+    using SolidContactResolver = bool (*)(void*,const downwell::ContactBounds&,bool platforms,bool&);
     // Called once after existing alarms and camera Step, before bullets and
     // enemy motion. Receives the shared RNG and ceil(world-space view bottom).
     // A false return stops this frame and future steps until explicitly rebound;
@@ -2255,7 +2258,8 @@ public:
     void configureSolidResolver(SolidResolver resolver, void* context, SegmentResolver segment = nullptr,
                                 SolidResolver mask = nullptr,WallContactResolver walls = nullptr,
                                 PlatformContactResolver platforms = nullptr,
-                                downwell::SolidCornerQuery::Corners corners = nullptr) {
+                                downwell::SolidCornerQuery::Corners corners = nullptr,
+                                SolidContactResolver solids = nullptr) {
         if(resolver!=solidResolver_||context!=solidResolverContext_)solidCells_={};
         solidResolver_ = resolver;
         solidCorners_=corners;
@@ -2263,6 +2267,7 @@ public:
         maskResolver_ = mask;
         wallContactResolver_ = walls;
         platformContactResolver_ = platforms;
+        solidContactResolver_ = solids;
         solidResolverContext_ = context;
         player_.configureSolidResolver(resolver ? [](void* opaque, int x, int y) {
             const auto& runtime = *static_cast<GameplayWorld*>(opaque);
@@ -3178,6 +3183,7 @@ private:
     SolidResolver maskResolver_ = nullptr;
     WallContactResolver wallContactResolver_ = nullptr;
     PlatformContactResolver platformContactResolver_ = nullptr;
+    SolidContactResolver solidContactResolver_ = nullptr;
     bool currencyOnlyPlatforms_=true,currencyEmptyWater_=true;
     CurrencyStepOrder currencyStepOrder_;
     bool (*currencyOrderCapture_)(void*,CurrencyStepOrder&)=nullptr;
