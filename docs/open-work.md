@@ -308,24 +308,21 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       up to 16 corpses with their `TimeStopBound` and wall queries; the 1-HP
       flicker; shop speech glyphs.
 13. **W3.13 Scene handoffs,** judged by total latency through the first
-    interactive frame and by visible stalls: gameplay entry (778 ms of work,
-    805 ms latency on 3.12.2026), level transitions (576 ms of work, 624 ms
-    latency after the retained actor frames, plane bank and effect masks,
-    [evidence](amiga-frame-cost.md#retained-actor-frames-w313)) and shop
-    re-entry, the clear and upgrade screens, results and Retry. Left in
-    the level transition: `selectEntryMaskBank` copies
-    the entry mask into Chip a byte at a time (63 ms); the room terrain load
-    97 ms, `amigaBuildTerrainIndex` 71, `buildHudPicture` 55.
-    `profile.sh transition` is stale (its probes build never reaches the
-    bounded profile); trace the handoff update from the route instead. Measure the
-    last style frame and the first gameplay frame together
-    (`profile.sh entry`); the remaining synchronous work includes the
-    initial terrain raster and backing and HUD setup. Move immutable
+    interactive frame and by visible stalls. Level transitions are done at
+    576 ms of work and 624 ms latency (decided 4.12.2026: no further work,
+    [evidence](amiga-frame-cost.md#retained-actor-frames-w313)). Left, not
+    needed for 0.4: gameplay entry (778 ms of work, 805 ms latency on
+    3.12.2026), shop re-entry, the clear and upgrade screens, results and
+    Retry. Measure the last style frame and the first gameplay frame
+    together (`profile.sh entry`); the remaining synchronous work includes
+    the initial terrain raster and backing and HUD setup. Move immutable
     preparation out of confirmation without moving RNG draws or
     source-visible Create effects ahead of it. Level re-entry: reduce the
     mutable room-layer reset and publication (`PROBES=1 bash
     amiga/profile.sh shop`), keeping `REFERENCE_ROOM_PREPARE=1` as the
-    oracle. Relocated copy work is not eliminated work.
+    oracle. `profile.sh transition` is stale (its probes build never
+    reaches the bounded profile); trace the handoff update from the route
+    instead. Relocated copy work is not eliminated work.
 14. **W3.14 The other workloads,** each a separate census once the normal
     run meets its target:
     - hard mode (`ROUTE=hard-mode-death`, to its death in 1-3 and the
