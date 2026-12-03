@@ -308,14 +308,12 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       up to 16 corpses with their `TimeStopBound` and wall queries; the 1-HP
       flicker; shop speech glyphs.
 13. **W3.13 Scene handoffs,** judged by total latency through the first
-    interactive frame and by visible stalls: gameplay entry (782 ms of work,
-    805 ms latency on 3.12.2026), level transitions (668 ms of work, 716 ms
-    latency after the retained actor frames,
+    interactive frame and by visible stalls: gameplay entry (778 ms of work,
+    805 ms latency on 3.12.2026), level transitions (576 ms of work, 624 ms
+    latency after the retained actor frames, plane bank and effect masks,
     [evidence](amiga-frame-cost.md#retained-actor-frames-w313)) and shop
     re-entry, the clear and upgrade screens, results and Retry. Left in
-    the level transition: the plane bank's record validation
-    (`amigaBlitterBindGamePlanes` 63 ms) and `EffectMaskAssets::bind`
-    (41 ms) repeat for the same reloaded file; `selectEntryMaskBank` copies
+    the level transition: `selectEntryMaskBank` copies
     the entry mask into Chip a byte at a time (63 ms); the room terrain load
     97 ms, `amigaBuildTerrainIndex` 71, `buildHudPicture` 55.
     `profile.sh transition` is stale (its probes build never reaches the

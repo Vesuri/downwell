@@ -2597,7 +2597,7 @@ __attribute__((noinline)) static int runDownwell(void) {
 #endif
         bool good=acquireTerrainRaster()&&
             platform.loadData(cpuPath,memory.gameCatalogue(),cpuBytes)==LONG(cpuBytes)&&
-            effectAssets.bind(activeGamePack,cpuBytes)&&
+            effectAssets.rebind(activeGamePack,cpuBytes,cpuPath)&&
             effectAssets.bindEntryMask(activeEntryMask,DOWNWELL_ENTRYMASK_BANK_BYTES)&&
             AmigaGameplayActors::prepareDamageText(activeGamePack,activeGamePackEnd);
         good=good&&acquireFieldColumns();

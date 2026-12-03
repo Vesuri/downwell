@@ -8,16 +8,31 @@ class AmigaPlaneBank {
     const unsigned char* source_=nullptr;
     const unsigned char* bank_=nullptr;
     unsigned sourceBytes_=0,count_=0;
+    // W3.13: the last bank whose records passed validation. A level handoff
+    // releases the bank and loads the same file again, maybe elsewhere; its
+    // records are offsets, so a bank with the same header and sizes keeps
+    // that validation (63 ms of the handoff). A failed bind of a real bank
+    // drops it; a release (null bank) keeps it.
+    const unsigned char* checkedHash_=nullptr;
+    unsigned checkedBytes_=0,checkedSourceBytes_=0,checkedCount_=0;
     static unsigned u32(const unsigned char* p){return downwell::readBE32(p);}
 public:
     bool bind(const unsigned char* source,unsigned sourceBytes,const unsigned char* bank,
               unsigned bytes,const unsigned char* hash){
         source_=bank_=nullptr;count_=0;
-        if(!source||!bank||!hash||bytes<50||u32(bank)!=0x4457504cu||u32(bank+4)!=0x00010030u||
-           u32(bank+12)!=sourceBytes)return false;
-        for(unsigned i=0;i<32;++i)if(bank[16+i]!=hash[i])return false;
+        if(!source||!bank||!hash)return false;
+        const auto fail=[&](){checkedHash_=nullptr;return false;};
+        if(bytes<50||u32(bank)!=0x4457504cu||u32(bank+4)!=0x00010030u||
+           u32(bank+12)!=sourceBytes)return fail();
+        for(unsigned i=0;i<32;++i)if(bank[16+i]!=hash[i])return fail();
         const unsigned count=u32(bank+8);
-        if(!count||count>(bytes-50)/20)return false;
+        if(!count||count>(bytes-50)/20)return fail();
+        if(!(hash==checkedHash_&&bytes==checkedBytes_&&sourceBytes==checkedSourceBytes_&&count==checkedCount_)&&
+           !validRecords(sourceBytes,bank,bytes,count))return fail();
+        checkedHash_=hash;checkedBytes_=bytes;checkedSourceBytes_=sourceBytes;checkedCount_=count;
+        source_=source;sourceBytes_=sourceBytes;bank_=bank;count_=count;return true;
+    }
+    static bool validRecords(unsigned sourceBytes,const unsigned char* bank,unsigned bytes,unsigned count){
         const unsigned start=48+count*20;
         unsigned previous=0,previousPlane=0;
         for(unsigned i=0;i<count;++i){
@@ -29,7 +44,7 @@ public:
                 if((at&1)||at<start||at>bytes-2||plane>bytes-2-at)return false;
             }
         }
-        source_=source;sourceBytes_=sourceBytes;bank_=bank;count_=count;return true;
+        return true;
     }
     bool contains(const unsigned char* source)const{
         const auto at=reinterpret_cast<unsigned long>(source),first=reinterpret_cast<unsigned long>(source_);

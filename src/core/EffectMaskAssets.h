@@ -87,9 +87,27 @@ public:
     bool corpseExpiry(unsigned frame,Asset& out)const{
         return ready_&&frame<12&&image(102,frame,out);
     }
+    // W3.13: bind for a reload of the named bank file `source`. A level
+    // handoff releases the gameplay bank and loads the same file again,
+    // maybe elsewhere; at the same size the images resolved at bind move to
+    // the new copy instead of validating the directory and resolving them
+    // again (41 ms of the handoff). bind stays the oracle
+    // (EffectMaskAssetsTest).
+    bool rebind(const std::uint8_t* pack,std::size_t size,const void* source){
+        if(source&&source==keptSource_&&keptPack_&&pack&&size==keptSize_&&!ready_){
+            const auto move=[&](const std::uint8_t* p){return p?pack+(p-keptPack_):p;};
+            const auto moveAsset=[&](Asset& a){a.mask.data=move(a.mask.data);a.low=move(a.low);a.high=move(a.high);};
+            for(auto& image:surface_)moveAsset(image);
+            moveAsset(shade_);
+            keptPack_=pack_=pack;size_=keptSize_;count_=keptCount_;
+            ready_=true;return true;
+        }
+        if(!bind(pack,size))return false;
+        keptSource_=source;return true;
+    }
     bool bind(const std::uint8_t* pack,std::size_t size){
         // Failed rebind must not leave a formerly valid, now stale view live.
-        ready_=false;
+        ready_=false;keptPack_=nullptr;keptSource_=nullptr;
         std::uint32_t count;
         if(!DwapPack::header(pack,size,count))return false;
         static constexpr std::uint8_t source[8]={0xc0,0x7d,0xaf,0x5f,0xbe,0x94,0x0a,0xe0};
@@ -109,7 +127,7 @@ public:
                 }
             }
         if(!resolve(pack,size,count,117,0,shade_))return false;
-        pack_=pack;size_=size;count_=count;
+        pack_=keptPack_=pack;size_=keptSize_=size;count_=keptCount_=count;
         ready_=true;return true;
     }
 private:
@@ -150,6 +168,11 @@ private:
     std::size_t size_=0;
     std::uint32_t count_=0;
     bool ready_=false;
+    // The last bound bank, kept across release for rebind.
+    const std::uint8_t* keptPack_=nullptr;
+    const void* keptSource_=nullptr;
+    std::size_t keptSize_=0;
+    std::uint32_t keptCount_=0;
 };
 }
 #endif

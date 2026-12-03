@@ -121,5 +121,33 @@ int main(){
     assert(!assets.ready()&&!assets.smoke(0)&&!assets.shade()&&!assets.currency(false,0));
     assert(!assets.entryDither(80,0,debris)&&!assets.debris(91,0,debris));
     assert(assets.bind(good.data(),good.size())&&assets.smoke(0));
+    // W3.13: a reload of the same source elsewhere, rebased, equals a fresh
+    // bind of the moved copy; another source or size binds afresh.
+    {
+        expanded[20+9*24+14]=0;
+        static const char source[]="cavern",other[]="game";
+        assert(assets.rebind(expanded.data(),expanded.size(),source));
+        assets.release();
+        const auto moved=expanded;
+        assert(assets.rebind(moved.data(),moved.size(),source));
+        Assets fresh;assert(fresh.bind(moved.data(),moved.size()));
+        const auto same=[](const Assets::Asset* a,const Assets::Asset* b){
+            return !a==!b&&(!a||(a->mask.data==b->mask.data&&a->mask.bytes==b->mask.bytes&&
+                a->mask.width==b->mask.width&&a->mask.height==b->mask.height&&a->mask.stride==b->mask.stride&&
+                a->originX==b->originX&&a->originY==b->originY&&a->low==b->low&&a->high==b->high));
+        };
+        unsigned images=0;
+        for(unsigned i=0;i<Assets::surfaceImages;++i){assert(same(assets.surfaceImage(i),fresh.surfaceImage(i)));images+=assets.surfaceImage(i)!=nullptr;}
+        assert(images&&same(assets.shade(),fresh.shade())&&assets.shade()->low>=moved.data()&&assets.shade()->low<moved.data()+moved.size());
+        Assets::Asset a{},b{};
+        assert(assets.debris(91,0,a)&&fresh.debris(91,0,b)&&same(&a,&b));
+        assets.release();
+        assert(assets.rebind(good.data(),good.size(),source)&&assets.smoke(0)->low==good.data()+452);
+        assets.release();
+        assert(assets.rebind(moved.data(),moved.size(),other)&&same(assets.shade(),fresh.shade()));
+        assets.release();
+        assert(!assets.rebind(moved.data(),19,other)&&!assets.ready());
+        std::printf("Effect assets: %u images rebased to a moved copy\n",images);
+    }
     std::printf("Effect assets: shared color/mask payloads, signed origins, 458 truncations and %u malformed records rejected\n",invalid);
 }

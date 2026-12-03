@@ -36,6 +36,17 @@ static void check(const char* sourcePath,const char* bankPath,unsigned expectedB
         assert(!atlas.find(data,source.size()+2,low,high,mask));
         ++checked;
     }
+    // W3.13: a release and a reload of the same file elsewhere keeps the
+    // validation and binds the moved copy.
+    {
+        assert(!atlas.bind(nullptr,0,nullptr,0,nullptr)&&!atlas.contains(source.data()));
+        const auto moved=bank;const unsigned char *low,*high,*mask;
+        assert(atlas.bind(source.data(),source.size(),moved.data(),moved.size(),hash));
+        const auto* r=source.data()+20;
+        for(unsigned i=0;i<u32(source.data()+8);++i,r+=24)if(u16(r+14)==3&&atlas.find(source.data()+u32(r+16),u16(r+12)/8*u16(r+10),low,high,mask)){
+            assert(low>=moved.data()&&mask<moved.data()+moved.size());break;
+        }
+    }
     // Invalid rebinding drops the old certificate, not just the new request.
     bank[16]^=1;
     assert(!atlas.bind(source.data(),source.size(),bank.data(),bank.size(),hash));

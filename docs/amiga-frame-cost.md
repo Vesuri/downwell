@@ -3636,6 +3636,21 @@ appear in level 1 as well (work +0.02 ms an update), before any rebind,
 where the code path is the old one; read as code layout and accepted on
 3.12.2026.
 
+The plane bank's record validation and `EffectMaskAssets::bind`'s
+directory check and image resolution repeated for the same reloaded file
+as well. `AmigaPlaneBank` keeps the last validated bank's header and sizes
+(its records are offsets); a release keeps it and a failed bind of a real
+bank drops it. `EffectMaskAssets::rebind` moves the images resolved at
+bind to the new copy of a named source at the same size; `bind` stays the
+oracle. `AmigaPlaneBankTest` and `EffectMaskAssetsTest` bind moved copies
+against fresh binds. World-one census against 5999abd3: level handoffs
+716 -> 624 ms and 715 -> 624 ms latency (work 668 -> 576, 666 -> 575);
+gameplay entry 805 -> 805; gameplay mean 31.33 -> 31.30, over 20 ms 5,040
+-> 5,031; side-camera mean 44.17 -> 44.10. The gameplay worst, the
+shop-open update 6778, rose 128.8 -> 132.7 ms (shop part saturated, actors
+part +0.7 ms, neither touched), read as layout and accepted on 3.12.2026;
+`verify-cross-replay` passed.
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.
