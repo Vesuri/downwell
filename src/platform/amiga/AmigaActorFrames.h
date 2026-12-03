@@ -94,12 +94,46 @@ private:
     Frame frames_[capacity]{};
     const UBYTE* parts_[partCapacity]{};
     bool ready_=false;
+    // W3.13: the bank the table was prepared from, kept across invalidate.
+    const UBYTE* keptPack_=nullptr;
+    ULONG keptBytes_=0;
+    const void* keptSource_=nullptr;
+    unsigned partsUsed_=0;
     static unsigned word(const UBYTE* p){return downwell::readBE16(p);}
     static unsigned longword(const UBYTE* p){return downwell::readBE32(p);}
 public:
     void invalidate(){ready_=false;}
+    // W3.13: the table is a pure function of the bank's bytes. Each level
+    // handoff releases the gameplay bank (the clear scene reuses its room)
+    // and loads the same file again, maybe at another address. rebind keeps
+    // the table prepared from `source` and moves its pack pointers to the
+    // new copy instead of preparing it again (486 ms of the 1.1 s level
+    // handoff on world-one). Another source, or a bank of another size,
+    // prepares afresh; prepare stays the oracle (AmigaRendererTest).
+    bool rebind(const UBYTE* pack,const UBYTE* end,const void* source){
+        if(source&&source==keptSource_&&keptPack_&&pack&&end>=pack&&
+           ULONG(end-pack)==keptBytes_&&!ready_){
+            const auto offset=[&](const UBYTE* p){
+                return pack+(p-keptPack_);
+            };
+            // The draw-time caches start empty, as after prepare: the word
+            // pool kept full of the last level's frames leaves none for
+            // the next level's (0.3 ms an update in the actors part).
+            Frame::poolUsed()=0;
+            for(auto& f:frames_){
+                if(!f.pack)continue;
+                f.pack=pack;f.end=end;
+                if(f.data)f.data=offset(f.data);
+                f.opaque[0]=f.opaque[1]=0;f.wordRows=nullptr;f.wordX=0xff;
+            }
+            for(unsigned i=0;i<partsUsed_;++i)parts_[i]=offset(parts_[i]);
+            keptPack_=pack;ready_=true;return true;
+        }
+        if(!prepare(pack,end))return false;
+        keptSource_=source;return true;
+    }
     bool prepare(const UBYTE* pack,const UBYTE* end){
-        ready_=false;
+        ready_=false;keptPack_=nullptr;keptSource_=nullptr;
         Frame::poolUsed()=0;
         // Count each sprite page's span into base_[k+1], then accumulate.
         for(auto& n:base_)n=0;
@@ -156,6 +190,7 @@ public:
                 }
             }
         }
+        partsUsed_=partsUsed;keptPack_=pack;keptBytes_=ULONG(end-pack);
         ready_=true;return true;
     }
     const Frame* find(unsigned sprite,unsigned frame)const {

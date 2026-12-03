@@ -3603,6 +3603,39 @@ ms (shop part, saturated; its HUD part 2.2 -> 2.1), the overlay worst at
 2561 146.2 -> 150.7, and the level-entry handoffs 2773 and 5361 about +11
 ms (1%). The refill animation's redraws remain (W3.12).
 
+## Retained actor frames (W3.13)
+
+The two world-one level handoffs (1-1 to 1-2 at 2773, 1-2 to 1-3 at 5361)
+were each one update of about 1,109 ms (latency 1,201 ms; the census part
+saturates). `profile.sh transition` is stale: its probes build never reaches
+the bounded scene profile, even in 600 s. A route trace of 2773
+(`ROUTE_TRACE=2773 ROUTE_TRACE_FIELDS=70`; one field after the update lost
+240,620 cycles to a debugger stop and was skipped) put 1,118.8 ms there:
+`AmigaActorFrames::prepare` 486.3 ms (`findAsset` 255 ms over 4,991
+lookups, `amigaRendererResolveSpritePart` 210 ms, `amigaRendererAssetBounds`
+101 ms), the room terrain load 97.1, `amigaBuildTerrainIndex` 71.0,
+`amigaBlitterBindGamePlanes` 63.2 (the plane bank's record validation),
+`selectEntryMaskBank` 63.0 (a byte copy of the entry mask into Chip),
+`buildHudPicture` 54.8, `EffectMaskAssets::bind` 40.7 and the VBlank waits
+33.4. The clear scene releases the gameplay bank to reuse its room, so each
+level reloaded the same file and rebuilt the same frame table.
+`AmigaActorFrames::rebind` keeps the table prepared from a named source and
+moves its pack pointers to the new copy when the same file returns at the
+same size; another file or size prepares afresh, and the draw-time caches
+(opaque rows and the shared word pool) start empty as after a fresh
+prepare. A first version kept the word pool full of level 1's frames, which
+left none for later levels' (actors part +0.3 ms an update in levels 2 and
+3). `AmigaRendererTest` checks every rebased frame of a moved copy against
+a fresh preparation.
+
+On the world-one census against f8847146: level handoffs 1,201 -> 716 ms
+and 1,202 -> 715 ms latency (work 1,153 -> 668 and 666); gameplay entry
+805 -> 805; gameplay worst 134.3 -> 128.8 ms, mean 31.30 -> 31.33, over
+20 ms 5,034 -> 5,040; side-camera mean 44.08 -> 44.17. The mean rises
+appear in level 1 as well (work +0.02 ms an update), before any rebind,
+where the code path is the old one; read as code layout and accepted on
+3.12.2026.
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.

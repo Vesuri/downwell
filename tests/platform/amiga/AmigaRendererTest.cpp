@@ -1926,6 +1926,46 @@ int main(int argc, char** argv) {
         require(!prepared.prepare(pack,pack+19)&&!prepared.find(1,0),"failed preparation invalidates old bindings");
         require(prepared.prepare(pack,end),"bindings can be prepared again at ownership boundary");
         std::cout<<"Prepared actor frame cases: "<<checked<<'\n';
+        // W3.13: a level handoff reloads the same bank, maybe elsewhere;
+        // the kept table, rebased, equals one prepared from the new copy.
+        static const char source[]="cavern",other[]="game";
+        require(prepared.rebind(pack,end,source),"first bind prepares");
+        for(unsigned i=0;i<count;i+=7)if(const auto* f=prepared.find(word(pack+20+i*24),word(pack+22+i*24)))f->findOpaque();
+        prepared.invalidate();
+        std::vector<UBYTE> moved(gamePack.begin(),gamePack.end());
+        const auto* movedPack=moved.data();const auto* movedEnd=movedPack+moved.size();
+        require(prepared.rebind(movedPack,movedEnd,source),"rebind the kept table to a moved copy");
+        static AmigaActorFrames fresh;
+        require(fresh.prepare(movedPack,movedEnd),"prepare the moved copy afresh");
+        unsigned rebased=0;
+        for(unsigned i=0;i<count;++i){
+            const auto* r=pack+20+i*24;const auto sprite=word(r),frame=word(r+2);
+            const auto* a=prepared.find(sprite,frame);const auto* b=fresh.find(sprite,frame);
+            require(!a==!b,"rebased table indexes the same frames");
+            if(!a)continue;
+            require(a->originX==b->originX&&a->originY==b->originY&&a->width==b->width&&
+                a->height==b->height&&a->pack==movedPack&&b->pack==movedPack&&a->end==movedEnd&&
+                a->data==b->data&&a->partCount[0]==b->partCount[0]&&a->partCount[1]==b->partCount[1],
+                "rebased frame equals a fresh preparation");
+            for(int flip:{0,1})for(unsigned p=0;p<4;++p){
+                AmigaResolvedSpritePart x{},y{};
+                const bool hx=a->part(p,flip,x),hy=b->part(p,flip,y);
+                require(hx==hy&&(!hx||(x.pack==y.pack&&x.end==y.end&&x.record==y.record&&x.partCount==y.partCount)),
+                    "rebased part binds the moved payload");
+            }
+            require(!a->opaque[1]&&!a->wordRows&&a->wordX==0xff,"rebased draw caches start empty");
+            if(a->data){
+                a->findOpaque();b->findOpaque();
+                require(a->opaque[0]==b->opaque[0]&&a->opaque[1]==b->opaque[1]&&a->wordX==b->wordX&&
+                    !a->wordRows==!b->wordRows,"rebased opaque rows equal a fresh scan");
+            }
+            ++rebased;
+        }
+        prepared.invalidate();
+        require(prepared.rebind(pack,end,other)&&prepared.find(92,0)&&prepared.find(92,0)->pack==pack,
+            "another source prepares afresh");
+        require(!prepared.rebind(pack,pack+19,other)&&!prepared.find(1,0),"a failed rebind exposes no frame");
+        std::cout<<"Rebased actor frames: "<<rebased<<'\n';
     }
     std::cout << "Amiga renderer pixel comparisons passed\n";
     // The old per-asset upload sum is not the shipping Chip allocation: the

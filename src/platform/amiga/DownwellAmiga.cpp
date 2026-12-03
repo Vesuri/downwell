@@ -2601,7 +2601,7 @@ __attribute__((noinline)) static int runDownwell(void) {
             effectAssets.bindEntryMask(activeEntryMask,DOWNWELL_ENTRYMASK_BANK_BYTES)&&
             AmigaGameplayActors::prepareDamageText(activeGamePack,activeGamePackEnd);
         good=good&&acquireFieldColumns();
-        good=good&&actorFrames.prepare(activeGamePack,activeGamePackEnd);
+        good=good&&actorFrames.rebind(activeGamePack,activeGamePackEnd,cpuPath);
 #ifdef DOWNWELL_TERRAIN_BATCH
         good=good&&AmigaTerrainPainter::bindBatch(activeGamePack,activeGamePackEnd,sceneBank,sceneBankBytes);
 #endif
