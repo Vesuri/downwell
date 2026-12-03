@@ -162,6 +162,41 @@ Reported from the Amiga (2.12.2026, after 0.2):
   draw under 5 ms at updates 1480-1484, the same states and RNG draws on
   `make verify-cross-replay`.
 
+Reported from the Amiga (3.12.2026, after 0.3):
+- **W1.42 The style-select flash.** On confirmation PlayMenu's Step calls
+  `emitMovingFx(vx + 80, screenCenter_y - 14, 118, 0.7, 0, 0)`:
+  `sprSuperFlash` (118, 160x24, eight frames at image speed 0.7) across the
+  well at the player. The Amiga style scene draws only the falling player
+  once a style is selected (`AmigaStyleDrawList::build`); add the flash
+  over the reveal.
+- **W1.43 The somersault on the upgrade screen.** rmResult (`Result`)
+  draws `global.playerSprite` at `global.playerImageIndex`, advanced by
+  `global.playerImageSpeed` every Draw (`Result_Draw_0`); objPlayer_n's
+  Step mirrors the three each update. The Amiga clear scene reads
+  `port.player().spriteFrame()`, which stays put because PlayerMotion is
+  not stepped there, so a spin through the level end freezes. Record the
+  sprite, phase and speed at the level end and advance them in the clear
+  scene (the spin adds 0.3 a step over eight frames; check the upgrade
+  bank holds all eight).
+- **W1.44 The HUD on LEVEL CLEARED.** objControlerN's Draw and Draw GUI
+  draw the HUD in every room, rmResult included. The Amiga clear scene
+  releases the HUD bank and shows the narrow selection display, whose PF2
+  is the selection layer and which reuses `memory.hud()` as a border
+  buffer. Keep the HUD around the well there, within the clear bank's
+  Chip budget.
+- **W1.45 The garden's ammo meter.** The shot's `hudAmmoJiggle` and the
+  recharge's `meterJiggle` count down one per Draw (`scrDrawHud4x3`).
+  `renderGardenFrame` redraws the ammo only when the count or capacity
+  changes, so the bar stays at its first jiggled position; gameplay
+  redraws on the frame's `ammoChanged`. Use the same condition in the
+  garden.
+- **W1.46 The moon behind the well.** In rmMenu objWell has the sky's
+  depth and draws after it: its sprite and the black from y+64 down cover
+  bgNightsky's moon. `AmigaGardenComposite` ORs the foreground over the
+  sky, so the well's dark pixels mask nothing, and the y+64 cut applies
+  only during the enter sequence. Compose `fg | (sky & ~mask)` with the
+  well's silhouette and the cut as the mask, in every garden frame.
+
 ### WM. Music (deferred)
 
 The songs (`bgmOverworld` 193, `bgmArea1` 194, `bgmShopCave` 192 for the
