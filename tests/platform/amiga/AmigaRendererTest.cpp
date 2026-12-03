@@ -1833,6 +1833,31 @@ int main(int argc, char** argv) {
         }
         for (auto byte : world) require(byte == 0x5a, "shop overlay never repaints the terrain ring");
         for (auto byte : retainedHud) require(byte == 0, "closed shop leaves no stale overlay pixels");
+        // A cursor move's decaying wobble, as ShopInteraction sets it, over
+        // every cursor and both purchase states, with the HUD streak
+        // invalidated part way.
+        shop.menu.active = true; shop.stock.items[2].remaining = 1;
+        for (unsigned move = 0; move < 8; ++move)
+            for (int wobble = (move & 1) ? -6 : 6; ; wobble -= (wobble > 0) - (wobble < 0)) {
+                shop.menu.cursor = move % 4; shop.menu.cursorWobbleX = wobble;
+                shop.menu.advancePresentation();
+                if (move == 5) shop.stock.items[1].remaining = 0;
+                if (move == 3 && wobble == 2) retained.invalidateStreak();
+                junk(move * 13 + unsigned(wobble + 6));
+                require(retained.draw(&retainedRenderer, shopPack.data(), shopPack.data()+shopPack.size(),
+                    &shop, 160, 40, 200, nullptr, nullptr, scratch.data()), "wobbling shop draw");
+                std::fill(freshHud.begin(), freshHud.end(), 0);
+                AmigaShopMenu fresh;
+                if (move == 3 && wobble == 2) fresh.invalidateStreak();
+                require(fresh.draw(&freshRenderer, shopPack.data(), shopPack.data()+shopPack.size(),
+                    &shop, 160, 40, 200), "fresh wobbling shop");
+                require(retainedHud == freshHud, "a decaying wobble composes the fresh menu exactly");
+                if (!wobble) break;
+            }
+        shop.menu.active = false;
+        require(retained.draw(&retainedRenderer, shopPack.data(), shopPack.data()+shopPack.size(),
+            &shop, 160, 40, 200, nullptr, nullptr, scratch.data()), "closing after the wobble");
+        for (auto byte : retainedHud) require(byte == 0, "closed shop after the wobble leaves no stale pixels");
         auto overlay = [](AmigaRenderer* renderer, void*) {
             // Include the outer digits of a full-width streak, not just
             // the old two-digit region in the middle of the panel.

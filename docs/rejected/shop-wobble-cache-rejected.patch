@@ -1,0 +1,327 @@
+diff --git a/src/platform/amiga/AmigaShopMenu.h b/src/platform/amiga/AmigaShopMenu.h
+index 31c78dd8..ad70861f 100644
+--- a/src/platform/amiga/AmigaShopMenu.h
++++ b/src/platform/amiga/AmigaShopMenu.h
+@@ -25,7 +25,25 @@ struct AmigaShopMenu {
+     int hudLeft=38,hudTop=44,hudRight=126,hudBottom=68;
+     // Retires queued blits before the CPU copies a composed scratch over the HUD.
+     void (*retireBlits)() = nullptr;
+-    void reset() { previousCount = count = 0; valid = true; hudDirty = false; }
++    // W3.12 wobble cache (cacheBytes of Fast, optional): a cursor move's
++    // first shifted update keeps the unchanged command prefix (the box)
++    // over zero as one layer, and the run of commands that moved together
++    // (the item and its texts) drawn over 0 and over 3. Per plane, drawing
++    // the run over any background b gives (b & over3) | over0, whatever
++    // each draw sets, clears or keeps. While only that run moves, each
++    // rectangle copies the prefix layer and applies the run shifted,
++    // instead of drawing the box and texts again.
++    enum : unsigned long { cacheBytes = 3ul * downwellLayerBytes };
++    UBYTE* cache = nullptr;
++    Command key[capacity];
++    unsigned keyCount = 0, keyPrefix = 0, runFirst = 0, runEnd = 0;
++    int runLeft = 0, runTop = 0, runRight = 0, runBottom = 0, cacheShift = 0;
++    bool cacheValid = false, prefixValid = false;
++    unsigned prefixCount = 0;
++    UBYTE rowFirst[284], rowLast[284]; // the run's content bytes per row (first > last: none)
++    unsigned cachedDraws = 0; // updates composed from the cache
++    static constexpr int runMargin = 16, minimumRun = 4;
++    void reset() { previousCount = count = 0; valid = true; hudDirty = false; cacheValid = prefixValid = false; }
+     bool outlined(unsigned i) const {
+         if (i + 4 >= count) return false;
+         const Command* c = current + i;
+@@ -84,8 +102,32 @@ struct AmigaShopMenu {
+             if (x + w > r.right) r.right = x + w;
+             if (y + h > r.bottom) r.bottom = y + h;
+         };
++        // The wobble cache: valid while only its run moves, else (re)built
++        // when this update's change from the last is one such run.
++        int shift = 0;
++        bool fast = cache && cacheValid && matchesKey(shift);
++        if (!fast) {
++            cacheValid = false;
++            if (cache && build(renderer, pack, end)) { fast = cacheValid = true; shift = 0; }
++            if (!valid) return false;
++        }
++        if (fast) {
++            ++cachedDraws;
++            // The run's old and new footprints; the rest as below.
++            const int shifts[2] = {cacheShift, shift};
++            for (int s : shifts) {
++                if (cacheShift == shift) break;
++                Rect r = {runLeft + s, runTop, runRight + s, runBottom};
++                if (r.left < 0) r.left = 0;
++                if (r.right > 160) r.right = 160;
++                if (r.top < 0) r.top = 0;
++                if (r.bottom > 284) r.bottom = 284;
++                if (r.left < r.right && r.top < r.bottom) rects[rectCount++] = r;
++            }
++        }
+         const unsigned maximum = count > previousCount ? count : previousCount;
+         for (unsigned i = 0; i < maximum; ++i) {
++            if (fast && i >= runFirst && i < runEnd) continue;
+             if (i < count && i < previousCount && current[i] == previous[i]) continue;
+             Rect r = {160, 284, 0, 0};
+             if (i < count) bounds(current[i], r);
+@@ -128,18 +170,14 @@ struct AmigaShopMenu {
+             UBYTE* saved = to->target;
+             amigaRendererSetClipRect(to, downwellPlayfieldX + left, top, right-left, bottom-top);
+             to->target = to->hud;
+-            amigaRendererFillRect(to, downwellPlayfieldX + left, top, right-left, bottom-top, 0);
+-            for (unsigned i = 0; i < count; ++i) {
+-                const auto& c = current[i];
+-                // W3.12: drawShopMenuText's outlined string (pen 3 at x+1,
+-                // x-1, y+1 and y-1, then the fill at x, y) in one pass.
+-                if (outlined(i) && amigaRendererDrawAssetOutlined(to, pack, end, current[i+4].id,
+-                        current[i+4].frame, downwellPlayfieldX+current[i+4].x, current[i+4].y,
+-                        current[i+4].pen)) { i += 4; continue; }
+-                if (c.pen) amigaRendererDrawAssetPen(to, pack, end, c.id, c.frame,
+-                    downwellPlayfieldX+c.x, c.y, 0, c.pen);
+-                else amigaRendererDrawAsset(to, pack, end, c.id, c.frame,
+-                    downwellPlayfieldX+c.x, c.y, 0);
++            if (fast) {
++                AmigaHudScratch::copy(cache, to->hud, downwellPlayfieldX + left, top, downwellPlayfieldX + right, bottom);
++                drawRange(to, pack, end, keyPrefix, runFirst);
++                compositeRun(to->hud, downwellPlayfieldX + left, top, downwellPlayfieldX + right, bottom, shift);
++                drawRange(to, pack, end, runEnd, count);
++            } else {
++                amigaRendererFillRect(to, downwellPlayfieldX + left, top, right-left, bottom-top, 0);
++                drawRange(to, pack, end, 0, count);
+             }
+             // HUD Draw follows world/shop Draw. Restore intersecting HUD art
+             // inside this same clip, without clearing the menu underneath it.
+@@ -150,8 +188,159 @@ struct AmigaShopMenu {
+         }
+         previousCount = count;
+         hudDirty = false;
++        cacheShift = shift;
+         for (unsigned i = 0; i < count; ++i) previous[i] = current[i];
+         return true;
+     }
++private:
++    // Commands [first, end) in order; an outlined string only within them.
++    void drawRange(AmigaRenderer* to, const UBYTE* pack, const UBYTE* end, unsigned first, unsigned last) {
++        for (unsigned i = first; i < last; ++i) {
++            const auto& c = current[i];
++            // W3.12: drawShopMenuText's outlined string (pen 3 at x+1,
++            // x-1, y+1 and y-1, then the fill at x, y) in one pass.
++            if (i + 4 < last && outlined(i) && amigaRendererDrawAssetOutlined(to, pack, end, current[i+4].id,
++                    current[i+4].frame, downwellPlayfieldX+current[i+4].x, current[i+4].y,
++                    current[i+4].pen)) { i += 4; continue; }
++            if (c.pen) amigaRendererDrawAssetPen(to, pack, end, c.id, c.frame,
++                downwellPlayfieldX+c.x, c.y, 0, c.pen);
++            else amigaRendererDrawAsset(to, pack, end, c.id, c.frame,
++                downwellPlayfieldX+c.x, c.y, 0);
++        }
++    }
++    static bool sameButX(const Command& a, const Command& b) {
++        return a.id == b.id && a.frame == b.frame && a.y == b.y && a.pen == b.pen;
++    }
++    // The key's prefix unchanged and its run moved by one common shift.
++    bool matchesKey(int& shift) const {
++        if (count != keyCount) return false;
++        for (unsigned i = 0; i < keyPrefix; ++i) if (!(current[i] == key[i])) return false;
++        shift = current[runFirst].x - key[runFirst].x;
++        if (shift > runMargin || shift < -runMargin) return false;
++        for (unsigned i = runFirst; i < runEnd; ++i)
++            if (!sameButX(current[i], key[i]) || current[i].x != key[i].x + shift) return false;
++        return true;
++    }
++    // From the change since the last update: the unchanged prefix, then the
++    // longest run of commands shifted alike. Renders both caches.
++    bool build(AmigaRenderer* renderer, const UBYTE* pack, const UBYTE* end) {
++        if (count != previousCount || !count) return false;
++        unsigned prefix = 0;
++        while (prefix < count && current[prefix] == previous[prefix]) ++prefix;
++        unsigned bestFirst = 0, bestEnd = 0;
++        int bestShift = 0;
++        for (unsigned i = prefix; i < count;) {
++            const int d = current[i].x - previous[i].x;
++            if (!d || !sameButX(current[i], previous[i])) { ++i; continue; }
++            unsigned j = i + 1;
++            while (j < count && sameButX(current[j], previous[j]) && current[j].x - previous[j].x == d) ++j;
++            if (j - i > bestEnd - bestFirst) { bestFirst = i; bestEnd = j; bestShift = d; }
++            i = j;
++        }
++        if (int(bestEnd - bestFirst) < minimumRun) return false;
++        // An outlined string must not straddle the run's edges.
++        for (unsigned i = prefix; i < count; ++i)
++            if (outlined(i)) { if (i < bestFirst && i + 4 >= bestFirst) return false;
++                               if (i < bestEnd && i + 4 >= bestEnd) return false; i += 4; }
++        int left = 160, top = 284, right = 0, bottom = 0;
++        for (unsigned i = bestFirst; i < bestEnd; ++i) {
++            int x, y, w, h;
++            if (!amigaRendererAssetBounds(pack, end, current[i].id, current[i].frame,
++                    current[i].x, current[i].y, 0, &x, &y, &w, &h)) { valid = false; return false; }
++            if (x < left) left = x;
++            if (y < top) top = y;
++            if (x + w > right) right = x + w;
++            if (y + h > bottom) bottom = y + h;
++        }
++        if (top < 0) top = 0;
++        if (bottom > 284) bottom = 284;
++        if (left >= right || top >= bottom) return false;
++        // The prefix layer stays while the prefix commands are the last key's.
++        bool samePrefix = prefixValid && prefixCount == prefix;
++        for (unsigned i = 0; samePrefix && i < prefix; ++i) samePrefix = current[i] == key[i];
++        keyCount = count; keyPrefix = prefix; runFirst = bestFirst; runEnd = bestEnd;
++        runLeft = left; runTop = top; runRight = right; runBottom = bottom;
++        // The run's last positions, relative to the key, for this update's rectangles.
++        cacheShift = -bestShift;
++        for (unsigned i = 0; i < count; ++i) key[i] = current[i];
++        UBYTE* const prefixLayer = cache;
++        UBYTE* const runLayer = cache + downwellLayerBytes;
++        UBYTE* const runOnes = runLayer + downwellLayerBytes;
++        // amigaRendererSetClipRect selects the game ring: target the layer after it.
++        AmigaRenderer off = AmigaHudScratch::offscreen(*renderer, prefixLayer);
++        if (!samePrefix) {
++            downwellMemoryFill(prefixLayer, 0, downwellLayerBytes);
++            amigaRendererSetClipRect(&off, downwellPlayfieldX, 0, downwellPlayfieldWidth, 284);
++            off.target = off.hud;
++            drawRange(&off, pack, end, 0, prefix);
++            prefixValid = true; prefixCount = prefix;
++        }
++        // The run over 0 and over 3. Its clip reaches runMargin past the
++        // well for the shifted copies.
++        const int clipLeft = downwellPlayfieldX - runMargin, clipWidth = downwellPlayfieldWidth + 2 * runMargin;
++        const unsigned row = downwellBytesPerPlaneLine;
++        for (unsigned plane = 0; plane < 2; ++plane) {
++            const unsigned at = plane * downwellPlaneBytes + unsigned(top) * row;
++            downwellMemoryFill(runLayer + at, 0, unsigned(bottom - top) * row);
++            downwellMemoryFill(runOnes + at, 0xff, unsigned(bottom - top) * row);
++        }
++        UBYTE* const layers[2] = {runLayer, runOnes};
++        for (UBYTE* layer : layers) {
++            off = AmigaHudScratch::offscreen(*renderer, layer);
++            amigaRendererSetClipRect(&off, clipLeft, top, clipWidth, bottom - top);
++            off.target = off.hud;
++            drawRange(&off, pack, end, runFirst, runEnd);
++        }
++        // Each row's content bytes, for the composite.
++        for (int y = top; y < bottom; ++y) {
++            unsigned first = row, last = 0;
++            for (unsigned plane = 0; plane < 2; ++plane) {
++                const unsigned base = plane * downwellPlaneBytes + unsigned(y) * row;
++                for (unsigned b = 0; b < row; ++b)
++                    if (runLayer[base + b] || runOnes[base + b] != 0xff) { if (b < first) first = b; if (b > last) last = b; }
++            }
++            rowFirst[y] = UBYTE(first); rowLast[y] = UBYTE(last);
++        }
++        return true;
++    }
++    // Run pixels shifted by `shift` over [left, right) x [top, bottom) of
++    // `layer` (layer x), rows clipped to the run's.
++    void compositeRun(UBYTE* layer, int left, int top, int right, int bottom, int shift) const {
++        const UBYTE* const runLayer = cache + downwellLayerBytes;
++        const UBYTE* const runOnes = runLayer + downwellLayerBytes;
++        const unsigned row = downwellBytesPerPlaneLine;
++        if (top < runTop) top = runTop;
++        if (bottom > runBottom) bottom = runBottom;
++        if (left >= right || top >= bottom) return;
++        const unsigned first = unsigned(left) >> 3, last = unsigned(right - 1) >> 3;
++        const UBYTE firstMask = UBYTE(0xffu >> (left & 7)), lastMask = UBYTE(0xffu << (7 - ((right - 1) & 7)));
++        // Source pixel of destination pixel x is x - shift; byte b's bits
++        // come from the 16-bit window at bit 8b - shift.
++        // Destination byte b takes source bits from bit 8b - shift: a
++        // constant byte offset and bit offset. The run's content lies within
++        // runMargin of the well, so no source byte leaves the row.
++        const int bits = -shift, offset = bits >> 3, r = bits & 7;
++        for (int y = top; y < bottom; ++y) {
++            if (rowFirst[y] > rowLast[y]) continue;
++            // Destination bytes reached by the row's content.
++            int from = int(rowFirst[y]) - offset - 1, to = int(rowLast[y]) - offset + 1;
++            if (from < int(first)) from = int(first);
++            if (to > int(last)) to = int(last);
++            for (unsigned plane = 0; plane < 2; ++plane) {
++                const unsigned base = plane * downwellPlaneBytes + unsigned(y) * row;
++                const UBYTE* ones = runOnes + base + offset;
++                const UBYTE* set = runLayer + base + offset;
++                UBYTE* d = layer + base;
++                for (int b = from; b <= to; ++b) {
++                    const UBYTE keep = UBYTE(((unsigned(ones[b]) << 8 | ones[b + 1]) << r) >> 8);
++                    const UBYTE put = UBYTE(((unsigned(set[b]) << 8 | set[b + 1]) << r) >> 8);
++                    UBYTE edge = 0xff;
++                    if (b == int(first)) edge &= firstMask;
++                    if (b == int(last)) edge &= lastMask;
++                    d[b] = UBYTE((d[b] & ~edge) | (((d[b] & keep) | put) & edge));
++                }
++            }
++        }
++    }
+ };
+ #endif
+diff --git a/src/platform/amiga/DownwellAmiga.cpp b/src/platform/amiga/DownwellAmiga.cpp
+index 973ab883..4981cea4 100644
+--- a/src/platform/amiga/DownwellAmiga.cpp
++++ b/src/platform/amiga/DownwellAmiga.cpp
+@@ -1152,7 +1152,9 @@ static AmigaResultsBackdrop resultsBackdrop;
+ // The shop menu's scratch layer, held while its pack is resident.
+ static UBYTE* shopScratch = nullptr;
+ static void releaseShopScratch() {
+-    if (shopScratch) { FreeMem(shopScratch, AmigaHudScratch::bytes); shopScratch = nullptr; }
++    // The scratch layer, then the menu's wobble cache (W3.12).
++    if (shopScratch) { FreeMem(shopScratch, AmigaHudScratch::bytes + AmigaShopMenu::cacheBytes); shopScratch = nullptr; }
++    shopMenuOverlay.cache = nullptr; shopMenuOverlay.cacheValid = false;
+ }
+ static int resultsDirtyTop = downwellDisplayHeight, resultsDirtyBottom = 0;
+ static void markResults(int top, int bottom) {
+@@ -4569,7 +4571,11 @@ __attribute__((noinline)) static int runDownwell(void) {
+             }
+             if (!port.deathResults().active && !port.deathSequence().flashVisible() && gDownwellShopPack) {
+                 // Without the scratch layer the menu is drawn on the shown one.
+-                if (!shopScratch) shopScratch = static_cast<UBYTE*>(AllocMem(AmigaHudScratch::bytes, MEMF_ANY));
++                if (!shopScratch) {
++                    shopScratch = static_cast<UBYTE*>(AllocMem(AmigaHudScratch::bytes + AmigaShopMenu::cacheBytes, MEMF_ANY));
++                    shopMenuOverlay.cache = shopScratch ? shopScratch + AmigaHudScratch::bytes : nullptr;
++                    shopMenuOverlay.cacheValid = false;
++                }
+                 shopMenuOverlay.retireBlits = &AmigaHardware::blitterDrain;
+                 if (streakViewChanged)
+                     shopMenuOverlay.invalidateStreak(previousStreakOffset,streakYOffset);
+diff --git a/tests/platform/amiga/AmigaRendererTest.cpp b/tests/platform/amiga/AmigaRendererTest.cpp
+index 7bcb4d27..e892a147 100644
+--- a/tests/platform/amiga/AmigaRendererTest.cpp
++++ b/tests/platform/amiga/AmigaRendererTest.cpp
+@@ -1812,6 +1812,8 @@ int main(int argc, char** argv) {
+         // junk in it must never reach the HUD.
+         std::vector<UBYTE> scratch(AmigaHudScratch::bytes);
+         auto junk = [&](unsigned seed) { for (unsigned i = 0; i < scratch.size(); ++i) scratch[i] = UBYTE(i * 131 + seed); };
++        std::vector<UBYTE> wobbleCache(AmigaShopMenu::cacheBytes, 0xa5);
++        retained.cache = wobbleCache.data();
+         downwell::ShopWorld::Instance shop;
+         shop.present = shop.menu.active = true;
+         shop.menu.menuState = 1; shop.x = 240; shop.y = 240;
+@@ -1833,6 +1835,34 @@ int main(int argc, char** argv) {
+         }
+         for (auto byte : world) require(byte == 0x5a, "shop overlay never repaints the terrain ring");
+         for (auto byte : retainedHud) require(byte == 0, "closed shop leaves no stale overlay pixels");
++        // W3.12: a cursor move's decaying wobble, as ShopInteraction sets it,
++        // over every cursor and both purchase states, with the HUD streak
++        // invalidated part way: composed from the wobble cache.
++        shop.menu.active = true; shop.stock.items[2].remaining = 1;
++        const unsigned cachedBefore = retained.cachedDraws;
++        for (unsigned move = 0; move < 8; ++move)
++            for (int wobble = (move & 1) ? -6 : 6; ; wobble -= (wobble > 0) - (wobble < 0)) {
++                shop.menu.cursor = move % 4; shop.menu.cursorWobbleX = wobble;
++                shop.menu.advancePresentation();
++                if (move == 5) shop.stock.items[1].remaining = 0;
++                if (move == 3 && wobble == 2) retained.invalidateStreak();
++                junk(move * 13 + unsigned(wobble + 6));
++                require(retained.draw(&retainedRenderer, shopPack.data(), shopPack.data()+shopPack.size(),
++                    &shop, 160, 40, 200, nullptr, nullptr, scratch.data()), "wobbling shop draw");
++                std::fill(freshHud.begin(), freshHud.end(), 0);
++                AmigaShopMenu fresh;
++                if (move == 3 && wobble == 2) fresh.invalidateStreak();
++                require(fresh.draw(&freshRenderer, shopPack.data(), shopPack.data()+shopPack.size(),
++                    &shop, 160, 40, 200), "fresh wobbling shop");
++                require(retainedHud == freshHud, "wobble cache composes the fresh menu exactly");
++                if (!wobble) break;
++            }
++        require(retained.cachedDraws - cachedBefore >= 24, "the decaying wobble composes from the cache");
++        std::printf("Shop wobble cache: %u of the wobble updates composed from it\n", retained.cachedDraws - cachedBefore);
++        shop.menu.active = false;
++        require(retained.draw(&retainedRenderer, shopPack.data(), shopPack.data()+shopPack.size(),
++            &shop, 160, 40, 200, nullptr, nullptr, scratch.data()), "closing after the wobble");
++        for (auto byte : retainedHud) require(byte == 0, "closed shop after the wobble leaves no stale pixels");
+         auto overlay = [](AmigaRenderer* renderer, void*) {
+             // Include the outer digits of a full-width streak, not just
+             // the old two-digit region in the middle of the panel.
