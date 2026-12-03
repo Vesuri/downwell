@@ -397,21 +397,6 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     3 ms owner limit, from a census or trace of updates with many debris or
     falling gems (box bursts, `Scattered16`); verify with
     `make verify-cross-replay`.
-25. **W3.25 The HUD through the clear and upgrade handoffs** (reported
-    3.12.2026). After a level ends the screen goes blank briefly before
-    LEVEL CLEARED, and again after CHOOSE UPGRADE before the next level
-    starts. The HUD should stay up through both handoffs, as it does on the
-    clear screen itself since W1.44. Judge by the transition's total
-    latency and visible stalls, like the other handoffs (W3.13).
-26. **W3.26 Holes in the HUD's well edges** (reported 3.12.2026,
-    `FS-UAE_Full_261203-1120_00.png`, on the upgrade screen). Both of the
-    HUD's white well-edge lines are missing over the same band of about
-    eight display lines (screen rows 32-48 of the doubled capture), level
-    with the health bar and the gem counter. Something clears or redraws a
-    HUD band that includes the edges. Suspect first the health and currency
-    redraws the clear scene gained in W1.44, then check whether gameplay can
-    do the same; find the writer, keep the edge columns intact and add the
-    edges to a pixel check.
 27. **W3.27 Time shards leaving a side room (from W1.41).** Route
     `world-one`, updates 1480-1484 (`ROUTE_TRACE=1480
     ROUTE_TRACE_FIELDS=15`; at 16 fields the capture's field 16 traces

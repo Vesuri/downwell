@@ -1110,6 +1110,10 @@ static void composeStreak(AmigaRenderer* renderer, const AmigaGemStreakHud::View
     invalidateHudText();
     if(gemStreakHud.bind(activeGamePack, activeGamePackEnd))(void)gemStreakHud.compose(renderer,view);
 }
+#ifdef DOWNWELL_CENSUS
+// W3.25: HUD holds shown and refused (no Chip), read by census_dump.gdb.
+extern "C" { volatile ULONG gDownwellHudHolds, gDownwellHudHoldFailures; }
+#endif
 extern "C" { volatile ULONG gDownwellStreakFailure; volatile LONG gDownwellStreakFailureView[6]; } // 1 bind, 2 draw; +16 renderer->hud null
 static bool redrawStreak(AmigaRenderer* renderer, const AmigaGemStreakHud::View& view) {
     if(!gemStreakHud.bind(activeGamePack, activeGamePackEnd)){gDownwellStreakFailure=1;return false;}
@@ -3025,12 +3029,28 @@ __attribute__((noinline)) static int runDownwell(void) {
     };
     const auto holdHud=[&]()->bool{
         AmigaHardware::blitterDrain();
-        if(!hudHoldChip&&!(hudHoldChip=static_cast<UBYTE*>(AllocMem(downwellLayerBytes,MEMF_CHIP))))return false;
-        memcpy(hudHoldChip,memory.hud(),downwellLayerBytes);
-        if(!downwellBuildHudHold(splashBlankList,hudHoldChip,nullSprite,palette))return false;
+        bool held=(hudHoldChip||(hudHoldChip=static_cast<UBYTE*>(AllocMem(downwellLayerBytes,MEMF_CHIP))));
+        if(held){
+            memcpy(hudHoldChip,memory.hud(),downwellLayerBytes);
+            held=downwellBuildHudHold(splashBlankList,hudHoldChip,nullSprite,palette);
+        }
+#ifdef DOWNWELL_CENSUS
+        ++(held?gDownwellHudHolds:gDownwellHudHoldFailures);
+#endif
+        if(!held)return false;
         platform.publish(splashBlankList);
         platform.waitVblank();
         return true;
+    };
+    // Without the Chip for a hold, a blank display retires the old one.
+    const auto publishBlank=[&](){
+        splashBlankList.reset();
+        splashBlankList.move(bplcon0, 0);
+        for (unsigned channel = 0; channel < 8; ++channel)
+            splashBlankList.showSprite(channel, nullSprite);
+        splashBlankList.finish();
+        platform.publish(splashBlankList);
+        platform.waitVblank();
     };
     // W1.39: style select's HUD: the well empty (PF1 shows through), and,
     // after a results screen drew over the layer, its margins' opaque black.
@@ -4022,13 +4042,12 @@ __attribute__((noinline)) static int runDownwell(void) {
 #endif
                     // A staging ring can itself be displayed from garden RAM.
                     // Retire every DMA consumer before repartitioning it.
-                    splashBlankList.reset();
-                    splashBlankList.move(bplcon0, 0);
-                    for (unsigned channel = 0; channel < 8; ++channel)
-                        splashBlankList.showSprite(channel, nullSprite);
-                    splashBlankList.finish();
-                    platform.publish(splashBlankList);
-                    platform.waitVblank();
+                    // W1.44: objControlerN draws the HUD in rmResult too, but
+                    // nothing in the well (scrDrawHud4x3Top's block is rmMain's).
+                    // W3.25: the HUD stays up (a Chip copy) while the clear
+                    // scene is prepared.
+                    clearHudWell(false);
+                    if (!holdHud()) publishBlank();
                     AmigaHardware::blitterDrain();
                     overlayBank.release();
                     gDownwellResultsPack = gDownwellShopPack = nullptr;
@@ -4047,9 +4066,6 @@ __attribute__((noinline)) static int runDownwell(void) {
 #ifdef DOWNWELL_CLEAR_VERIFY
                     gDownwellClearPhase = 2;
 #endif
-                    // W1.44: objControlerN draws the HUD in rmResult too, but
-                    // nothing in the well (scrDrawHud4x3Top's block is rmMain's).
-                    clearHudWell(false);
                     clearHud = {port.health(), port.healthMaximum(), int(port.healthReserve().pieces),
                                 port.player().ammo(), port.player().ammoCapacity()};
                     for (unsigned buffer = 0; buffer < 2; ++buffer) {
@@ -4087,9 +4103,8 @@ __attribute__((noinline)) static int runDownwell(void) {
                     continue;
                 }
                 if (port.nextLevelRequested() && port.runStage().area == 1 && port.runStage().level < 3) {
-                    splashBlankList.reset(); splashBlankList.move(bplcon0, 0);
-                    for (unsigned channel = 0; channel < 8; ++channel) splashBlankList.showSprite(channel, nullSprite);
-                    splashBlankList.finish(); platform.publish(splashBlankList); platform.waitVblank();
+                    // W3.25: the HUD stays up while the next level is prepared.
+                    if (!holdHud()) publishBlank();
                     AmigaHardware::blitterDrain();
                     clear.invalidateDisplay();
                     upgradeSource.release();

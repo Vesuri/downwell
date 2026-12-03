@@ -11,7 +11,9 @@
 // and published in one masked pass that also erases exactly the pixels the
 // previous publish set: the block may overlap other HUD writers' regions
 // (the bar reaches x 82..300 at the 480-update gem-sick timer), so it never
-// clears a rectangle.
+// clears a rectangle. W3.26: the block is cropped to the well (x 110..269,
+// as the original shows a full-width gem-high bar), so it never covers the
+// border or the margins and its erase leaves them intact.
 struct AmigaGemStreakHud {
     struct View {
         bool visible = false, high = false, sick = false;
@@ -84,8 +86,22 @@ private:
     bool stage(const View& v) {
         if (composed_ && v.sameContent(content_) && owner_.move(v.drawY - rowsAbove)) return true;
         composed_ = owner_.begin(stageX, v.drawY - rowsAbove, words, rows) && compose(v);
+        if (composed_) crop();
         content_ = v;
         return composed_;
+    }
+    enum { wellLeft = downwellPlayfieldX, wellRight = downwellPlayfieldX + downwellPlayfieldWidth };
+    void crop() {
+        AmigaHudStage& s = *owner_.stage();
+        for (unsigned w = 0; w < s.words; ++w) {
+            const int left = wellLeft - (s.x + 16 * int(w)), right = wellRight - (s.x + 16 * int(w));
+            if (left <= 0 && right >= 16) continue;
+            const UWORD keep = left >= 16 || right <= 0 ? 0 :
+                UWORD((0xffffu >> (left > 0 ? left : 0)) & (0xffffu << (16 - (right < 16 ? right : 16))));
+            for (unsigned r = 0; r < s.rows; ++r) {
+                s.low[r][w] &= keep; s.high[r][w] &= keep; s.mask[r][w] &= keep;
+            }
+        }
     }
     bool fill(int x0, int x1, int y, unsigned pen) {
         return amigaHudStageFill(owner_.stage(), x0, y, x1 - x0 + 1, 1, pen) != 0;

@@ -115,6 +115,14 @@ int main(int argc, char** argv) {
                     assert(expected == hud);
                 }
             assert(owner.draw(&renderer, AmigaGemStreakHud::View{}));
+            // W3.26: nothing outside the well (x 110..269): the border and
+            // the margins are never drawn over, so never erased.
+            for (unsigned i = 0; i < downwellPlaneBytes; ++i) {
+                const int x = int(i % downwellBytesPerPlaneLine) * 8;
+                for (int bit = 0; bit < 8; ++bit)
+                    if (drawn[i] & (0x80 >> bit))
+                        assert(x + bit >= downwellPlayfieldX && x + bit < downwellPlayfieldX + downwellPlayfieldWidth);
+            }
             for (unsigned i = 0; i < downwellLayerBytes; ++i) {
                 // Per pixel (both planes): a pixel the block drew and erased
                 // reads pen 0; every other pixel keeps the background.
