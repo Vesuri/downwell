@@ -368,6 +368,29 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     6976-6990; W3.12 closed them after two rejected attempts): on update
     4719 the box asset 14.7 ms, the scratch copies 14.2, the outlined text
     9.1, the price digits 3.9.
+    And the time shards leaving a side room (world-one 1481-1484, 19
+    shards; W3.27 folded here 3.12.2026, every candidate under 1 ms): the
+    shard Step 4.05 ms an update (the particle's arithmetic 1.7, the
+    meeting and region lambdas 1.98 of which `solidContact` 1.15 for 18 box
+    queries and the mask bounds 0.48, the slot loop 0.27), the alarms 0.52,
+    the collection (`drawCompactRoomEffects`) 1.17 and the draw
+    (`amigaRendererDrawWordRows`, 1,139 cycles a shard) 1.52. Candidates:
+    the mask edges inline in the box and meeting (about 0.4 ms), one
+    world-owned Step pass without the callback lambdas (about 0.5 ms), the
+    extra-contact list skipped when the box's rows hold no record (about
+    0.15 ms) and the collection emitting straight from the shard store
+    with the frame prepared once (about 0.6 ms). The other owners of these
+    updates are the gem-high streak (`redrawStreak` 3.3 ms), its
+    afterimages (`drawCompactAfterImages` 1.86 ms, 1.76 of it RNG) and the
+    doorway field's outlines.
+    And the RNG's empty-ring path: over-budget updates never reach the
+    overlapped wait that prepares `GameMakerRandom`'s lookahead, so every
+    draw takes `nextU32Unprepared`, a one-word `refill` and
+    `consumeLookahead`, about 975 cycles a draw of which the WELL512 step is
+    about 240. RNG self time is 2.9 ms an update at world-one 5995-5997
+    (about 42 draws) and 1.7 ms at 1481-1484; refilling a batch when the
+    ring is empty (the same stream, since the ring only runs ahead) would
+    leave about a third.
 23. **W3.23 binary32 in core (follow-up of W3.20; decided 3.12.2026:
     Q16, speed before exactness).** Image phases and speeds become Q16
     counters; animation boundaries may land one update from the VM's
@@ -398,46 +421,6 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     68020 code. Whether 1/1280 can become Q16 depends on the VM rounding
     in `FixedCollisionRoundingVerification.h`. `IntegerReal`
     (`SmokeTrig.h`) wraps binary64 for one oracle.
-27. **W3.27 Time shards leaving a side room (from W1.41).** Route
-    `world-one`, updates 1480-1484 (`ROUTE_TRACE=1480
-    ROUTE_TRACE_FIELDS=15`; at 16 fields the capture's field 16 traces
-    only 191,429 of 284,204 cycles and the report stops). After W1.41,
-    19 shards cost about 8.5 ms of a 43.3 ms work mean (49.0 ms with the
-    VBlank waits). Per update:
-
-    | Owner | ms | Per call |
-    | --- | ---: | --- |
-    | Step, the particle's own arithmetic | 1.28 | about 950 cycles a shard |
-    | Step, solid contact (18 box queries) | 1.14 | 900 cycles; the terrain cells 681, the extra-contact list about 140 |
-    | Step, the region and meeting lambdas | 0.59 | |
-    | Step, the mask bounds (36 calls) | 0.50 | 196 cycles, two per box |
-    | Step, the slot loop, eligibility, view test and retirement | 0.66 | |
-    | Animation (`advanceImage`, Q16 since W3.23) | 0.85 before | about 630 cycles a shard with the binary32 timeline |
-    | Alarms (one pass) | 0.53 | |
-    | Collision with the player | 0.13 | |
-    | Collection (`drawCompactRoomEffects`) | 1.29 | about 950 cycles a shard |
-    | Draw (`amigaRendererDrawWordRows`) | 1.52 | 1,134 cycles a shard |
-
-    W1.41 already removed the separate wall and platform scans (one
-    combined pass), the per-meeting `contactSpriteBounds(91)` lookup and
-    the three alarm passes. It also added the box query for an unobstructed
-    Step, the population counted once, and the drawing of prepared rows.
-    Candidates, with their estimated savings:
-    - The mask edges computed inline in the box and meeting, from the
-      rounded position plus the margins (about 0.4 ms).
-    - One world-owned Step pass over the shard slots, without the
-      callback lambdas and per-slot eligibility (about 0.5 ms).
-    - The extra-contact list skipped when the box's rows hold no record
-      (about 0.15 ms).
-    - The shards' image phase as an integer frame counter instead of the
-      binary32 timeline (W3.23; about 0.6 ms).
-    - The collection emitting the shards straight from their store in one
-      pass, with their frame prepared once (about 0.6 ms).
-
-    The particle arithmetic and the draw are W3.22 hand tuning. The other
-    owners of these updates are the gem-high streak (`redrawStreak`
-    2.8 ms), its afterimages (2.4 ms) and the doorway field's outlines
-    (transfer 2.6 ms, prepare 1.5 ms).
 18. **W3.18 Re-audit and lock in.** Repeat the census on the target, with
     every active-gameplay update within 20 ms. Commit the results to the
     audit, and turn the cadences into regression ceilings: the quiet fall
