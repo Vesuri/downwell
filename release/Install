@@ -58,7 +58,7 @@
 (if #install-data
   ((set #steam
      (askdir (prompt "Select your Steam Downwell drawer, the one with data.win in it.")
-       (help "Copy the Downwell drawer of your Windows Steam installation (Steam\\steamapps\\common\\Downwell, version 1.0.5) to the Amiga, or select it on a drive the Amiga can read. Needed: data.win, Downwell.exe, language.ini, amb1.ogg, sfxfalling.ogg, sfxbossfirsthit.ogg and audiogroup1.dat to audiogroup6.dat. Every file is checked; any other version is refused.")
+       (help "Copy the Downwell drawer of your Windows Steam installation (Steam\\steamapps\\common\\Downwell, version 1.0.5) to the Amiga, or select it on a drive the Amiga can read. Needed: data.win, language.ini, amb1.ogg, sfxfalling.ogg, sfxbossfirsthit.ogg and audiogroup1.dat to audiogroup6.dat. Every file is checked; any other version is refused.")
        (default #source)))
    ; Convert into a staging drawer: data/ changes only after success.
    (if (exists #staging) (delete #staging (all) (optional "force") (help @delete-help)))

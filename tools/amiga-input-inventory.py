@@ -198,12 +198,6 @@ def installed_layout(linked):
     for name in linked:
         if name.startswith('installed/'):
             header = name[len('installed/'):]
-            if header == 'smoke-trig.inc':
-                # Code, not a table: the runner's trig operations in order,
-                # transcribed; its 64-entry table and constants are bound.
-                TABLE[name] = ('derived', 'Downwell.exe (the trig path\'s operation order; no constants)',
-                               'tools/install-table-headers.py (from smoke-trig.inc)', 'trig program code')
-                continue
             holds = 'binds every installed table' if header == 'bind-tables.h' else \
                 f'pointers and counts for {header}'
             TABLE[name] = ('layout', '-', 'tools/install-table-headers.py', holds)

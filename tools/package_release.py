@@ -36,15 +36,19 @@ CONVERTER = ROOT / 'build/install-data/DownwellInstallData.exe'
 # Our own computation (amiga/Makefile), installed by the Installer into data/.
 OWN_DATA = ('fields', 'columns')
 WBTOOL = 3
+# docs/source-inventory.md
+RUNNER_SHA256 = '340b43dae1a18d2861cba9f6a9cdbb92f3754699854e0dc1a1ca367a8cd11085'
 DO_TYPE = 48  # struct DiskObject: magic, version, struct Gadget (44 bytes), do_Type
 
 
 def player_hashes():
-    """The SHA-256 of each of the player's files, from install.c's INPUTS."""
+    """The SHA-256 of each of the player's files, from install.c's INPUTS,
+    and of Downwell.exe, which the converter no longer reads (W3.23) but
+    the archive must not hold either."""
     source = (ROOT / 'tools/install-data/install.c').read_text()
     hashes = set(re.findall(r'\{"[^"]+", "([0-9a-f]{64})"\}', source))
-    assert len(hashes) == 12, 'install.c INPUTS'
-    return hashes
+    assert len(hashes) == 11, 'install.c INPUTS'
+    return hashes | {RUNNER_SHA256}
 
 
 def derived_paths():

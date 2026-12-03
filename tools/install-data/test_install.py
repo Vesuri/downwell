@@ -43,7 +43,6 @@ SECTIONS = {
     'RTPL': 'installed/amiga-room-terrain-plan.inc.bin', 'SNDD': 'installed/sound-durations.inc.bin',
     'SNDG': 'installed/sound-gains.inc.bin', 'HART': 'installed/amiga-health-art.h.bin',
     'DMGT': 'installed/amiga-damage-text.h.bin',
-    'STRG': 'installed/smoke-trig.inc.bin',
 }
 
 

@@ -8,7 +8,6 @@
 #include "rooms.h"
 #include "masks.h"
 #include "code.h"
-#include "exe.h"
 #include "art.h"
 #include "derived.h"
 #include "audio.h"
@@ -20,7 +19,6 @@ static const Stage STAGES[] = {
     {"rooms", "Objects and rooms...", stage_rooms},
     {"masks", "Collision masks...", stage_masks},
     {"code", "Level patterns and palettes...", stage_code},
-    {"exe", "Runner tables...", stage_exe},
     {"art", "Scene art...", stage_art},
     {"derived", "Prepared art...", stage_derived},
     {"audio", "Sound banks...", stage_audio},
@@ -32,7 +30,6 @@ typedef struct { const char* name; const char* sha256; } Input;
 /* docs/source-inventory.md */
 static const Input INPUTS[] = {
     {"data.win", "c07daf5fbe940ae0a19503b5ba5137a56ee492753b1cea34b276a5cf7545fdb8"},
-    {"Downwell.exe", "340b43dae1a18d2861cba9f6a9cdbb92f3754699854e0dc1a1ca367a8cd11085"},
     {"language.ini", "b56ff8dc2f9ff012fcab1af8757d2e765a3a2c1f972c1ba41ae405e8bd4e4c68"},
     {"sfxfalling.ogg", "7b82aa294300209ba772acd3a21af1bb6695d0421491b22c400a1d5e4f2e4209"},
     {"amb1.ogg", "bb1a6440193ecaf4160f5b1e5a773f054c1289554dd6adf43cfbbe42d0b37b7f"},

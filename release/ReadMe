@@ -50,7 +50,7 @@
  The installer reads these files from its Downwell drawer
  (Steam\steamapps\common\Downwell on the PC):
 
-     data.win  Downwell.exe  language.ini
+     data.win  language.ini
      amb1.ogg  sfxfalling.ogg  sfxbossfirsthit.ogg
      audiogroup1.dat  audiogroup2.dat  audiogroup3.dat
      audiogroup4.dat  audiogroup5.dat  audiogroup6.dat

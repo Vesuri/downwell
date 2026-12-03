@@ -61,7 +61,7 @@ already enables:
 
 | Stage | `a1200-4m`, minutes | `a1200-030`, minutes |
 | --- | ---: | ---: |
-| exe (CMOT, removed 28.11.2026) | 21.1 | 3.3 |
+| exe (CMOT removed 28.11.2026, the stage 4.12.2026) | 21.1 | 3.3 |
 | inputs (SHA-256 of the 12 files, 42.7 MB) | 15.7 | 1.1 |
 | art | 14.5 | 1.6 |
 | audio | 9.0 | 0.8 |
@@ -70,7 +70,9 @@ already enables:
 | total | 68.0 | 7.9 |
 
 W3.20 removed the CMOT section on 28.11.2026 (the damage numbers it served
-became fixed point), so the exe stage now only reads the trig table; the
+became fixed point) and W3.23 the STRG trig table and with it the exe stage
+on 4.12.2026 (nothing in the game called the trig program), so the
+converter no longer reads Downwell.exe and hashes 11 files (37.2 MB). The
 figures above predate that and should be remeasured.
 
 `a1200-060` is not cycle-exact; its 22.9 emulated minutes are not a

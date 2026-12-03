@@ -50,7 +50,6 @@ HEADERS = [
     ('SNDG', 'sound-gains.inc'),
     ('HART', 'amiga-health-art.h'),
     ('DMGT', 'amiga-damage-text.h'),
-    ('STRG', 'smoke-trig.inc'),
 ]
 # Fragments included inside a namespace or an initializer:
 # - space: the namespace its tables live in when the file names none;
@@ -67,8 +66,6 @@ OPTIONS = {
     'amiga-health-art.h': dict(space='AmigaHealthArt', include='../../src/platform/amiga/AmigaHealthArt.h'),
     'amiga-damage-text.h': dict(space='downwell_damage_bank',
                                 include='../../src/platform/amiga/AmigaDamageText.h'),
-    'smoke-trig.inc': dict(space='downwell::smoke_trig_detail', program=True,
-                           include='../../src/core/SmokeTrig.h'),
     'sound-durations.inc': dict(space='downwell', wrap='static const std::uint16_t sourceSoundTicks[] = {'),
     'sound-gains.inc': dict(space='downwell', wrap='static const std::uint32_t sourceSoundGains[][2] = {'),
 }
@@ -270,52 +267,9 @@ def struct_table(kind, body, name, dims):
     return bytes(data), pointers, len(entries), size
 
 
-CONSTANT = re.compile(r'Real::constant\((0x[0-9a-fA-F]+)u,(0x[0-9a-fA-F]+)u\)')
-
-
-def convert_program(name, text, space):
-    """The runner trig program: the operation order stays code; its table and
-    every binary64 constant move into the section."""
-    match = re.search(r'static const Real table\[64\]\[4\]=\{(.*?)\};\n', text, re.S)
-    table = [(int(h, 16), int(l, 16)) for h, l in CONSTANT.findall(match.group(1))]
-    if len(table) != 256:
-        raise ValueError(f'{name}: the table has {len(table)} constants, not 256')
-    text = text[:match.start()] + text[match.end():]
-    constants, index = [], {}
-
-    def constant(m):
-        value = (int(m.group(1), 16), int(m.group(2), 16))
-        if value not in index:
-            index[value] = len(constants)
-            constants.append(value)
-        n = index[value]
-        return f'Real::constant(smokeTrigConstants[{n}][0],smokeTrigConstants[{n}][1])'
-    text = CONSTANT.sub(constant, text)
-    text = re.sub(r'\btable\[([^\]]+)\]\[(\d)\]',
-                  r'Real::constant(smokeTrigTable[\1][\2][0],smokeTrigTable[\1][\2][1])', text)
-    if 'table[' in text or '0x' in re.sub(r'//[^\n]*', '', text).replace('index += ', ''):
-        leftover = [line for line in text.splitlines() if not line.startswith('//') and
-                    re.search(r'0x[0-9a-fA-F]{5,}', line)]
-        if leftover:
-            raise ValueError(f'{name}: constants remain: {leftover[:2]}')
-    # Our transcription keeps the runner's instruction addresses as comments.
-    text = re.sub(r'^// [0-9a-f]{8} [^\n]*\n', '', text, flags=re.M)
-    tables = [Table(space, 'smokeTrigTable', struct.pack('>512I', *[w for pair in table for w in pair]), [], 64),
-              Table(space, 'smokeTrigConstants',
-                    struct.pack(f'>{2 * len(constants)}I', *[w for pair in constants for w in pair]), [],
-                    len(constants))]
-    header = ('inline const std::uint32_t (*smokeTrigTable)[4][2] = nullptr; '
-              'inline constexpr unsigned smokeTrigTable_count = 64;\n'
-              'inline const std::uint32_t (*smokeTrigConstants)[2] = nullptr; '
-              f'inline constexpr unsigned smokeTrigConstants_count = {len(constants)};\n' + text)
-    return header, section(name, tables), tables
-
-
 def convert(name):
     text = (ROOT / 'generated' / name).read_text()
     options = OPTIONS.get(name, {})
-    if options.get('program'):
-        return convert_program(name, text, options['space'])
     if 'wrap' in options:
         text = f'{options["wrap"]}\n{text}\n}};\n'
     tables, pieces, cursor, sizes = [], [], 0, {}

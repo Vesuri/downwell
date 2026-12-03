@@ -415,36 +415,6 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     (about 42 draws) and 1.7 ms at 1481-1484; refilling a batch when the
     ring is empty (the same stream, since the ring only runs ahead) would
     leave about a third.
-23. **W3.23 binary32 in core (follow-up of W3.20; decided 3.12.2026:
-    Q16, speed before exactness).** Image phases and speeds become Q16
-    counters; animation boundaries may land one update from the VM's
-    (0.2 and 0.4 speeds lag at every fifth update, 0.15 at every
-    twentieth). The game logic must not break: the host and native route
-    tapes (world-one, hard mode, the upgrade routes) still reach the same
-    outcomes, deaths, clears and Retry; every frame-driven event still
-    fires; the cross-replay and state oracles are re-pinned with the
-    divergence explained, not loosened blindly. Take it owner by owner from
-    the census; the compact time shards' animation is Q16 since 3.12.2026
-    (their VM form `TimeShardAnimation` stays the oracle). The
-    shipping world links no binary64 since 28.11.2026, but positions, image
-    speeds and animation phases still narrow through `RunnerImageValue`
-    (binary32) to match the VM; converting them to Q16 is the follow-up
-    W3.20 left open. Also left: the game still binds and loads the
-    installed `STRG` section (`smoke-trig.inc`, the runner's binary64 trig
-    table), which nothing reads since W3.20; dropping it changes
-    `Downwell.tables` and the installer's exe stage.
-    Numeric inventory (29.11.2026), to settle with this item: binary64
-    (`MotionBinary64`) remains in 342 files, 183 of them in `src/core`, as
-    the `...Reference` oracles and non-shipping owners; `RunnerImageValue`
-    in 299; `HudReal` (its own soft float) in 32; `Fixed16` in 80 and
-    `AudioLevel` in 55. Positions and speeds otherwise travel as raw `int`
-    whose unit is only in the name: Q8 in 29 source files, Q12 (view and
-    camera) in 10, and "fifths of Q8" (1/1280 px: `FixedCollisionMath`,
-    `PixelFraction`, `FractionalMotion`) in 10. Optional: typed Q8/Q12
-    wrappers, a pure refactor checked by an identical census and no slower
-    68020 code. Whether 1/1280 can become Q16 depends on the VM rounding
-    in `FixedCollisionRoundingVerification.h`. `IntegerReal`
-    (`SmokeTrig.h`) wraps binary64 for one oracle.
 18. **W3.18 Re-audit and lock in.** Repeat the census on the target, with
     every active-gameplay update within 20 ms. Commit the results to the
     audit, and turn the cadences into regression ceilings: the quiet fall
@@ -979,6 +949,29 @@ scenes) were folded into W3 or retired with their measurements in the
   per-instance spatial publication for it. Actors at the wall depth (100)
   are rejected, because an inactive wall ends that layer's Draw; supporting
   one needs the layer's wall-order cutoff.
+- **Q16 in core (W3.23, deferred 4.12.2026).** Image phases and speeds
+  still narrow through `RunnerImageValue` (binary32) to match the VM;
+  converting them to Q16 counters was planned as speed before exactness,
+  with animation boundaries allowed to land one update from the VM's.
+  A trace of world-one updates 3379-3384 (a1200-4m, 40 ms each) puts
+  binary32 at about 0.3 ms per update and binary64 at none, so the
+  conversion is deferred until an owner shows up in a census. When taken:
+  the host and native route tapes (world-one, hard mode, the upgrade
+  routes) must still reach the same outcomes, deaths, clears and Retry;
+  re-pin the cross-replay and state oracles with the divergence explained.
+  The compact time shards' animation is Q16 since 3.12.2026
+  (`TimeShardAnimation` stays their oracle). Numeric inventory
+  (29.11.2026): binary64 (`MotionBinary64`) remains in 342 files, 183 in
+  `src/core`, as `...Reference` oracles and non-shipping owners;
+  `RunnerImageValue` in 299; `HudReal` in 32; `Fixed16` in 80 and
+  `AudioLevel` in 55. Positions and speeds otherwise travel as raw `int`
+  whose unit is only in the name: Q8 in 29 source files, Q12 (view and
+  camera) in 10, and fifths of Q8 (1/1280 px: `FixedCollisionMath`,
+  `PixelFraction`, `FractionalMotion`) in 10. Optional: typed Q8/Q12
+  wrappers, a pure refactor checked by an identical census and no slower
+  68020 code. Whether 1/1280 can become Q16 depends on the VM rounding in
+  `FixedCollisionRoundingVerification.h`. `IntegerReal` (`SmokeTrig.h`)
+  wraps binary64 for one oracle.
 - **Coverage.** Each later area needs a dense-encounter tape and its own
   census before claiming the budget. Particle-heavy coverage depends on the
   destruction and effect integration in section 1; manually emitted

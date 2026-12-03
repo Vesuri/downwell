@@ -1200,8 +1200,7 @@ $(REPO)/generated/amiga-initial-terrain.bin: $(AMIGA_GAME) $(REPO)/generated/dow
 INSTALLED_TABLE_HEADERS := amiga-ammo-factored.h amiga-ammo-dividers.h amiga-hud-text.h \
 	downwell-goal-mask.h downwell-time-field-mask.h downwell-area-titles.h downwell-menu-text.h \
 	downwell-shop-speech.h downwell-palettes.h downwell-rising-texts.h \
-	amiga-room-terrain-plan.inc sound-durations.inc sound-gains.inc amiga-health-art.h amiga-damage-text.h \
-	smoke-trig.inc
+	amiga-room-terrain-plan.inc sound-durations.inc sound-gains.inc amiga-health-art.h amiga-damage-text.h
 INSTALLED_TABLES := $(addprefix $(REPO)/generated/installed/,$(INSTALLED_TABLE_HEADERS))
 $(REPO)/generated/installed/bind-tables.h: $(addprefix $(REPO)/generated/,$(INSTALLED_TABLE_HEADERS)) $(REPO)/tools/install-table-headers.py
 	cd $(REPO) && python3 tools/install-table-headers.py

@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / 'build/install-data'
-STAGES = ['inputs', 'data.win', 'text', 'rooms', 'masks', 'code', 'exe', 'art', 'derived', 'audio', 'soundtables']
+STAGES = ['inputs', 'data.win', 'text', 'rooms', 'masks', 'code', 'art', 'derived', 'audio', 'soundtables']
 
 
 def main():

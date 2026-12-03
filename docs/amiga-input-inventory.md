@@ -6,7 +6,7 @@ assembly under the shipping flags, and the data files `make -C amiga` copies
 beside the executable (`Downwell.tables` as each input it packs). `--check`
 fails when the build and this table differ.
 
-28 inputs are linked into `Downwell.exe` and 45 are data files; 8 are our own computation, 21 only describe converted files and 44 are derived from the player's files; 1 derived input is still linked.
+28 inputs are linked into `Downwell.exe` and 44 are data files; 8 are our own computation, 21 only describe converted files and 43 are derived from the player's files; 1 derived input is still linked.
 
 - **own**: no byte of the player's files reaches it; it stays linked.
 - **layout**: sizes, budgets or offsets of converted files and no game bytes. It may stay
@@ -22,7 +22,7 @@ fails when the build and this table differ.
 
 | Input | Class | Sources | Made by | Holds |
 |---|---|---|---|---|
-| `installed/smoke-trig.inc` | derived | Downwell.exe (the trig path's operation order; no constants) | tools/install-table-headers.py (from smoke-trig.inc) | trig program code |
+| `smoke-trig.inc` | derived | Downwell.exe (runner sin/cos path and its 64-entry table) | tools/export-smoke-trig.py (capstone) | runner trig program |
 | `amiga-cavern-planes.h` | layout | - | tools/generate-amiga-plane-bank.py | cavern plane bank layout |
 | `amiga-scene-banks.h` | layout | - | tools/generate-amiga-hud.py | scene bank sizes and budgets |
 | `amiga-sfx.h` | layout | - | tools/pack-amiga-sfx.py | sound bank sizes and counts |
@@ -95,7 +95,6 @@ fails when the build and this table differ.
 | `downwell-shop-speech.h` | `Downwell.tables (SPCH)` | derived | language.ini | tools/generate-shop-text.py | merchant speech |
 | `downwell-sprites.dwsc` | `Downwell.tables (SCOL)` | derived | data.win SPRT, TPAG | UTMT export -> tools/generate-sprite-pack.py | sprite collision boxes |
 | `downwell-time-field-mask.h` | `Downwell.tables (TFLD)` | derived | data.win SPRT masks | tools/export-time-stop-masks.csx -> tools/verify-time-stop-masks.py | time-stop field mask |
-| `smoke-trig.inc` | `Downwell.tables (STRG)` | derived | Downwell.exe (runner sin/cos path and its 64-entry table) | tools/export-smoke-trig.py (capstone) | runner trig program |
 | `sound-durations.inc` | `Downwell.tables (SNDD)` | derived | data.win SOND, AUDO; audiogroup1-6.dat, amb1.ogg, sfxfalling.ogg, sfxbossfirsthit.ogg (lengths only) | tools/extract-audio.py -> tools/sound-durations.py | sound lengths in steps |
 | `sound-gains.inc` | `Downwell.tables (SNDG)` | derived | data.win SOND | tools/extract-audio.py -> tools/sound-durations.py | sound volumes |
 | `amiga-field-bands.bin` | `Downwell.fields` | own | - | tools/generate-field-columns.cpp | field arc bands (data file) |
