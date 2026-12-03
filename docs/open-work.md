@@ -276,7 +276,9 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       0.9, corpses 0.8, smoke against walls 0.7, the player 0.7, steering
       contacts 0.6. Debris, jelly and corpse steps are mostly their terrain
       queries.
-    - Effect composition: W3.28.
+    - Effect composition: designed and worked through in W3.28 (closed
+      3.12.2026, [evidence](amiga-frame-cost.md#effect-composition-w328));
+      what is left of it is in W3.22 and W3.14.
     - Actor drawing, about 9 ms in the side room (CPU-drawn assets 5.1 ms,
       bordered glyphs 1.6 ms), the time-field overlay about 3 ms, terrain
       rows 2.4 ms, collection 1.7 ms.
@@ -304,74 +306,6 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       wobbling lines once per cursor move in a small prepared strip and
       place it by the wobble offset, or blit the composition in Chip
       memory instead of the CPU scratch.
-28. **W3.28 Effect composition (design pass 3.12.2026).** The census
-    `composition` part: 4.1 ms mean over the composing gameplay updates,
-    4.5 ms in those over 20 ms, 10–16 ms in 1-1's gem burst (1300–1312) and
-    in 1-3's 5900–6300. Evidence: the world-one census to tick 8100 with
-    `EFFECT_BLIT_CENSUS=1 BLIT_CENSUS=1` (stamp counts), timed against the
-    plain census of `566dc3c7`, and traces of 1303–1305 and 6122–6124.
-    - The composition is CPU-bound. The blitter is busy 4.3 ms per gameplay
-      update, and the CPU waits on the effect queue 0.3–0.5 ms per composing
-      update (1.1 ms in the 1303 trace). Nothing that only frees or
-      overlaps blitter time (more bus slots for it, CPU work moved between
-      the queueing and the first read) can save more than that wait.
-    - Per composing update, composition ≈ 0.99 ms + 0.23 per smoke stamp +
-      0.44 per gem + 1.09 per other stamp (corpse, debris) + 0.32 per enemy
-      shade + 0.25 per cleared rectangle (fit over 6,923 updates, residual
-      0.7 ms). In the updates over 20 ms the gems own 1.1 ms, the other
-      stamps 1.0, the fixed part 1.0, the clear 0.5, smoke and shade 0.4
-      each (counts 2.6 gems, 1.7 smoke, 1.0 other, 1.1 shades); in those
-      over 10 ms of composition the other stamps own 4.4 ms and the gems 3.9
-      (8.9 gems, 4.0 other).
-    - A raster gem costs about 4,700 cycles (1303: 19 gems, 6.3 ms): about
-      1,400 to enumerate and place it, 1,200 in the core's stamp (half of
-      that its per-row bounds), 2,100 to set up and issue its one blit. A
-      drawn corpse costs about 15,500 (6122: 2.7 corpses and 1.3 debris an
-      update, 4.6 ms): a DWAP binary search for its art every update (about
-      2,300) and three blits through the Chip mirror (low, high, alpha),
-      where smoke and gems took one from the stamp bank (since then all
-      surface art but the explosion pages does). A small prepared
-      BOB costs about 1,900 (1,075 to draw, about 400 of row damage and 400
-      in assignment).
-    - 41% of the raster gems are in updates where no shade touches the
-      surface at all: promotion today needs no other surface producer
-      (smoke, corpses, debris, shards, titles, registered shades), so every
-      gem near smoke is a raster stamp.
-
-    Steps, in order, each measured under the working rules. Keep
-    `REFERENCE_EFFECT_COMPOSITION=1` (the all-raster native reference),
-    `EFFECT_PIXEL_VERIFY=1` on world-one, `verify-amiga-gameplay-bobs`,
-    `DOWNWELL_REPLAY_PROMOTION=1` on the recorded routes and the retained
-    alpha raster's exact queries as oracles.
-    1. **Unshaded gems below the controller surface: one attempt rejected
-       (3.12.2026).** Admitting every unshaded gem that no earlier kept gem
-       overlaps as an ordinary actor was exact on every recorded route, but
-       its BOBs cost what the stamps did and took sprite channels from the
-       room actors: update 1303 46.6 → 47.2 ms, gameplay mean 32.10 → 32.05
-       ([rejected approaches](amiga-frame-cost.md#rejected-approaches)).
-       A second attempt needs a gem cheaper below the surface than on it:
-       after W3.22's BOB compositor, or only for gems that take a channel no
-       room actor would have used. A second rejection ends the step.
-    2. **Corpses, then the retained layer.** Since every surface stamp but
-       the explosion pages takes one blit from the stamp bank with its art
-       cached at bind (6122-6124 composition 2.2, 0.7 and 2.0 ms lower), a
-       drawn corpse should cost about 8,000 cycles. Re-measure the corpse-heavy updates
-       (world-one 5228 and 6122, the hard-mode route with up to 16 corpses).
-       Take the retained layer for resting corpses (approved 27.11.2026)
-       only where corpses still own 3 ms in a budget update, otherwise
-       close it. Its design must keep the painter order (corpses at depth
-       1000 over gems and smoke, under later producers), shade subtraction
-       and flashing, in world space under a scrolling camera.
-
-    Not taken, from the same evidence: fewer smoke stamps (each one is
-    visible painter-order work); a cheaper publish (0.6–1.2 ms of CPU, its
-    blits already in the next step's shadow); one shade blit per enemy
-    instead of one per touched rectangle (about 0.1 ms a shade); CPU work
-    moved between the queueing and the first read (at most the wait, which
-    step 1 shortens). Left for W3.22: the blit issue path
-    (`processBlitterQueue` 2.8–3.1 ms per heavy update, about 1,800 cycles
-    a blit with its queue copy and interrupt) and the core stamp's per-row
-    bounds.
 13. **W3.13 Scene handoffs,** judged by total latency through the first
     interactive frame and by visible stalls: gameplay entry (763 ms of work,
     783 ms span on 2.12.2026 after W1.39, was 1,406 ms), level transitions
@@ -389,7 +323,9 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     run meets its target:
     - hard mode (`ROUTE=hard-mode-death`, to its death in 1-3 and the
       results): on 1.12.2026, gameplay 6,582 updates at a mean of 37.3 ms
-      (5,770 over 20 ms), the side-room camera 1,090 at 46.9 ms;
+      (5,770 over 20 ms), the side-room camera 1,090 at 46.9 ms. Its up to
+      16 corpses at about 6,000 cycles each (W3.28) can own about 7 ms:
+      there the retained corpse layer (approved 27.11.2026) may pay;
     - the upgrade routes that add per-update work (`UPGRADE_ROUTES`: Hot
       Casing `upgrade-8-v166`, Heart Balloon `upgrade-15-v40`, Gunpowder and
       Drone `upgrade-5-9-v113`, Rocket Jump `upgrade-0-18-v196`, the laser
@@ -418,7 +354,7 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     display the default and the fallback. The framework's `setPlayfield`
     has an FMODE 3 branch, but `AmigaHardware::hasAGAChipSet` is never set
     and the game drives its own copper lists, so nothing uses it. The
-    blitter is busy only 4.3 ms per gameplay update (W3.28), so the gain to
+    blitter is busy only 4.3 ms per gameplay update ([W3.28](amiga-frame-cost.md#effect-composition-w328)), so the gain to
     look for is the CPU's Chip access (BOB, HUD and row writes): 64-bit
     bitplane fetches use a quarter of the bus slots and leave the rest to
     the CPU and blitter. Keep 16-pixel sprites (FMODE bits 2–3 zero) so the
@@ -436,7 +372,13 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
 22. **W3.22 Hand tuning (approved 27.11.2026),** once the algorithmic
     items are done: every hot spot, the working rules' 1 ms and 3 ms limits
     lifted. First the BOB word compositor (`drawAssetNormal`, about 3,100
-    cycles a BOB, 6.3 ms at the pooled over-budget updates).
+    cycles a BOB, 6.3 ms at the pooled over-budget updates). Once a gem BOB
+    costs clearly less than its one-blit stamp (about 4,700 cycles), retry
+    W3.28's gems below the controller surface from its rejected patch; a
+    second rejection closes it. Also the effect blit issue path
+    (`processBlitterQueue` 2.8–3.1 ms per heavy update, about 1,800 cycles a
+    blit with its queue copy and interrupt) and the core stamp's per-row
+    bounds.
 23. **W3.23 binary32 in core (follow-up of W3.20; decided 3.12.2026:
     Q16, speed before exactness).** Image phases and speeds become Q16
     counters; animation boundaries may land one update from the VM's

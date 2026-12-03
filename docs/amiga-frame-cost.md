@@ -3504,6 +3504,38 @@ draw-command production and the contact computations as outstanding
 structures. It does not establish dense-effect coverage or close §5. The
 supplied audit and historical measurements remain available in Git.
 
+## Effect composition (W3.28)
+
+Design pass and steps of 3.12.2026, world-one to tick 8100 on `a1200-4m`
+(census with `EFFECT_BLIT_CENSUS=1 BLIT_CENSUS=1` for stamp counts, timed
+against the plain census; traces of 1303–1305 and 6122–6124).
+
+- The composition is CPU-bound. The blitter is busy 4.3 ms per gameplay
+  update and the CPU waits on the effect queue 0.3–0.5 ms per composing
+  update (1.1 ms in the 1303 trace). Nothing that only frees or overlaps
+  blitter time can save more than that wait.
+- Before the work, per composing update: 0.99 ms + 0.23 per smoke stamp +
+  0.44 per gem + 1.09 per other stamp (corpse, debris) + 0.32 per enemy
+  shade + 0.25 per cleared rectangle (fit over 6,923 updates, residual
+  0.7 ms).
+- A raster gem costs about 4,700 cycles (1303: 19 gems): about 1,400 to
+  enumerate and place it, 1,200 in the core's stamp (half of that its
+  per-row bounds), 2,100 to set up and issue its one blit. A small prepared
+  BOB costs about 1,900 (1,075 to draw, about 400 of row damage and 400 in
+  assignment); a gem BOB from the word compositor costs about what its
+  stamp does.
+- One blit per surface stamp (`5bbe39a5`): the DWEF bank holds all 82
+  surface images but the explosion pages, their art resolved at bind. A
+  drawn corpse went from about 15,500 cycles (a DWAP search and three
+  mirror blits) to 6,015 (6122–6124: 4.0 corpses an update, 1.69 ms);
+  composition 3.56 → 3.31 ms per gameplay update. The retained corpse
+  layer is therefore not taken on the normal run (below its 3 ms bar).
+- Gems below the controller surface: rejected (table below).
+- Not taken: fewer smoke stamps (each is visible painter-order work); a
+  cheaper publish (0.6–1.2 ms of CPU, its blits already in the next
+  step's shadow); one shade blit per enemy instead of one per touched
+  rectangle (about 0.1 ms a shade).
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.
