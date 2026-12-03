@@ -1288,17 +1288,29 @@ int amigaHudStageFill(AmigaHudStage* stage, int x, int y, int width, int height,
     return 1;
 }
 
-int amigaHudStagePlace(AmigaHudStage* stage, const AmigaHudArt* art,
-                       int anchorX, int anchorY, int pen) {
+/* Inlined into both callers: with box 0 the clipping folds away. */
+static inline __attribute__((always_inline)) int hudStagePlace(AmigaHudStage* stage, const AmigaHudArt* art,
+        int anchorX, int anchorY, int pen, int box,
+        unsigned firstWord, unsigned lastWord, unsigned firstRow, unsigned endRow) {
     const int left = anchorX + art->left - stage->x, top = anchorY + art->top - stage->y;
     const unsigned shift = (unsigned)left & 15, sourceWords = art->planeBytes >> 1;
     const ULONG planeBytes = (ULONG)(UWORD)art->planeBytes * (UWORD)art->height; /* prepared: <=28 and a word */
-    unsigned row, word;
+    unsigned row, word, rowEnd = art->height, wordBegin = 0, wordEnd = sourceWords;
     if (left < 0 || top < 0 || left + (int)art->width > (int)stage->words*16 ||
         top + (int)art->height > (int)stage->rows) return 0;
-    for (row = 0; row < art->height; ++row) {
+    row = 0;
+    if (box) {
+        /* Source word w reaches destination words left/16 + w and + w + 1. */
+        const unsigned origin = (unsigned)left >> 4;
+        row = firstRow > (unsigned)top ? firstRow - (unsigned)top : 0;
+        if (endRow < (unsigned)top + rowEnd) rowEnd = endRow > (unsigned)top ? endRow - (unsigned)top : 0;
+        if (lastWord < origin) return 1;
+        if (firstWord > origin + 1) wordBegin = firstWord - origin - 1;
+        if (lastWord - origin + 1 < wordEnd) wordEnd = lastWord - origin + 1;
+    }
+    for (; row < rowEnd; ++row) {
         const UBYTE* source = art->data + row * art->planeBytes;
-        for (word = 0; word < sourceWords; ++word) {
+        for (word = wordBegin; word < wordEnd; ++word) {
             const unsigned destination = ((unsigned)left >> 4) + word;
             ULONG low = readWord(source + word*2), high = readWord(source + planeBytes + word*2);
             ULONG mask;
@@ -1311,15 +1323,25 @@ int amigaHudStagePlace(AmigaHudStage* stage, const AmigaHudArt* art,
             if (!mask) continue;
             if (pen >= 0) { low = pen & 1 ? mask : 0; high = pen & 2 ? mask : 0; }
             mask <<= 16 - shift; low <<= 16 - shift; high <<= 16 - shift;
-            if (mask >> 16)
+            if ((mask >> 16) && (!box || (destination >= firstWord && destination <= lastWord)))
                 hudStageWrite(stage, (unsigned)top + row, destination,
                               (UWORD)(mask >> 16), (UWORD)(low >> 16), (UWORD)(high >> 16));
-            if ((UWORD)mask)
+            if ((UWORD)mask && (!box || (destination + 1 >= firstWord && destination + 1 <= lastWord)))
                 hudStageWrite(stage, (unsigned)top + row, destination + 1,
                               (UWORD)mask, (UWORD)low, (UWORD)high);
         }
     }
     return 1;
+}
+
+int amigaHudStagePlace(AmigaHudStage* stage, const AmigaHudArt* art,
+                       int anchorX, int anchorY, int pen) {
+    return hudStagePlace(stage, art, anchorX, anchorY, pen, 0, 0, 0, 0, 0);
+}
+
+int amigaHudStagePlaceBox(AmigaHudStage* stage, const AmigaHudArt* art, int anchorX, int anchorY, int pen,
+                          unsigned firstWord, unsigned lastWord, unsigned firstRow, unsigned endRow) {
+    return hudStagePlace(stage, art, anchorX, anchorY, pen, 1, firstWord, lastWord, firstRow, endRow);
 }
 
 int amigaHudStageGemmyText(AmigaHudStage* stage, const AmigaHudArt* const* glyphs, unsigned count,
@@ -1422,6 +1444,24 @@ void amigaRendererPublishHudStageShown(AmigaRenderer* renderer, const AmigaHudSt
             writeWord(target, (UWORD)((readWord(target) & ~mask) | (low & mask)));
             writeWord(target + downwellPlaneBytes,
                 (UWORD)((readWord(target + downwellPlaneBytes) & ~mask) | (high & mask)));
+        }
+}
+
+void amigaRendererPublishHudStageBox(AmigaRenderer* renderer, const AmigaHudStage* stage,
+                                     UWORD shown[amigaHudStageRows][amigaHudStageWords],
+                                     unsigned firstWord, unsigned lastWord, unsigned firstRow, unsigned endRow) {
+    UBYTE* row = renderer->hud + (stage->y + (int)firstRow) * downwellBytesPerPlaneLine + (stage->x >> 3);
+    unsigned y, word;
+    for (y = firstRow; y < endRow; ++y, row += downwellBytesPerPlaneLine)
+        for (word = firstWord; word <= lastWord; ++word) {
+            const UWORD mask = stage->mask[y][word], low = stage->low[y][word], high = stage->high[y][word];
+            const UWORD write = (UWORD)(mask | shown[y][word]);
+            UBYTE* target = row + word*2;
+            shown[y][word] = (UWORD)(mask & (low | high));
+            if (!write) continue;
+            writeWord(target, (UWORD)((readWord(target) & ~write) | (low & mask)));
+            writeWord(target + downwellPlaneBytes,
+                (UWORD)((readWord(target + downwellPlaneBytes) & ~write) | (high & mask)));
         }
 }
 

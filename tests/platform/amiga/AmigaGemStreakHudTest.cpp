@@ -93,27 +93,48 @@ int main(int argc, char** argv) {
             const struct { int y; unsigned streak; } steps[] = {
                 {40, 37}, {40, 37}, {37, 37}, {30, 37}, {30, 38}, {31, 38}, {52, 38}, {12, 38},
                 {12, 9}, {60, 9}, {60, 99}, {59, 99}, {59, 100}, {58, 100}};
+            AmigaGemStreakHud fresh;
+            assert(fresh.bind(pack.data(), pack.data() + pack.size()));
+            auto modelled = [&](const AmigaGemStreakHud::View& v) {
+                track(v);
+                std::fill(freshLayer.begin(), freshLayer.end(), UBYTE(0));
+                fresh.invalidate();
+                assert(fresh.draw(&freshRenderer, v));
+                for (unsigned i = 0; i < downwellPlaneBytes; ++i) {
+                    const UBYTE block = UBYTE(freshLayer[i] | freshLayer[i + downwellPlaneBytes]);
+                    const UBYTE keep = UBYTE(~block & ~previous[i]);
+                    expected[i] = UBYTE((expected[i] & keep) | freshLayer[i]);
+                    expected[i + downwellPlaneBytes] =
+                        UBYTE((expected[i + downwellPlaneBytes] & keep) | freshLayer[i + downwellPlaneBytes]);
+                    previous[i] = block;
+                }
+                assert(expected == hud);
+            };
             for (int high = 0; high < 2; ++high)
                 for (const auto& step : steps) {
                     AmigaGemStreakHud::View v;
                     v.visible = true; v.high = high; v.streak = step.streak; v.drawY = step.y;
                     v.line = long(high ? 70 : 20 + int(step.streak % 7)) << 16;
                     v.cap = high ? int(step.streak % 3) : 1; v.motion = high ? int(step.streak % 14) : 5;
-                    track(v);
-                    AmigaGemStreakHud fresh;
-                    assert(fresh.bind(pack.data(), pack.data() + pack.size()));
-                    std::fill(freshLayer.begin(), freshLayer.end(), UBYTE(0));
-                    assert(fresh.draw(&freshRenderer, v));
-                    for (unsigned i = 0; i < downwellPlaneBytes; ++i) {
-                        const UBYTE block = UBYTE(freshLayer[i] | freshLayer[i + downwellPlaneBytes]);
-                        const UBYTE keep = UBYTE(~block & ~previous[i]);
-                        expected[i] = UBYTE((expected[i] & keep) | freshLayer[i]);
-                        expected[i + downwellPlaneBytes] =
-                            UBYTE((expected[i + downwellPlaneBytes] & keep) | freshLayer[i + downwellPlaneBytes]);
-                        previous[i] = block;
-                    }
-                    assert(expected == hud);
+                    modelled(v);
                 }
+            // Gem high as a run shows it, through the HUD model: the streak
+            // crosses the threshold, the timer runs down from the gem-sick
+            // 480 (the bar's ends move a pixel every few updates, the caps
+            // and motion animate, the block flickers below 120), the block
+            // rises a row now and then, and sickness toggles. Most of these
+            // updates redraw only the changed pieces.
+            {
+                downwell::CompactGemStreakHud model;
+                int y = 40;
+                for (unsigned update = 0; update < 1300; ++update) {
+                    const unsigned streak = update < 20 ? 95 + update / 4 : 160;
+                    const unsigned timer = update < 20 ? 300 : 480 - (update - 20) % 481;
+                    if (update % 211 < 26 && update % 5 == 0) y = 30 + int(update % 23);
+                    const bool drawn = model.draw(streak, timer, false, update % 400 == 399);
+                    modelled(AmigaGemStreakHud::view(model, drawn, streak, (update / 150) % 2 != 0, y));
+                }
+            }
             assert(owner.draw(&renderer, AmigaGemStreakHud::View{}));
             // W3.26: nothing outside the well (x 110..269): the border and
             // the margins are never drawn over, so never erased.

@@ -375,8 +375,7 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
     the ECS path still passes the display checks on an ECS machine preset.
 21. **W3.21 Structural options (approved 27.11.2026, not a priority).**
     Resting corpses kept outside the rebuilt effect surface (2.0 ms of
-    composition at 5228), and a third gem-high streak design that visits
-    only the words that change (the caps and the motion sprite).
+    composition at 5228).
 22. **W3.22 Hand tuning (approved 27.11.2026),** once the algorithmic
     items are done: every hot spot, the working rules' 1 ms and 3 ms limits
     lifted. First the BOB word compositor (`drawAssetNormal`, about 3,100
@@ -500,8 +499,8 @@ the git log.
   snapshot caching, merge loops, negative counter dispatch, the borrowed
   Step snapshot and generic temporary alarm-array layouts.
 - HUD: the gem-high streak block's cached base with a delta publish and
-  its direct per-word publish (W3.7, two attempts; a third must visit
-  only the words that change).
+  its direct per-word publish (W3.7, two attempts; the accepted third,
+  since 3.12.2026, recomposes only the boxes of the pieces that change).
 - Drawing: converting to fixed point only at the drawFx placement
   boundary (cost as much as it saved); the two-word asset path (0.07 ms).
 - The ammo gauge's runtime classifiers; bounded clean-style raster

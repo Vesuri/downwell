@@ -138,6 +138,10 @@ int amigaHudStageBegin(AmigaHudStage*, int x, int y, unsigned words, unsigned ro
 int amigaHudStageFill(AmigaHudStage*, int x, int y, int width, int height, unsigned pen);
 /* pen < 0 keeps source colours, as amigaRendererDrawAsset; otherwise as DrawAssetPen. */
 int amigaHudStagePlace(AmigaHudStage*, const AmigaHudArt*, int anchorX, int anchorY, int pen);
+/* amigaHudStagePlace writing only stage words firstWord..lastWord of rows
+   firstRow..endRow-1 (the same refusal outside the stage). */
+int amigaHudStagePlaceBox(AmigaHudStage*, const AmigaHudArt*, int anchorX, int anchorY, int pen,
+                          unsigned firstWord, unsigned lastWord, unsigned firstRow, unsigned endRow);
 /* scrGemmyText's five layers of a string, each glyph i at anchorX + advance*i:
    pen 2 at (-1,0) and (0,-1), pen 3 at (1,0) and (0,1), then pen 1 at (0,0).
    The same result as those 5*count amigaHudStagePlace calls (any layer
@@ -150,6 +154,12 @@ void amigaRendererPublishHudStage(AmigaRenderer*, const AmigaHudStage*, const Am
    word's non-zero published pixels, mask & (low | high), in shown. */
 void amigaRendererPublishHudStageShown(AmigaRenderer*, const AmigaHudStage*,
                                        UWORD shown[amigaHudStageRows][amigaHudStageWords]);
+/* amigaRendererPublishHudStageShown over stage words firstWord..lastWord of
+   rows firstRow..endRow-1 only, erasing the pixels shown records there that
+   the stage no longer sets; the region is the one shown was recorded at. */
+void amigaRendererPublishHudStageBox(AmigaRenderer*, const AmigaHudStage*,
+                                     UWORD shown[amigaHudStageRows][amigaHudStageWords],
+                                     unsigned firstWord, unsigned lastWord, unsigned firstRow, unsigned endRow);
 /* Clear (pen 0) the pixels set in mask over a words x rows region at x, y
    (x word aligned), as publishing a stage of that mask with no pixels. */
 void amigaRendererEraseHudMask(AmigaRenderer*, int x, int y, unsigned words, unsigned rows,
