@@ -1808,6 +1808,10 @@ int main(int argc, char** argv) {
         amigaRendererInit(&retainedRenderer, world.data(), retainedHud.data());
         amigaRendererInit(&freshRenderer, world.data(), freshHud.data());
         AmigaShopMenu retained;
+        // The retained menu composes in a scratch layer, as on the Amiga;
+        // junk in it must never reach the HUD.
+        std::vector<UBYTE> scratch(AmigaHudScratch::bytes);
+        auto junk = [&](unsigned seed) { for (unsigned i = 0; i < scratch.size(); ++i) scratch[i] = UBYTE(i * 131 + seed); };
         downwell::ShopWorld::Instance shop;
         shop.present = shop.menu.active = true;
         shop.menu.menuState = 1; shop.x = 240; shop.y = 240;
@@ -1818,8 +1822,9 @@ int main(int argc, char** argv) {
             shop.menu.advancePresentation();
             if (tick == 24) shop.stock.items[2].remaining = 0;
             if (tick == 56) shop.menu.active = false;
+            junk(tick);
             require(retained.draw(&retainedRenderer, shopPack.data(), shopPack.data()+shopPack.size(),
-                &shop, 160, 34+tick/4, 200), "retained shop draw resolves every offline asset");
+                &shop, 160, 34+tick/4, 200, nullptr, nullptr, scratch.data()), "retained shop draw resolves every offline asset");
             std::fill(freshHud.begin(), freshHud.end(), 0);
             AmigaShopMenu fresh;
             require(fresh.draw(&freshRenderer, shopPack.data(), shopPack.data()+shopPack.size(),
@@ -1840,8 +1845,9 @@ int main(int argc, char** argv) {
             amigaRendererFillRect(&retainedRenderer, 148, 44, 88, 24, 0);
             retained.invalidateStreak();
             if (phase == 2) shop.menu.active = false;
+            junk(phase * 7 + 3);
             require(retained.draw(&retainedRenderer, shopPack.data(), shopPack.data()+shopPack.size(),
-                &shop, 160, 34, 200, overlay), "externally invalidated shop region recomposes");
+                &shop, 160, 34, 200, overlay, nullptr, scratch.data()), "externally invalidated shop region recomposes");
             std::fill(freshHud.begin(), freshHud.end(), 0);
             AmigaShopMenu fresh;
             fresh.invalidateStreak();
