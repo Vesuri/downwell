@@ -340,25 +340,18 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
 
     Steps, in order, each measured under the working rules. Keep
     `REFERENCE_EFFECT_COMPOSITION=1` (the all-raster native reference),
-    `EFFECT_PIXEL_VERIFY=1` on world-one, `verify-amiga-gameplay-bobs` and
-    the retained alpha raster's exact queries as oracles.
-    1. **Unshaded gems below the controller surface.** Currency is the
-       surface's first producer, so a gem that no shade meets and that no
-       gem kept on the surface earlier in the order overlaps shows the same
-       pixels drawn after every room actor and before the surface's
-       publish: every later producer covers it there as on the surface.
-       Admit such gems (the exact mask test against every shade, the
-       registered ones included) to the actor list below the controller,
-       not to its suffix; assignment gives one a channel only where its
-       canvas misses the final alpha, as for any actor, and otherwise it is
-       a BOB. The complete promotion stays as the empty-surface case.
-       Removed work per admitted gem: its stamp (about 4,700 cycles) for
-       its admission and BOB or sprite (about 2,400), and its share of the
-       surface's clear, publish and restored rows. Expected about 3 ms at
-       1303 (19 gems, no shade) and 0.4 ms in the updates over 20 ms.
-       Oracles: `test-amiga-currency-promotion` extended to mixed surfaces
-       (smoke over and under admitted gems, a shade beside them, a raster
-       gem under an admitted one), and the pixel oracles above.
+    `EFFECT_PIXEL_VERIFY=1` on world-one, `verify-amiga-gameplay-bobs`,
+    `DOWNWELL_REPLAY_PROMOTION=1` on the recorded routes and the retained
+    alpha raster's exact queries as oracles.
+    1. **Unshaded gems below the controller surface: one attempt rejected
+       (3.12.2026).** Admitting every unshaded gem that no earlier kept gem
+       overlaps as an ordinary actor was exact on every recorded route, but
+       its BOBs cost what the stamps did and took sprite channels from the
+       room actors: update 1303 46.6 → 47.2 ms, gameplay mean 32.10 → 32.05
+       ([rejected approaches](amiga-frame-cost.md#rejected-approaches)).
+       A second attempt needs a gem cheaper below the surface than on it:
+       after W3.22's BOB compositor, or only for gems that take a channel no
+       room actor would have used. A second rejection ends the step.
     2. **Corpses, then the retained layer.** Since every surface stamp but
        the explosion pages takes one blit from the stamp bank with its art
        cached at bind (6122-6124 composition 2.2, 0.7 and 2.0 ms lower), a

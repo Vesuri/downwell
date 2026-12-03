@@ -1,0 +1,375 @@
+--- a/src/platform/amiga/AmigaGameplayDrawList.h
++++ b/src/platform/amiga/AmigaGameplayDrawList.h
+@@ -76,6 +76,16 @@
+     // the admitted controller suffix length before sprite/BOB assignment.
+     unsigned currencyRasterFirst=0,currencySpriteCount=0;
+     bool currencyRasterRequired=true;
++    // W3.28: currency is the controller surface's first producer, so a gem
++    // that no shade meets and that no gem kept on the surface earlier in its
++    // order overlaps shows the same pixels as an ordinary actor drawn after
++    // every room actor, under the surface's publish. Such gems precede the
++    // suffix in the actor list; currencyBelowCount counts them.
++    unsigned currencyBelowCount=0;
++    // The gem slots the surface composes after promoteCurrency succeeded.
++    bool currencyOnSurface(unsigned slot)const{
++        return slot>=currencyRasterFirst&&!((currencyBelow_[slot/32]>>(slot%32))&1u);
++    }
+     bool promoteCurrency(const GameplayWorld& world,int viewX,int viewY,
+         const downwell::EffectMaskAssets& assets,const AmigaActorFrames& frames);
+     // Retained all-or-nothing reference for projection tests.
+@@ -98,5 +108,10 @@
+     // for a large automatic GameplayBob array's aggregate assignments.
+     GameplayBob currencyPending_[GameplayWorld::gemCapacity]{};
+     unsigned currencySlots_[GameplayWorld::gemCapacity]{};
++    struct CurrencyKept { const downwell::EffectMaskAssets::Asset* art; int x, y; };
++    GameplayBob currencyBelowPending_[GameplayWorld::gemCapacity]{};
++    unsigned currencyBelowSlots_[GameplayWorld::gemCapacity]{};
++    CurrencyKept currencyKept_[GameplayWorld::gemCapacity]{};
++    std::uint32_t currencyBelow_[(GameplayWorld::gemCapacity+31)/32]{};
+ };
+ #endif
+--- a/src/platform/amiga/AmigaGameplayDrawList.cpp
++++ b/src/platform/amiga/AmigaGameplayDrawList.cpp
+@@ -54,8 +54,7 @@
+     if(world.registeredCorpses()&&world.registeredCorpses()->size())other=true;
+     if(world.timeShardInstances()&&world.timeShardInstances()->size())other=true;
+     if(world.levelNumbers()&&world.levelNumbers()->size())other=true;
+-    // Compact corpses, debris and surface upgrades paint after currency too:
+-    // a sprite suffix would show gems over them.
++    // Compact corpses, debris and surface upgrades paint after currency too.
+     if(world.compactCorpses().size()||world.compactDebris().size()||world.compactSurfaceUpgrades())other=true;
+     if(other)return false;
+     if(!world.visitDebrisDraw([&](const auto&){other=true;return true;})||other)return false;
+@@ -107,7 +106,8 @@
+ bool AmigaGameplayDrawList::promoteCurrency(const GameplayWorld& world,int viewX,int viewY,
+     const downwell::EffectMaskAssets& assets,const AmigaActorFrames& frames){
+     using Placement=downwell::EffectSurfacePlacement;
+-    currencyRasterFirst=currencySpriteCount=0;currencyRasterRequired=true;
++    currencyRasterFirst=currencySpriteCount=currencyBelowCount=0;currencyRasterRequired=true;
++    for(auto& word:currencyBelow_)word=0;
+     if(count>=capacity||entryCoverVisible||world.dead()||!assets.ready()||
+         !Placement::smallPixel(viewX)||!Placement::smallPixel(viewY))return false;
+     // A bone's drawShade cuts the controller surface too. Until this family
+@@ -121,10 +121,16 @@
+     if(world.registeredCorpses()&&world.registeredCorpses()->size())other=true;
+     if(world.timeShardInstances()&&world.timeShardInstances()->size())other=true;
+     if(world.levelNumbers()&&world.levelNumbers()->size())other=true;
+-    // Compact corpses, debris and surface upgrades paint after currency too:
+-    // a sprite suffix would show gems over them.
++    // Compact corpses, debris and surface upgrades paint after currency too.
+     if(world.compactCorpses().size()||world.compactDebris().size()||world.compactSurfaceUpgrades())other=true;
+-    if(other||!world.visitDebrisDraw([&](const auto&){other=true;return true;})||other)return false;
++    if(!other&&!world.visitDebrisDraw([&](const auto&){other=true;return true;}))return false;
++#if defined(DOWNWELL_REFERENCE_CURRENCY_BOBS) || defined(DOWNWELL_REFERENCE_SHADE_PARTITION) || \
++    defined(DOWNWELL_REFERENCE_CURRENCY_SURFACE)
++    constexpr bool belowSurface=false;
++    if(other)return false;
++#else
++    constexpr bool belowSurface=true;
++#endif
+     const Placement::PixelView view{viewX,viewY,160,284};
+ #if defined(DOWNWELL_REFERENCE_CURRENCY_BOBS) || defined(DOWNWELL_REFERENCE_SHADE_PARTITION)
+     constexpr bool planarOverflow=false;
+@@ -146,7 +152,10 @@
+     // gem: no query of the retained prefix is needed. Reverse the admitted
+     // suffix on publication to restore source painter order.
+     const unsigned end=world.gemSlotEnd();
+-    for(unsigned cursor=0;cursor<end;++cursor){
++    // Other surface producers keep the suffix off the sprites (they paint
++    // over currency); every gem is a candidate below the surface instead.
++    if(other)dropped=true;
++    else for(unsigned cursor=0;cursor<end;++cursor){
+         const unsigned i=topmostFirst?cursor+1:end-cursor;
+         const auto& gem=world.gemAt(i-1);
+         if(!gem.active||!gem.motion.lifetime.visible())continue;
+@@ -225,9 +234,64 @@
+     // If shade/capacity interrupts admission, only the hardware suffix may
+     // escape the retained surface, which is published after all BOBs.
+     if(planarOverflow&&dropped)used=hardwareUsed;
+-    if(!used)return false;
+-    currencyRasterFirst=dropped?slots[topmostFirst?used-1:first]+1:end;
+-    currencyRasterRequired=dropped;currencySpriteCount=used;
++    const unsigned rasterFirst=!used?0:dropped?slots[topmostFirst?used-1:first]+1:end;
++    // Below the surface: walk the retained slots in painter order (newest
++    // slot first, bottommost). A kept gem stays on the surface, above every
++    // admitted one, so a candidate overlapping an earlier kept gem stays too.
++    unsigned below=0,kept=0;
++    if(belowSurface&&dropped)for(unsigned slot=end;slot>rasterFirst;){
++        --slot;
++        const auto& gem=world.gemAt(slot);
++        if(!gem.active||!gem.motion.lifetime.visible())continue;
++        const int x=240+gem.x,y=176+gem.y;
++        if(!Placement::smallPixel(x)||!Placement::smallPixel(y))return false;
++        if(!Placement::pixelInView(x,y,view))continue;
++        const unsigned sprite=gem.large?134:133,frame=gem.motion.animation.frame();
++        const auto* art=assets.currency(gem.large,frame);
++        const auto* prepared=frames.find(sprite,frame);
++        if(!art||!prepared||!prepared->partCount[0])return false;
++        const int gx=x-viewX-art->originX,gy=y-viewY-art->originY;
++        const int right=gx+int(art->mask.width),bottom=gy+int(art->mask.height);
++        bool admit=below+used<capacity-count;
++        if(admit&&!world.shops().noControl)for(unsigned n=0;admit&&n<world.enemyCount();++n){
++            const auto& enemy=world.enemyAt(n);
++            if(!enemy.active||!enemy.awake)continue;
++            const int ex=240+enemy.x,ey=176+enemy.y;
++            if(!Placement::smallPixel(ex)||!Placement::smallPixel(ey))return false;
++            if(!Placement::pixelInView(ex,ey,view))continue;
++            const auto& shade=*assets.shade();
++            const int sx=Placement::snapShadePixel(ex)-viewX-shade.originX;
++            const int sy=Placement::snapShadePixel(ey)-viewY-shade.originY;
++            int left=gx>sx?gx:sx,top=gy>sy?gy:sy,r=right,b=bottom;
++            if(r>sx+int(shade.mask.width))r=sx+int(shade.mask.width);
++            if(b>sy+int(shade.mask.height))b=sy+int(shade.mask.height);
++            if(left<0)left=0;if(top<0)top=0;
++            if(r>160)r=160;if(b>284)b=284;
++            if(downwell::PackedMaskIntersection::intersects(art->mask,gx,gy,shade.mask,sx,sy,left,top,r,b))admit=false;
++        }
++        for(unsigned k=0;admit&&k<kept;++k){
++            const auto& prior=currencyKept_[k];
++            int left=gx>prior.x?gx:prior.x,top=gy>prior.y?gy:prior.y;
++            int r=right,b=bottom;
++            if(r>prior.x+int(prior.art->mask.width))r=prior.x+int(prior.art->mask.width);
++            if(b>prior.y+int(prior.art->mask.height))b=prior.y+int(prior.art->mask.height);
++            if(left<0)left=0;if(top<0)top=0;
++            if(r>160)r=160;if(b>284)b=284;
++            if(downwell::PackedMaskIntersection::intersects(art->mask,gx,gy,prior.art->mask,prior.x,prior.y,
++                left,top,r,b))admit=false;
++        }
++        if(!admit){currencyKept_[kept++]={art,gx,gy};continue;}
++        currencyBelowPending_[below]={UWORD(sprite),UWORD(frame),downwellPlayfieldX+x-viewX,y-viewY,0,prepared};
++        currencyBelowSlots_[below++]=slot;
++    }
++    if(!used&&!below)return false;
++    for(unsigned n=0;n<below;++n){
++        const unsigned slot=currencyBelowSlots_[n];
++        currencyBelow_[slot/32]|=1u<<(slot%32);
++        actors[count++]=currencyBelowPending_[n];
++    }
++    currencyRasterFirst=rasterFirst;currencyBelowCount=below;
++    currencyRasterRequired=belowSurface&&dropped?kept!=0:dropped;currencySpriteCount=used;
+     // Keep source Draw order; assignment visits backwards, giving the topmost
+     // producer the highest sprite priority above the retained controller.
+     for(unsigned n=0;n<used;++n)
+--- a/src/platform/amiga/DownwellAmiga.cpp
++++ b/src/platform/amiga/DownwellAmiga.cpp
+@@ -2902,7 +2902,7 @@
+             if(!controllerEffects.prepareWithSurfaceProducers([&](auto emit){
+                 for(unsigned i=port.gemSlotEnd();i>(hardwareCurrency?actorList.currencyRasterFirst:0);--i){
+                     const auto& gem=port.gemAt(i-1);
+-                    if(gem.active&&gem.motion.lifetime.visible())
++                    if(gem.active&&gem.motion.lifetime.visible()&&(!hardwareCurrency||actorList.currencyOnSurface(i-1)))
+                         emit(gem.large,gem.motion.animation.frame(),std::int32_t(240+gem.x),std::int32_t(176+gem.y));
+                 }
+             },port.smokeEffects(),effectAssets,effectView,settings,[&](auto emit){
+--- a/amiga/Makefile
++++ b/amiga/Makefile
+@@ -37,6 +37,7 @@
+ REFERENCE_EFFECT_COMPOSITION ?= 0
+ REFERENCE_SHADE_PARTITION ?= 0
+ REFERENCE_CURRENCY_BOBS ?= 0
++REFERENCE_CURRENCY_SURFACE ?= 0
+ REFERENCE_STYLE_SPRITES ?= 0
+ REFERENCE_CLEAR_MOTION ?= 0
+ # 1 keeps GameplayCollisionOwner and the registered-family session in the
+@@ -300,6 +301,9 @@
+ ifeq ($(REFERENCE_CURRENCY_BOBS),1)
+ CFLAGS += -DDOWNWELL_REFERENCE_CURRENCY_BOBS
+ endif
++ifeq ($(REFERENCE_CURRENCY_SURFACE),1)
++CFLAGS += -DDOWNWELL_REFERENCE_CURRENCY_SURFACE
++endif
+ ifeq ($(REFERENCE_STYLE_SPRITES),1)
+ CFLAGS += -DDOWNWELL_REFERENCE_STYLE_SPRITES
+ endif
+@@ -707,6 +711,7 @@
+ 	@printf '%s\n' '$(REFERENCE_ROOM_VIEWS)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_SHADE_PARTITION)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_CURRENCY_BOBS)' >> $@.tmp
++	@printf '%s\n' '$(REFERENCE_CURRENCY_SURFACE)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_ENEMY_UPDATES)' >> $@.tmp
+ 	@printf '%s\n' '$(CELL_REPAIR_VERIFY)' >> $@.tmp
+ 	@printf '%s\n' '$(EFFECT_BLIT_CENSUS)' >> $@.tmp
+--- a/amiga/profile.sh
++++ b/amiga/profile.sh
+@@ -245,6 +245,7 @@
+   unset REFERENCE_EFFECT_COMPOSITION
+   unset REFERENCE_SHADE_PARTITION
+   unset REFERENCE_CURRENCY_BOBS
++  unset REFERENCE_CURRENCY_SURFACE
+   unset REFERENCE_STYLE_SPRITES
+   unset REFERENCE_CLEAR_MOTION
+   unset REFERENCE_ROOM_PREPARE
+--- a/tests/platform/amiga/AmigaCurrencyPromotionTest.cpp
++++ b/tests/platform/amiga/AmigaCurrencyPromotionTest.cpp
+@@ -160,7 +160,13 @@
+     AmigaGameplayDrawList list;downwell::CurrencySmokeComposition oracle,remainder;
+     downwell::PaletteEffectSurface<> projected;unsigned promoted=0;
+     unsigned maxParts=0,empty=0,raster=0,mixed=0,overflow=0,covered=0,shaded=0,maxSmoke=0,maxDebris=0;
+-    unsigned partial=0,shadePartial=0,overlapChecks=0;
++    unsigned partial=0,shadePartial=0,overlapChecks=0,belowFrames=0,belowGems=0;
++    const auto render=[](const downwell::PaletteEffectSurface<>& surface,std::vector<std::uint8_t>& out){
++        surface.visit([&](unsigned x,unsigned y,std::uint16_t a,std::uint16_t low,std::uint16_t high){
++            for(unsigned b=0;b<16;++b){const std::uint16_t bit=std::uint16_t(0x8000u>>b);
++                if(a&bit)out[y*256+x+b]=std::uint8_t(1+unsigned(bool(low&bit))+2*unsigned(bool(high&bit)));}
++        });
++    };
+     if(census)std::puts("frame,visible_gems,smoke,debris,entry,promoted,parts,shade_pixels_changed,dead");
+     for(unsigned tick=1;tick<=1800;++tick){
+         const unsigned fragmentsBefore=live.builder.fragmentCount();
+@@ -218,10 +224,10 @@
+         const downwell::EffectSurfacePlacement::View view{Real::fromInteger(vx),Real::fromInteger(vy),
+             Real::fromInteger(160),Real::fromInteger(284)};
+         downwell::CurrencySmokeComposition::Settings settings;settings.noControl=game.shops().noControl;
+-        const auto compose=[&](downwell::CurrencySmokeComposition& target,unsigned first){
++        const auto compose=[&](downwell::CurrencySmokeComposition& target,unsigned first,bool partitioned=false){
+         require(target.prepareWithLateEffects([&](auto emit){
+             for(unsigned i=game.gemSlotEnd();i>first;--i){const auto& g=game.gemAt(i-1);
+-                if(g.active&&g.motion.lifetime.visible())emit(g.large,g.motion.animation.frame(),
++                if(g.active&&g.motion.lifetime.visible()&&(!partitioned||list.currencyOnSurface(i-1)))emit(g.large,g.motion.animation.frame(),
+                     std::int32_t(240+g.x),std::int32_t(176+g.y));}
+         },game.smokeEffects(),assets,view,settings,[&](auto emit){return game.visitDebrisDraw([&](const auto& d){
+             return downwell::DebrisDraw::surface(d,assets,view,emit);});
+@@ -292,15 +298,24 @@
+         ++promoted;
+         if(list.currencyRasterRequired)++partial;
+         if(shadeChanged)++shadePartial;
+-        compose(remainder,list.currencyRasterFirst);
++        compose(remainder,list.currencyRasterFirst,true);
+         unsigned channels=0;
++        require(list.currencyBelowCount+list.currencySpriteCount==list.count-firstCurrency,"currency partition sizes");
++        if(list.currencyBelowCount)++belowFrames;
++        belowGems+=list.currencyBelowCount;
++        // W3.28: gems below the surface are ordinary actors under its
++        // publish; the suffix is above it.
++        downwell::PaletteEffectSurface<> under;
+         for(unsigned i=firstCurrency;i<list.count;++i){const auto& bob=list.actors[i];
+-            const auto& a=*assets.currency(bob.sprite==134,bob.frame);channels+=bob.prepared->partCount[0];
+-            remainder.surface().add({{a.mask.data,a.mask.bytes,a.mask.width,a.mask.height,a.mask.stride},a.low,a.high},
++            const bool suffix=i>=firstCurrency+list.currencyBelowCount;
++            const auto& a=*assets.currency(bob.sprite==134,bob.frame);if(suffix)channels+=bob.prepared->partCount[0];
++            (suffix?remainder.surface():under).add({{a.mask.data,a.mask.bytes,a.mask.width,a.mask.height,a.mask.stride},a.low,a.high},
+                 bob.x-downwellPlayfieldX-a.originX,bob.y-a.originY);
+         }
+-        require((!list.currencyRasterRequired||channels<=8)&&remainder.surface().samePixels(oracle.surface()),
+-            "partitioned final alpha and colours, including planar overflow");
++        std::vector<std::uint8_t> expected(256*284,0),actual(256*284,0);
++        render(oracle.surface(),expected);render(under,actual);render(remainder.surface(),actual);
++        require((!list.currencyRasterRequired||channels<=8)&&expected==actual,
++            "partitioned final alpha and colours, including planar overflow and gems below the surface");
+         if(overflowTape&&parts==9&&!overlapChecks){
+             // Projection-only adversarial fixture, not natural tape coverage:
+             // overlap all visible gems at a clipped, non-word-aligned origin.
+@@ -357,4 +372,10 @@
+         promoted,empty,raster,mixed,overflow,covered,shaded,maxSmoke,maxDebris);
+     std::printf("Partial hardware/raster frames: %u\n",partial);
+     std::printf("Shade-subtracted frames with a hardware suffix: %u\n",shadePartial);
++    std::printf("Frames with gems below the surface: %u (%u gems)\n",belowFrames,belowGems);
++#if !defined(DOWNWELL_REFERENCE_CURRENCY_BOBS) && !defined(DOWNWELL_REFERENCE_SHADE_PARTITION)
++    require(belowFrames>0,"the tape admits gems below the surface");
++#else
++    require(!belowFrames,"the references keep every retained gem on the surface");
++#endif
+ }
+--- a/tests/platform/amiga/AmigaWorldOneReplayTest.cpp
++++ b/tests/platform/amiga/AmigaWorldOneReplayTest.cpp
+@@ -9,10 +9,10 @@
+ //   DOWNWELL_REPLAY_SOUNDS=<f> write the replay's sound requests
+ //   DOWNWELL_REPLAY_DRAWS=<f>  write each frame's gameplay draw list
+ //   DOWNWELL_SLICE_HARD=1      the hard-mode routes' run style
+-//   DOWNWELL_REPLAY_PROMOTION=1 compose every promoted frame's controller
+-//                              surface with all gems and partitioned (the
+-//                              sprite suffix above it); the final pixels
+-//                              must match
++//   DOWNWELL_REPLAY_PROMOTION=1 W3.28: compose every frame's controller
++//                              surface with all gems and partitioned
++//                              (gems below it, the sprite suffix above);
++//                              the final pixels must match
+ // tools/compare-world-one-ownership.sh requires both ownership modes to give
+ // the same sounds, draw lists and effect-surface producers.
+ #define main scene_runtime_test_main
+@@ -96,7 +96,8 @@
+     const bool promotionCheck=std::getenv("DOWNWELL_REPLAY_PROMOTION")!=nullptr;
+     static AmigaGameplayDrawList promotion;
+     static downwell::CurrencySmokeComposition allGems,partitioned;
+-    unsigned promotionFrames=0,partialFrames=0,titleFrames=0;
++    static downwell::PaletteEffectSurface<> under;
++    unsigned promotionFrames=0,belowFrames=0,belowMixed=0,belowGems=0,titleFrames=0;
+     auto checkPromotion=[&]{
+         if(!promotionCheck||game.levelResultRequested()||game.levelClearActive()||game.dead())return;
+         if(game.levelNumbers()&&game.levelNumbers()->size()){++titleFrames;return;}
+@@ -114,7 +115,7 @@
+             require(target.prepareWithSurfaceProducers([&](auto emit){
+                 for(unsigned i=game.gemSlotEnd();i>(split?promotion.currencyRasterFirst:0);--i){
+                     const auto& gem=game.gemAt(i-1);
+-                    if(gem.active&&gem.motion.lifetime.visible())
++                    if(gem.active&&gem.motion.lifetime.visible()&&(!split||promotion.currencyOnSurface(i-1)))
+                         emit(gem.large,gem.motion.animation.frame(),std::int32_t(240+gem.x),std::int32_t(176+gem.y));
+                 }
+             },game.smokeEffects(),effects,view,settings,[&](auto emit){
+@@ -128,9 +129,10 @@
+         if(!hardware)return;
+         ++promotionFrames;
+         compose(allGems,false);compose(partitioned,true);
++        under.clear();
+         for(unsigned i=first;i<promotion.count;++i){const auto& bob=promotion.actors[i];
+             const auto& a=*effects.currency(bob.sprite==134,bob.frame);
+-            partitioned.surface().add(
++            (i<first+promotion.currencyBelowCount?under:partitioned.surface()).add(
+                 {{a.mask.data,a.mask.bytes,a.mask.width,a.mask.height,a.mask.stride},a.low,a.high},
+                 bob.x-downwellPlayfieldX-a.originX,bob.y-a.originY);
+         }
+@@ -142,16 +144,21 @@
+                     if(a&bit)out[y*256+x+b]=std::uint8_t(1+unsigned(bool(low&bit))+2*unsigned(bool(high&bit)));}
+             });
+         };
+-        render(allGems.surface(),expected);render(partitioned.surface(),actual);
++        render(allGems.surface(),expected);render(under,actual);render(partitioned.surface(),actual);
+         if(expected!=actual){
+-            std::cout<<"PROMOTION mismatch at tick "<<game.tick()<<" suffix="<<promotion.currencySpriteCount<<" corpses="<<game.compactCorpses().size()
++            std::cout<<"PROMOTION mismatch at tick "<<game.tick()<<" below="<<promotion.currencyBelowCount
++                <<" suffix="<<promotion.currencySpriteCount<<" corpses="<<game.compactCorpses().size()
+                 <<" debris="<<game.compactDebris().size()<<" smoke="<<game.smokeEffects().size()<<" surfaces:";
+             game.visitRegisteredEffectSurfaces(effects,view,[&](const downwell::EffectMaskAssets::Asset& a,auto,auto){
+                 std::cout<<' '<<a.mask.width<<'x'<<a.mask.height;return true;});
+             std::cout<<std::endl;
+             std::exit(1);
+         }
+-        if(promotion.currencyRasterRequired)++partialFrames;
++        if(promotion.currencyBelowCount){
++            ++belowFrames;belowGems+=promotion.currencyBelowCount;
++            if(game.smokeEffects().size()||game.compactCorpses().size()||game.compactDebris().size()||
++               (game.registeredCorpses()&&game.registeredCorpses()->size()))++belowMixed;
++        }
+     };
+     auto logDraw=[&]{
+         // DownwellAmiga.cpp shows the clear scene instead of gameplay.
+@@ -278,8 +285,9 @@
+     }
+     if(sounds)sounds->flush();
+     if(promotionCheck){
+-        std::cout<<"PROMOTION "<<promotionFrames<<" exact frames ("<<partialFrames<<" over retained raster currency); "
+-            <<titleFrames<<" title frames skipped"<<std::endl;
++        std::cout<<"PROMOTION "<<promotionFrames<<" exact frames; gems below the surface in "<<belowFrames
++            <<" ("<<belowGems<<" gems, "<<belowMixed<<" frames beside other producers); "<<titleFrames<<" title frames skipped"<<std::endl;
++        require(belowMixed>0,"the route admits gems below other surface producers");
+     }
+     std::cout<<"REPLAY "<<(owned?"owned":"unowned")<<" matched "<<w<<" witnesses over "<<t<<" of "<<tape.size()
+         <<" inputs; tick="<<game.tick()<<" area="<<game.runStage().area<<" level="<<game.runStage().level
+--- a/docs/amiga-profiling.md
++++ b/docs/amiga-profiling.md
+@@ -717,6 +717,15 @@
+ scalar pixels (including row padding and viewport edges), and requires natural
+ shaded frames with a promoted suffix. Compare native `frames` captures with
+ this selector as well: host composition alone does not prove sprite DMA.
++Gems that stay with the surface (any other surface producer present, or the
++part of the order behind the shaded gem) are admitted below it, as ordinary
++actors after the room actors and before the suffix, when no shade meets them
++and no gem kept on the surface earlier in the order overlaps them (W3.28).
++`REFERENCE_CURRENCY_SURFACE=1` keeps them all on the surface. The
++world-one replay's `DOWNWELL_REPLAY_PROMOTION=1` (part of `make
++test-world-one-ownership`) composes every promoted frame of every recorded
++route with all gems on the surface and partitioned, and requires the same
++final pixels.
+ 
+ For a natural channel-overflow and shade-subtraction workload, run
+ `./build/amiga-currency-promotion-test --overflow --census`. This uses ordinary

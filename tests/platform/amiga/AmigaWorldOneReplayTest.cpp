@@ -9,6 +9,10 @@
 //   DOWNWELL_REPLAY_SOUNDS=<f> write the replay's sound requests
 //   DOWNWELL_REPLAY_DRAWS=<f>  write each frame's gameplay draw list
 //   DOWNWELL_SLICE_HARD=1      the hard-mode routes' run style
+//   DOWNWELL_REPLAY_PROMOTION=1 compose every promoted frame's controller
+//                              surface with all gems and partitioned (the
+//                              sprite suffix above it); the final pixels
+//                              must match
 // tools/compare-world-one-ownership.sh requires both ownership modes to give
 // the same sounds, draw lists and effect-surface producers.
 #define main scene_runtime_test_main
@@ -16,6 +20,7 @@
 #undef main
 #include "platform/amiga/AmigaGameplayDrawList.h"
 #include <sstream>
+#include "core/CurrencySmokeComposition.h"
 
 int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int){return 0;}
 int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD){return 0;}
@@ -88,6 +93,66 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
     if(const char* path=std::getenv("DOWNWELL_REPLAY_DRAWS"))draws.reset(new std::ofstream(path));
     static AmigaGameplayDrawList list;
     static downwell::EffectMaskAssets effects;require(effects.bind(art.data(),art.size()),"replay effect assets");
+    const bool promotionCheck=std::getenv("DOWNWELL_REPLAY_PROMOTION")!=nullptr;
+    static AmigaGameplayDrawList promotion;
+    static downwell::CurrencySmokeComposition allGems,partitioned;
+    unsigned promotionFrames=0,partialFrames=0,titleFrames=0;
+    auto checkPromotion=[&]{
+        if(!promotionCheck||game.levelResultRequested()||game.levelClearActive()||game.dead())return;
+        if(game.levelNumbers()&&game.levelNumbers()->size()){++titleFrames;return;}
+        const int vx=160+game.cameraOffsetX(),vy=34+game.cameraOffsetY();
+        require(promotion.collect(game,art.data(),art.data()+art.size(),vx,vy,true,&frames),"promotion collect");
+        const unsigned first=promotion.count;
+        const bool hardware=game.gemSlotEnd()&&promotion.promoteCurrency(game,vx,vy,effects,frames);
+        if(!hardware)require(promotion.count==first,"failed promotion leaves the actor list");
+        using Real=downwell::Fixed16;
+        const downwell::EffectSurfacePlacement::View view{Real::fromInteger(vx),Real::fromInteger(vy),
+            Real::fromInteger(160),Real::fromInteger(284)};
+        downwell::CurrencySmokeComposition::Settings settings;settings.noControl=game.shops().noControl;
+        const auto compose=[&](downwell::CurrencySmokeComposition& target,bool split){
+            bool shades=true;
+            require(target.prepareWithSurfaceProducers([&](auto emit){
+                for(unsigned i=game.gemSlotEnd();i>(split?promotion.currencyRasterFirst:0);--i){
+                    const auto& gem=game.gemAt(i-1);
+                    if(gem.active&&gem.motion.lifetime.visible())
+                        emit(gem.large,gem.motion.animation.frame(),std::int32_t(240+gem.x),std::int32_t(176+gem.y));
+                }
+            },game.smokeEffects(),effects,view,settings,[&](auto emit){
+                return game.visitRegisteredEffectSurfaces(effects,view,emit);
+            },[](auto){return true;},[&](auto emit){
+                for(unsigned i=0;i<game.enemyCount();++i){const auto& e=game.enemyAt(i);
+                    if(e.active&&e.awake)emit(std::int32_t(240+e.x),std::int32_t(176+e.y));}
+                shades=game.visitRegisteredEnemyShades([&](Real x,Real y){emit(x,y);return true;});
+            },[](Real n,std::int32_t& out){out=Real::roundQ16(n.v);return true;})&&shades,"promotion composition");
+        };
+        if(!hardware)return;
+        ++promotionFrames;
+        compose(allGems,false);compose(partitioned,true);
+        for(unsigned i=first;i<promotion.count;++i){const auto& bob=promotion.actors[i];
+            const auto& a=*effects.currency(bob.sprite==134,bob.frame);
+            partitioned.surface().add(
+                {{a.mask.data,a.mask.bytes,a.mask.width,a.mask.height,a.mask.stride},a.low,a.high},
+                bob.x-downwellPlayfieldX-a.originX,bob.y-a.originY);
+        }
+        static std::vector<std::uint8_t> expected(256*284),actual(256*284);
+        std::fill(expected.begin(),expected.end(),0);std::fill(actual.begin(),actual.end(),0);
+        const auto render=[](const downwell::PaletteEffectSurface<>& surface,std::vector<std::uint8_t>& out){
+            surface.visit([&](unsigned x,unsigned y,std::uint16_t a,std::uint16_t low,std::uint16_t high){
+                for(unsigned b=0;b<16;++b){const std::uint16_t bit=std::uint16_t(0x8000u>>b);
+                    if(a&bit)out[y*256+x+b]=std::uint8_t(1+unsigned(bool(low&bit))+2*unsigned(bool(high&bit)));}
+            });
+        };
+        render(allGems.surface(),expected);render(partitioned.surface(),actual);
+        if(expected!=actual){
+            std::cout<<"PROMOTION mismatch at tick "<<game.tick()<<" suffix="<<promotion.currencySpriteCount<<" corpses="<<game.compactCorpses().size()
+                <<" debris="<<game.compactDebris().size()<<" smoke="<<game.smokeEffects().size()<<" surfaces:";
+            game.visitRegisteredEffectSurfaces(effects,view,[&](const downwell::EffectMaskAssets::Asset& a,auto,auto){
+                std::cout<<' '<<a.mask.width<<'x'<<a.mask.height;return true;});
+            std::cout<<std::endl;
+            std::exit(1);
+        }
+        if(promotion.currencyRasterRequired)++partialFrames;
+    };
     auto logDraw=[&]{
         // DownwellAmiga.cpp shows the clear scene instead of gameplay.
         if(!draws||game.levelResultRequested()||game.levelClearActive())return;
@@ -155,13 +220,13 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
     auto frameStep=[&](auto&& step){
         enemyPeak=std::max(enemyPeak,game.enemyCount());bulletPeak=std::max(bulletPeak,game.bulletSlotEnd());
         breakablePeak=std::max(breakablePeak,game.breakableSlots());gemPeak=std::max(gemPeak,game.gemSlotEnd());
-        if(!session){step();drainSounds();logDraw();return;}
+        if(!session){step();drainSounds();logDraw();checkPromotion();return;}
         downwell::GameplayEncounterSession::Frame frame(*session);
         require(frame.valid()&&frame.sampleInput(downwell::unpackReplayInput(std::uint8_t(tape[t-1]))),"replay frame samples input");
         step();
         drainSounds();
         require(frame.beginDraw(true),"replay frame draws");
-        logDraw();
+        logDraw();checkPromotion();
         require(frame.finish(),"replay frame completes");
     };
     // W1.20: without the owner the world births objEnterDither 73 with the
@@ -212,6 +277,10 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
         }
     }
     if(sounds)sounds->flush();
+    if(promotionCheck){
+        std::cout<<"PROMOTION "<<promotionFrames<<" exact frames ("<<partialFrames<<" over retained raster currency); "
+            <<titleFrames<<" title frames skipped"<<std::endl;
+    }
     std::cout<<"REPLAY "<<(owned?"owned":"unowned")<<" matched "<<w<<" witnesses over "<<t<<" of "<<tape.size()
         <<" inputs; tick="<<game.tick()<<" area="<<game.runStage().area<<" level="<<game.runStage().level
         <<" hp="<<game.health()<<" draws="<<game.randomDrawCount()

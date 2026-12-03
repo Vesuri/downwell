@@ -2,7 +2,8 @@
 # WR.5 gate: replay every recorded slice route with and without the collision
 # owner and encounter session (build/amiga-world-one-replay-test) and require
 # the same witnesses, sound requests, gameplay draw lists and effect-surface
-# producers. Run from the repository root after `make test-sound-routes`.
+# producers, with every promoted frame pixel-exact (DOWNWELL_REPLAY_PROMOTION).
+# Run from the repository root after `make test-sound-routes`.
 set -u
 out=tmp/ownership
 mkdir -p "$out"
@@ -14,7 +15,7 @@ for route in world-one world-one-v197-tour hard-mode-death hard-mode-death-v15-t
   for mode in owned unowned; do
     unowned=; [ $mode = unowned ] && unowned=1
     env ${hard:+DOWNWELL_SLICE_HARD=1} ${unowned:+DOWNWELL_REPLAY_UNOWNED=1} \
-      DOWNWELL_REPLAY_DRAWS=$out/$route.$mode.draws DOWNWELL_REPLAY_SOUNDS=$out/$route.$mode.sounds \
+      DOWNWELL_REPLAY_PROMOTION=1 DOWNWELL_REPLAY_DRAWS=$out/$route.$mode.draws DOWNWELL_REPLAY_SOUNDS=$out/$route.$mode.sounds \
       ./build/amiga-world-one-replay-test $packs tmp/sound-route-$route > $out/$route.$mode.log 2>&1 &
   done
   wait

@@ -54,6 +54,9 @@ bool AmigaGameplayDrawList::promoteCurrencyComplete(const GameplayWorld& world,i
     if(world.registeredCorpses()&&world.registeredCorpses()->size())other=true;
     if(world.timeShardInstances()&&world.timeShardInstances()->size())other=true;
     if(world.levelNumbers()&&world.levelNumbers()->size())other=true;
+    // Compact corpses, debris and surface upgrades paint after currency too:
+    // a sprite suffix would show gems over them.
+    if(world.compactCorpses().size()||world.compactDebris().size()||world.compactSurfaceUpgrades())other=true;
     if(other)return false;
     if(!world.visitDebrisDraw([&](const auto&){other=true;return true;})||other)return false;
     const Placement::PixelView view{viewX,viewY,160,284};
@@ -118,6 +121,9 @@ bool AmigaGameplayDrawList::promoteCurrency(const GameplayWorld& world,int viewX
     if(world.registeredCorpses()&&world.registeredCorpses()->size())other=true;
     if(world.timeShardInstances()&&world.timeShardInstances()->size())other=true;
     if(world.levelNumbers()&&world.levelNumbers()->size())other=true;
+    // Compact corpses, debris and surface upgrades paint after currency too:
+    // a sprite suffix would show gems over them.
+    if(world.compactCorpses().size()||world.compactDebris().size()||world.compactSurfaceUpgrades())other=true;
     if(other||!world.visitDebrisDraw([&](const auto&){other=true;return true;})||other)return false;
     const Placement::PixelView view{viewX,viewY,160,284};
 #if defined(DOWNWELL_REFERENCE_CURRENCY_BOBS) || defined(DOWNWELL_REFERENCE_SHADE_PARTITION)

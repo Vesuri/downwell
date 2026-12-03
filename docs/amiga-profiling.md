@@ -717,6 +717,11 @@ The host target tests both selectors, checks packed intersections against
 scalar pixels (including row padding and viewport edges), and requires natural
 shaded frames with a promoted suffix. Compare native `frames` captures with
 this selector as well: host composition alone does not prove sprite DMA.
+The world-one replay's `DOWNWELL_REPLAY_PROMOTION=1` (part of `make
+test-world-one-ownership`) composes every promoted frame of every recorded
+route with all gems on the surface and with the suffix above it, and requires
+the same final pixels. Compact corpses, debris and surface upgrades count as
+surface producers: a suffix would show gems over them.
 
 For a natural channel-overflow and shade-subtraction workload, run
 `./build/amiga-currency-promotion-test --overflow --census`. This uses ordinary
