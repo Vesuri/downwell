@@ -31,6 +31,7 @@ struct LevelClearController {
         heartReceived = !heartGoal;
         upgradesRemaining = style == 4 ? 0 : 1;
         presentation.playerImage = player.imagePhaseTwentieths();
+        presentation.playerImageSpeed = player.imageSpeedTwentieths();
         player.increaseAmmoCapacity(0); // Result Create refills stammo, not capacity.
         gemSpeedRandomWord = random.nextU32(); // even though gemTotal starts at zero
         return true;

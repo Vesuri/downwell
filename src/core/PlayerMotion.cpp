@@ -120,6 +120,18 @@ unsigned PlayerMotion::imagePhaseTwentieths() const
     return airborneShot_ ? shotPhaseQuarters_ * 5 : spriteFrame() * 20;
 }
 
+unsigned PlayerMotion::imageSpeedTwentieths() const
+{
+    // playerSpriteControl's image_speed for the drawn pose: imgsprun and
+    // imgspstand (styleSet's 0.25 and 0.2 for Boulder), balance 0.25, spin
+    // and its wall pose imgspspin 0.3, the airborne shot imgspshoot until
+    // image_index passes 3, and spriteAir 0 (its frame follows ysp).
+    if (grounded_)
+        return running_ ? (playStyle_ == 2 ? 5 : 6) : balancing_ ? 5 : playStyle_ == 2 ? 4 : 2;
+    if (spinJumping_) return 6;
+    return airborneShot_ ? (shotPhaseQuarters_ <= 12 ? 5 : 0) : 0;
+}
+
 void PlayerMotion::stompBounce(int playStyle)
 {
     if (playStyle < 0) playStyle = playStyle_;
