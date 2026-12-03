@@ -1,0 +1,63 @@
+diff --git a/src/core/GameplayWorld.cpp b/src/core/GameplayWorld.cpp
+index 99812341..47a54fbd 100644
+--- a/src/core/GameplayWorld.cpp
++++ b/src/core/GameplayWorld.cpp
+@@ -3939,26 +3939,49 @@ bool GameplayWorld::stepLaserBullet(BulletState& bullet,long generationCameraY){
+         return breakableAt(px,py)>=0||gemChunkBlocks(px+240,py+176)||
+             run_.shops.wallMaterialAt(px+240,py+176,true)>=0; // W2.6: every shop child is parentWall
+     };
+-    const auto shootableAt=[&](const downwell::ContactBounds& box){
+-        for(unsigned i=0;i<guns_.moduleEnd;++i){const auto& m=guns_.modules[i];
+-            if(m.live&&m.objHp>0&&downwell::contactBoundsOverlap(box,downwell::contactPixelBounds(m.x-240,m.y-176,1,1,m.sprite())))return true;}
+-        for(unsigned i=0;i<scenery_.scatteredEnd;++i){const auto& r=scenery_.scattered[i];
+-            if(r.live&&r.objHp>0&&downwell::contactBoundsOverlap(box,downwell::contactPixelBounds(r.x-240,r.y-176,r.scaleX,1,550)))return true;}
+-        return false;
+-    };
+     const auto mask=[&](int py){return downwell::contactPixelBounds(x,py,1,1,585);};
+     // Nothing moves during the search, so the column's answers are reused
+     // (LaserColumnScan): each pixel is tested once, not once per step.
+     const auto columnPoint=[&](int py){return solidPoint(x,py);};
+     downwell::LaserColumnScan column(y);
++    // The search's boxes all lie within one horizontal span (x-8..x+9 and
++    // sprite 585's mask at x), so the enemy and shootable bounds that
++    // overlap it are computed once, not per box (W3.12).
++    const auto first=mask(y);
++    const int spanLeft=first.left<x-8?first.left:x-8,spanRight=first.right>x+9?first.right:x+9;
++    static downwell::ContactBounds nearEnemies[enemyCapacity],nearShootables[downwell::CompactGuns::moduleCapacity+downwell::CompactScenery::scatteredCapacity];
++    unsigned nearEnemyCount=0,nearShootableCount=0;
++    const auto inSpan=[&](const downwell::ContactBounds& b){return b.left<spanRight&&spanLeft<b.right;};
++    for(unsigned i=0;i<enemyCount_;++i){const auto& e=enemies_[i];
++        if(!e.active||e.health<=0)continue;
++        const auto b=downwell::contactWorldBounds({e.x*256L,e.y*256L,e.objectId==117?e.motionState:e.facing,
++            e.imageScaleY(),downwell::enemyContactMask(e.objectId,e.spriteId,e.maskId)});
++        if(inSpan(b))nearEnemies[nearEnemyCount++]=b;
++    }
++    for(unsigned i=0;i<guns_.moduleEnd;++i){const auto& m=guns_.modules[i];
++        if(!m.live||m.objHp<=0)continue;
++        const auto b=downwell::contactPixelBounds(m.x-240,m.y-176,1,1,m.sprite());
++        if(inSpan(b))nearShootables[nearShootableCount++]=b;
++    }
++    for(unsigned i=0;i<scenery_.scatteredEnd;++i){const auto& r=scenery_.scattered[i];
++        if(!r.live||r.objHp<=0)continue;
++        const auto b=downwell::contactPixelBounds(r.x-240,r.y-176,r.scaleX,1,550);
++        if(inSpan(b))nearShootables[nearShootableCount++]=b;
++    }
++    const auto nearAny=[](const downwell::ContactBounds* list,unsigned count,const downwell::ContactBounds& box){
++        for(unsigned i=0;i<count;++i)if(downwell::contactBoundsOverlap(box,list[i]))return true;
++        return false;
++    };
++    const auto nearEnemy=[&](const downwell::ContactBounds& box){return nearAny(nearEnemies,nearEnemyCount,box);};
++    const auto nearShootable=[&](const downwell::ContactBounds& box){return nearAny(nearShootables,nearShootableCount,box);};
+     int distance=0,add=8;
+     for(unsigned guard=0;guard<512;++guard){
+         const int ahead=distance+add;
+-        if(enemyAt({x-8,x+9,y,y+ahead+1})||column.hits(y+ahead,columnPoint)||shootableAt({x,x+1,y,y+ahead+1})){
++        if(nearEnemy({x-8,x+9,y,y+ahead+1})||column.hits(y+ahead,columnPoint)||nearShootable({x,x+1,y,y+ahead+1})){
+             add/=2;if(add<1)add=1;
+         }
+         distance+=add;
+-        if(enemyAt(mask(y+distance))||column.point(y+distance,columnPoint)||shootableAt(mask(y+distance)))break;
++        if(nearEnemy(mask(y+distance))||column.point(y+distance,columnPoint)||nearShootable(mask(y+distance)))break;
+         if(y+distance>bottom||y+distance<top)break;
+     }
+     // Trails every 8 pixels from the start; the first Step's index falls

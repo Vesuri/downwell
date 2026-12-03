@@ -287,9 +287,13 @@ on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
       96 shots, the worst gameplay update (128.9 ms at 6778) and most of
       the 11 non-handoff updates over 100 ms. The rest of the shot is not
       yet traced: `ROUTE_TRACE=N` gives update N the previous update's
-      input, so a single-update fire press is not captured, and a driver
-      change applying N's own input (tried 3.12.2026) traced update 3582 at
-      52.5 ms with a 2.65 ms laser step against the census's 84 ms.
+      input, so a single-update fire press is not captured; with
+      `ROUTE_TRACE=N+1` the shot is the partial first frame and
+      `--partial-frame=N` attributes only its drawing (3582: the ammo HUD
+      redraw 11.0 ms, BOBs 8.6, the streak 3.7). The census puts the step
+      part at 35.4 ms over the shot updates (about 15 ms otherwise). The
+      bounds of the actors near the column computed once per step were
+      rejected (one attempt; [rejected approaches](amiga-frame-cost.md#rejected-approaches)).
     - The work W1 added, to measure when its workload is profiled: Hot
       Casing against every active enemy; Heart Balloon's string climb (up to
       21 point tests, five binary64 divisions) and enemy test; the blast and
