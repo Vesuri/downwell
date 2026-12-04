@@ -22,33 +22,34 @@ otherwise.
 
 ## Priority and scope
 
-The goal, set by the user on 2026-10-23, is a **world 1 vertical slice**: the
-first world of Downwell, from boot to the end of level 1-3, fully implemented
-and feature complete in the normal Amiga executable. Work it in this order:
+The goal, set by the user on 4.12.2026, is a **world 2 vertical slice**:
+the game from boot through world 1 and the whole of world 2, to the end of
+level 2-3, fully implemented and feature complete in the normal Amiga
+executable, just as world 1 was. World 1 is done (release 0.4,
+3.12.2026; [as built](world-one-slice.md)) and must keep working. Work
+world 2 in this order:
 
-1. gameplay and visuals (W1, closed on 3.12.2026: it is not reopened);
-2. sound effects (W2, done; see [Amiga sound effects](amiga-audio.md); music
-   is deferred to WM);
-3. performance (W3, closed on 4.12.2026 for release 0.4; what it left is
-   in section 5).
+1. gameplay and visuals (C1);
+2. sound effects (C2);
+3. performance (C3, under section 5's rules).
 
-The shipping Amiga executable holds only what world 1 uses (the
-world-one profile and its link gate, `make -C amiga audit`) and fits the
-target; keep it as small as possible.
-Already-implemented later-world code stays available to owner builds and the
-host tests.
-Next is what world 2 needs: the skeleton encounter tasks (section 1), the
-catacombs (section 2) and the remaining content (section 4).
+The shipping Amiga executable holds only what worlds 1 and 2 use and fits
+the target; keep it as small as possible. Already-implemented later-world
+code stays available to owner builds and the host tests.
 
-Sections 3 and 5–8 still apply, but only where they touch the worlds being
-ported.
+Sections 3 and 5–8 apply where they touch worlds 1 and 2. Sections 1, 2
+and 4 are parked.
 
-## W. World 1 vertical slice on the Amiga
+## W. World 2 vertical slice on the Amiga
 
-World 1 is area 1: the garden and style select, levels 1-1 to 1-3 with their
-shops and side rooms, the clear and upgrade screens, death, results and Retry,
-up to the hand-off to area 2. In the original only `builderCatacomb` creates
-skeletons, so the skeleton encounter (section 1) is not part of it.
+World 2 is area 2, the catacombs: levels 2-1 to 2-3 with their shops and
+side rooms, reached from the 1-3 clear, then the clear and upgrade screens,
+death, results and Retry in area 2, up to the hand-off to area 3 (the
+aquifer), where the slice now ends. Its builder (`builderCatacomb`) places
+spikes (`objSpike_n`), spike traps, torches, `catacombThings`, cobwebs and
+chains, and snakes, bats, jumpy skulls (126), skeletons (120) and spiders;
+its spawner (`spawnerSet2`) adds `enmObake` (121), `gasWander` (123),
+`enmWanderSkull` (124) and bats by level and hard mode.
 
 ### How to work W
 
@@ -56,8 +57,9 @@ skeletons, so the skeleton encounter (section 1) is not part of it.
   resources and the source audits in `docs/`), checked by deterministic
   input-only routes and native state or pixel checks. The existing compact
   Amiga implementations (`GameplayWorld`, `ShopWorld`, `RunSession` and
-  friends) are acceptable. The registered source-exact owners, SDL parity and
-  original-runner evidence are not required to close a W item. Keep the SDL
+  friends) are acceptable; extend them for world 2. The registered
+  source-exact owners (section 1), SDL parity and original-runner evidence
+  are not required to close a W item. Keep the SDL
   build compiling and its tests passing; it remains a development reference.
 - **Visible:** an item is done only when a player sees it work in the normal
   Amiga build on a natural route. Record the route (seed, input, build flags)
@@ -71,496 +73,103 @@ skeletons, so the skeleton encounter (section 1) is not part of it.
   `DOWNWELL_DENSE_CHECK=from,to` checks every tick in a window.
 - **One item at a time,** in the listed order unless a dependency forces
   otherwise. Attach any newly discovered prerequisite to an existing item.
-- **Performance during W1/W2:** no 20 ms gate yet, but do not add per-frame
-  work for features that are not present (no empty scans), and keep normal
-  startup and the `quiet-fall` landing witness passing. Normal startup means
-  the target machine. Note any
-  large new cost in the commit for section 5.
+- **World 1 stays as it is:** its routes (`world-one`, hard mode, the
+  upgrade routes), `test-world-one-ownership`, the native replays and the
+  front-end checks keep passing, and world 2's families add no per-update
+  work to world 1 (no empty scans). Re-run the world-one census after a
+  change to shared gameplay code; its numbers are in section 5.
+- **Performance during C1/C2:** no 20 ms gate yet, but keep normal startup
+  and the `quiet-fall` landing witness passing on the target machine, and
+  note any large new cost in the commit for C3.
 - **Restructuring** must be behaviour-neutral and pass the existing gates;
   verifier code goes into its `DownwellAmiga*Verify.inc` fragment, not
   inline in `DownwellAmiga.cpp`.
 
-### World 1 as built (W1, closed 3.12.2026)
+### World 2 items
 
-The normal Amiga build: boot, garden, style select,
-area-1 generation and scrolling, movement, stomping and shooting, the health,
-ammo and gem HUD, damage numbers, six builder-placed enemy families (snake
-111, ground turtle 112, frog 113, bat 116, snail 117, crawler 119) plus the
-level spawner 78 with its white jelly 115 and red ball 118 (steering motion,
-stomp and bullet deaths, eye art) and, in hard mode's channels, the eyefish
-114 and the neon red ball 173, box bursts (smoke,
-flash, impact, `breakablesDebris` 370, rewards), `Scattered16` 289, `gemChunk`
-293, torches 295/296, the steering enemies' splash, smoke and flash,
-`GunModule` 109 (battery and heart pickups, `moduleText` 373 and `itemNotif`
-374) with the seven `bStatInitLevel1` guns, their shots, muzzles, laser
-trails and casings, side rooms with `pTimeStop` (start, ordinary and goal
-fields, `fxTimeChange` 211 room speed, time shards 238, frozen enemies,
-currency, casings, debris, moving effects and TorchFire, field kills), the
-damage chains (`objDeadBody` 263 corpses, blood, death smoke and flash, bullet
-impacts and the immune spark, bullet, casing and laser wall hits, jump,
-turn and landing dust, the empty-gun smoke and "EMPTY!", and the
-`momentDelay` and player-damage `room_speed` changes), the combo and
-controller HUD (the combo counter over the player, `comboRewardText` 383, the
-`levelNumber` 372 title at first landing or kill, the streak bar with " N"
-and its icon, GEM HIGH with the gem-high afterimages, the counting gem total
-and the owned-upgrade icons), shops (stock and prices by
-area, style and membership, the prompt sign, the merchant's animation and
-thankful, confused and goodbye reactions, funded, too-poor and sold-out
-purchases, Leave with the farewell, and the merchant's speech), level exit,
-upgrade selection, level transitions, death, results and Retry all work, as
-do the pause menu (Escape or P) with its confirm, PALETTE, STATS and OPTIONS
-screens, all five styles with their rules, unlocks and the results' unlock
-notice, hard mode's toggle, builder, prices and titles, the Timer option and
-`save.ini` (style, hard mode, palette, timer, records and lifetime gems).
-Each level opens with the objEnterDither (73) entry wipe. After the 1-3 clear the run reaches a deliberate end-of-slice screen at
-CATACOMB-1 without loading area 2. Items keep their numbers as they close.
-Known approximations: overlapping `moduleText` records never push each other
-down (Collision with `moduleText`), and `moduleText`, `itemNotif`, "EMPTY!" and
-the `levelNumber` letters assume top-left text alignment although the HUD
-leaves `fa_middle` set; "EMPTY!" reuses the `itemNotif` record for
-`fxRisingText`, skips its Collision with `fxRisingText` and is born after the
-whole player Step. The spread guns' and aimed shots' art uses the nearest
-offline quarter turn without the usual gun's per-angle pixel proof.
-`levelNumber` is drawn on the fixed HUD layer: above the world and the hardware sprites,
-and hidden while the death flash covers the playfield. The merchant's speech
-(`fxRisingText` from `scrRisingTextShop`) uses the same alignment as "EMPTY!"
-and rises in Q16 like `itemNotif` rather than binary64. The Shop Step's
-BGM gain is produced but silent until WM, and its `shopInView` and
-`keeperAngry` flags drive only sounds. The criminal route
-cannot happen in the pinned build: only a shop case's `destroyed` flag sets
-`global.criminal`, and nothing writes it (`original-behavior-audit.md`).
-The pause menus drop the PC-only DISPLAY, LANGUAGE, Quick Start and key
-binding screens, and the BGM option is stored but silent until WM. PlayMenu's HARD MODE label is static (no whomp). The save is written at
-static moments (results opening, pause close and its actions, style confirm,
-slice end and quit), not on every `ini_write_real`; the slice end counts as a
-run end for the records. The clear screen shows the style-0 poses for every
-style, and the first run after boot keeps the builder checkpoint taken before
-style select, patched with the chosen style and hard mode. That first world
-is the pinned checkpoint whatever the garden route: in the original the
-garden's draws and duration shape it, but the Amiga front end draws no game
-RNG, and the host reference keeps the pre-W1.14 walk straight into the well
-(`useCaptureGarden`) only as the checkpoints' capture path.
-Every world-1 upgrade works in play, each on an `upgrade-<ids>-v<variant>`
-route (Makefile `UPGRADE_ROUTES`; [upgrade coverage](upgrade-coverage.md)).
+Numbered as they are filed; keep the numbers as they close.
 
-### WM. Music (deferred)
+1. **C1.1 Into the catacombs.** The 1-3 clear leads to 2-1 instead of the
+   end-of-slice screen, which moves to the 2-3 clear (AQUIFER-1). Area 2's
+   generation runs natively: `scrLevelPat2`'s setup (`extraColumn` 3,
+   `levelLength` 13+level, `rightRoomAmt`, with its RNG), the catacomb
+   patterns and `CatacombBuilderDispatch` / `CatacombBuilderSymbols`
+   (shared core, verified, not yet connected to a live generator; see
+   [area-two recovery](area-two-recovery.md)), with the area's tiles,
+   background, palette, level titles and entry wipe. Declare and budget
+   area 2's CPU and DMA assets as level dependencies (section 7); never
+   fall back to the full catalogue. Do not substitute cavern actors or
+   patterns.
+2. **C1.2 The catacomb scenery and hazards:** `objSpike_n`, `spikeTrap`,
+   `catacombThings`, `Cobweb`, `Chain` and area 2's torches, with their
+   collisions, damage, animation and destruction.
+3. **C1.3 Jumpy skulls (126),** including the paired right-then-left
+   births of the `d` symbol.
+4. **C1.4 Skeletons (120) and their bones:** the throw, bone contacts with
+   walls and the player, shooting, stomping, time-stop, death effects,
+   rewards and out-of-view retirement. The core already holds the skeleton
+   and bone code (`SkeletonActor.h`, `SkeletonThrow.h`, `BoneProjectile.h`
+   and their tests, and the registered owners); bring them to the compact
+   world the way world 1's families were.
+5. **C1.5 Spiders.**
+6. **C1.6 Area 2's spawner:** `enmObake` (121), `gasWander` (123, with
+   `subparentGas` and whatever it creates), `enmWanderSkull` (124) and
+   bats, per level and in hard mode.
+7. **C1.7 Area 2's shops and side rooms:** the `partShopR` patterns, the
+   area's stock and prices, the keeper's presentation and the side rooms
+   reached from the catacombs.
+8. **C1.8 The rest of the run in area 2:** the clear and upgrade screens
+   between 2-1 and 2-3, death, results and Retry from area 2, the records
+   and hard mode there.
+9. **C1.9 Routes:** a host route through world 2 (`world-two`, beside
+   `world-one`), its native replay and ownership comparison, hard mode
+   and the upgrade routes carried into world 2.
+10. **C2 Sound effects** for every new family, within the Paula bank's
+    budget ([Amiga sound effects](amiga-audio.md)).
+11. **C3 Performance:** the world-two census on the target under section
+    5's rules, judged like world 1; world 1 must not get slower.
+
+## 1. Source-exact registered owners (parked)
+
+The 18-task plan (1.01–1.18) to run the registered, source-exact owners in
+both the SDL and Amiga executables, with one source ID allocator, ordered
+dispatch, mixed phase and painter publication, and a natural skeleton
+encounter on them. The world slices do not need it: their bar accepts the
+compact Amiga implementations (How to work W). Its full text, with each
+task's scope, dependencies and done-when, is in `docs/open-work.md` at
+`b4dcd107`; take it up again only for SDL parity or source-exact
+ownership. The 1.01 collision-enabled candidate
+(`scene_collision_candidate.mk`, 927 fields for the 164-update fall) is
+recorded in the [frame-cost audit](amiga-frame-cost.md).
+
+- 1.01 Install a production encounter session
+- 1.02 Complete the source creation stream and persistent ownership
+- 1.03 Finish a naturally encountered Shop end-to-end
+- 1.04 Admit the real spawner and its children
+- 1.05 Publish terrain and actor identity to live queries
+- 1.06 Replace projectile approximations at their live setters
+- 1.07 Install the single ordered encounter dispatch boundary
+- 1.08 Finish mixed phase and painter publication
+- 1.09 Connect time-stop, fields and shards
+- 1.10 Connect actual player damage and knockback
+- 1.11 Complete natural destruction and reward creation
+- 1.12 Finish blood, corpse, blast and flash lifecycles
+- 1.13 Connect death bookkeeping, first-land and controller HUD
+- 1.14 Complete Result handoff and Retry
+- 1.15 Enable the registered skeleton and bone route
+- 1.16 Add and run end-to-end encounter verification
+- 1.17 Close original-runner evidence gaps
+- 1.18 Validate the integrated workload and memory on the target
+
+## 2. Music (WM, deferred)
 
 The songs (`bgmOverworld` 193, `bgmArea1` 194, `bgmShopCave` 192 for the
 shop radio, and `bgmSecret` 200 as the void-room ambience variant) are Ogg
-Vorbis and need recomposing as tracker modules. That is not part of the world
-1 slice yet. Until then the BGM calls, `bgmDuck`, the BGM pause and resume
+Vorbis and need recomposing as tracker modules, with area 2's song once
+world 2 is in. That is not part of the world slices yet. Until then the BGM calls, `bgmDuck`, the BGM pause and resume
 around `pTimeStop`, the level-begin music start and the BGM option keep their
 state but stay silent. The Paula mixer ([Amiga sound effects](amiga-audio.md))
 must let a module player reserve voices later.
-
-## 1. Finish live skeleton and bone integration
-
-**Parked: world 2.** In the original only `builderCatacomb` creates skeletons.
-Resume after the world 1 slice (W). Task 1.01's scene collision candidate is
-parked with its measurements; W2 and W3 may reuse its wind audio and backend.
-
-### Scope, completion and working rules
-
-The deliverable is a naturally generated skeleton encounter in the normal SDL
-and Amiga executables: throw, bone/wall/player contacts, shooting, stomp,
-time-stop, death, effects, rewards, retirement and Retry. Both must follow the
-original game, not merely match each other. No test-only allocator, forced actor
-birth, always-successful callback or manually emitted particle proves this.
-
-The remaining work is split below into 18 bounded tasks. These are integration
-deliverables, not 18 small patches. Keep their IDs stable until closed. Each
-task must end with its production callers connected, the replaced path excluded,
-and evidence covering both targets. Existing helpers should be reused unless
-the live integration demonstrates a specific defect.
-
-Important current boundaries to remove:
-- `DownwellAmiga.cpp` calls the ordinary `port.step(packedInput)`. The registered
-  skeleton Step/contact entry points are exercised by tests, not installed here.
-- Component fixtures in `EnemyDeathWorldsTest` and `GameplayCollisionOwnerTest` establish parts of the contracts, not the
-  natural encounter described above.
-
-**How to work this section**
-1. Start with 1.01 and 1.02, then complete the Shop vertical slice (1.03).
-   Proceed through the dependency order below; do not spend another sequence
-   of turns adding isolated Shop helpers without installing their callers.
-2. Before editing, name the production caller, the legacy path it replaces,
-   the missing inputs, and the end-to-end case that will prove the change.
-   If those cannot be identified, investigate that specific boundary first.
-3. Keep one task active. A newly discovered prerequisite must be attached to
-   one of these tasks with the failing caller/test that requires it. Do not
-   recursively expand the whole game or turn an optional later-area branch
-   into a prerequisite for every earlier integration.
-4. Integrate a complete vertical slice where possible; commit cohesive changes.
-   A helper/test-only commit is allowed as preparation but does not close a task.
-   Remove completed tasks; put results and timings in commits, not this queue.
-5. At each milestone, report the normal route that now works, the remaining
-   failing boundary, and the relevant test/capture. Count closed deliverables,
-   not commits, source lines or isolated green fixtures.
-6. Keep unsupported paths explicit. Do not enable a partial registered system
-   beside the legacy system and count their combined output as source parity.
-   Do not restore generic per-cell terrain ownership to make integration easy.
-7. Preserve the whole scope below. Original-runtime evidence that cannot be
-   obtained locally stays explicitly unverified (1.17); it must not prevent
-   unrelated production integration, nor be silently replaced by SDL agreement.
-
-### Milestone I — real session ownership and a complete Shop
-
-#### 1.01 Install a production encounter session
-**Scope (prerequisite brought forward, authorized):** install the minimum
-native ordered query/dispatch admission that dither and wind need, from
-1.05/1.07. Keep terrain identity in runs, preserve observable source event
-ordering, and own collision/audio leases only in the scenes that use them. The
-broader families and verification gates of 1.05/1.07 stay there.
-
-**Authorized freedoms:**
-- *Backend representation:* the production backend may use a different
-  internal representation and need not reproduce identical tree or
-  dirty-list history. Prove equivalent observable event order, RNG/audio
-  ownership, destruction notifications and failure behavior against the
-  retained full runner oracle; matching final state alone is insufficient.
-  Keep exact selected-pair order, dirty-list retention and spatial history in
-  that oracle.
-- *Wall-cleanup order:* independent dither wall-cleanup notifications may be
-  reordered. Preserve the exact set of walls removed, their removal update,
-  pixels and gameplay state. A callback failure must stop before
-  Draw/publication, but its partial wall-cleanup order may differ. This does
-  not relax wind contact order, RNG/audio ownership or any other event family.
-
-**Status:** the shipping default keeps the external collision backend. The
-collision-enabled candidate (`scene_collision_candidate.mk`) completes the
-fall with the exact landing state (tick 164, x 0, y 262144, camera y 1024,
-grounded, health 4, ammo 8, three enemies, 1371 RNG draws) but takes **927 PAL
-fields** for 164 updates (8.85 FPS; update 1 takes 202 fields). Generation
-update **136** costs **840.8 ms**, 351.6 ms of it tree journal service; always
-include the complete update 136 in performance gates, not just 137–141. The
-[collection-read audit](amiga-frame-cost.md#encounter-candidate-combined-terrain-collection-read)
-and the audit's encounter-candidate sections record the measurements so far.
-Successful allocation and matching landing state are not a production
-performance gate. Do not disable the external-backend guard without replacing
-it with an explicit, verified scene admission, and first separate query
-admission from the existing native terrain-span and record-backed actor fast
-paths. Remove the remaining terrain-bound reconstruction and source
-tree-maintenance work through a behavior-equivalent backend; do not substitute
-small-window averages for the gate.
-**Remaining integration gates:**
-
-1. Remove the collision-admission performance regression above with a shared,
-   explicit scene-specific backend. First establish the ordering rule for each
-   admitted event family from the source and oracle, including overlapping wind
-   fields, wall destruction, pending room changes and failing callbacks. Compare
-   ordered wind/audio transcripts and intermediate state, not only final digests.
-   For independent dither cleanup compare per-update wall sets and pixels;
-   exercise failing callbacks without requiring the oracle's partial wall order.
-   Keep the complete source collector compiled as the reference. A narrower
-   production collector is permitted only after proving the omitted work has
-   no observable effect, including incoming events and failure behavior.
-   The [query census](amiga-frame-cost.md#collision-query-census-empty-result-traversal)
-   identifies 42 empty queries out of 43 in update 136; traversal costs 69.5 ms
-   separately from journal service. A global non-terrain history envelope was
-   measured and rejected (see the audit's rejected-approaches table); do not
-   tune envelope/check-layout variants. Any further exclusion needs an
-   independently priced proof, including incoming events and cached bounds.
-   Empty observed results alone are not a proof. Internal catch-up, generation
-   stamps and unobserved pairs may differ. Preserve callback/failure prefixes
-   except for the explicitly authorized independent wall-cleanup reordering.
-   Add negative tests for dropped walls, late cleanup, reordered wind contacts
-   and publication after failure.
-2. Promote the scene-local native backend from `scene_collision_candidate.mk`
-   to the shipping build only after that gate passes, compared against the
-   reference owner, with the complete initial fall measured. Preserve the production
-   `AmigaEncounterResources` binding of collision history, masks,
-   `GameplayEncounterEnvironment` and `AmigaWindAudio`; do not substitute probe
-   assets or successful no-op audio callbacks. Keep SDL and Amiga on the shared
-   [session boundary](scene-architecture.md#encounter-session-boundary) and
-   [admitted-event service contract](scene-architecture.md#admitted-environment-reads-and-writes).
-   Any additional admitted consumer needs its own resource/read/write audit
-   and real settings, input, language/font, tile/view and audio bindings.
-3. Re-run final-build host gates: `test-encounter-session`,
-   `test-gameplay-encounter-session`, `test-gameplay-dither-pass`,
-   `build/gameplay-scene-collision-contract-test` and
-   `build/native-collision-source-span-test` (execute both binaries).
-   These must rebuild when shared headers change; use
-   `test-host-check-dependencies` to guard against stale verification binaries.
-4. Re-run final-build native gates: normal 1 MiB Chip startup, shortcuts,
-   `verify-amiga-encounter-clear`, `verify-amiga-encounter-reentry`,
-   `verify-amiga-encounter-update-failure` and `verify-amiga-encounter-failure`.
-   Exercise actual production leases and callbacks, not only isolated device
-   fixtures. Confirm release on scene/run exit and return 20 without further
-   Draw/publication after an injected required callback failure. The lifecycle
-   fixtures do not establish naturally generated encounters; those remain in
-   their later numbered tasks.
-
-**Done when:** Normal startup/shortcut, update, Draw, level transition and Retry
-all construct/use/retire the session on both platforms. A deliberate callback
-failure stops the frame and returns the meaningful failure code; an unbound
-required handler is never silently skipped. No new game rules live in backend
-adapters. This task provides lifetime/binding infrastructure, not closure of
-the individual event families below.
-
-#### 1.02 Complete the source creation stream and persistent ownership
-**Depends on:** 1.01.
-**Work:** Feed one source numeric-ID allocator through actual startup and
-rmMain creation, independently of family-local generation handles. Include
-serialized walls/controllers, persistent object 37, player-created camera,
-depth meter, entry-dither and conditional companions, Shop children and spawner
-78. Preserve synchronous Create, RNG interleaving, failures and
-Create-before-deactivate. Complete stored companion events/Draw as well as
-native ownership; an ID-only placeholder is insufficient. Publish activation,
-rebinding and destruction through the same lifecycle. Use the
-[main-room birth audit](original-behavior-audit.md#main-room-controller-births-and-numeric-ids).
-
-**Done when:** Full startup and SKIP_TO_GAME reach equivalent source room state
-with matching birth/ID/RNG transcripts through the first generated pattern,
-including invisible children. Both normal frontends supply this allocator to
-later effect callers. Retry/re-entry has no stale handles, reused live IDs or
-missing persistent controller. Family behavior is checked in its task below.
-
-#### 1.03 Finish a naturally encountered Shop end-to-end
-**Depends on:** 1.01–1.02.
-**Work:** Install registered Shop creation, cached language, nested per-parent
-`with (Shop)` Step captures, shared input, synchronous purchases/child setters,
-radio/view reads, child phases and ordered Room End. Bind parent and rising-text
-Draw to real glyph/sprite primitives in both mixed Draw paths. Preserve retained
-Create-time anchors, Draw mutations, negative cursor subimages and text state.
-Supply pending activation/language-unpause behavior where reached. Exclude all
-registered parents/children from compact compatibility passes. Resolve the
-area-three keeper hat's blue pixels through an explicit native palette/art
-decision, not silent quantization. Size overlapping speech lifetimes against
-nested parent Steps, coordinated with §7.
-
-**Done when:** The input-only natural shop route reaches, opens, navigates,
-buys, displays price/description/speech, closes and leaves a Shop on both
-executables. Stock, health/ammo, money, RNG, IDs, audio and child retirement
-agree with source contracts; counter/menu/prompt draw once at their source
-boundaries. Include funded/insufficient/sold-out, criminal, multiple-parent,
-language-change and area-three presentation cases. Existing
-`test-registered-shop-runtime`, `test-shop-parent-draw` and Game render tests
-remain regression gates, not substitutes for this route.
-Reference: [Shop contract](shop-port.md).
-
-### Milestone II — complete live generation, queries and scheduling
-
-#### 1.04 Admit the real spawner and its children
-**Depends on:** 1.01–1.02.
-**Work:** Connect `SpawnerStep` / stored and native spawner owners to natural
-generation and mixed Step. Supply actual fall-depth, enemy counts, mask queries,
-settings and synchronous child creation/deactivation. Install white-jelly 115,
-red-ball 118 and object-220 moving effects, including sprite-704 emissions;
-do not reinterpret them as sprite-84 blood.
-**Done when:** A seeded natural route exercises spawner thresholds and both
-child families; source birth/RNG/order, activation, motion, Draw and retirement
-are checked on both platforms. No spawner or emission exists only as an ID.
-Reference: [spawner contract](spawner-source-contract.md).
-
-#### 1.05 Publish terrain and actor identity to live queries
-**Depends on:** 1.02; test with families admitted by 1.03–1.04.
-**Work:** Extend stored clock-query ownership to gameplay identity queries.
-Connect native terrain identity runs and actor-family records to source-selected
-spatial queries without generic per-cell records. Publish movement, mask/image,
-activation, rebinding and retirement in source order; implement the selected
-tree traversal and mixed spatial flush/post-pass retention. Complete terrain
-animation/image updates, retained wall End Step and synchronous limboShard 379
-births. Preserve coincident walls and first-hit identity, not just occupancy.
-**Done when:** Normal-world identity-bearing queries select the same source ID
-as the registered reference under overlapping/moving/destroyed candidates.
-Include a field that determines shard direction, coincident walls, actor rebinding
-and area-four wall End Step. Full ownership and terrain replay gates pass.
-
-#### 1.06 Replace projectile approximations at their live setters
-**Depends on:** 1.02, 1.05.
-**Work:** Replace usual-gun Q20/Q32 live trajectory adapters with the recovered
-setter/trig path, retaining absolute room coordinates and wrapper rounding.
-Publish speed/direction/position mutations in order; retain muzzle births,
-RNG, collisions and destruction timing. Connect non-precise line selection.
-**Done when:** Both normal shooting paths use the same source-backed motion and
-selection rules. A replay covers fractional/negative coordinates, wall/enemy
-contacts, range expiry and multiple candidates, including source IDs and effect
-birth order. Display-coordinate agreement alone does not pass.
-Reference: [projectile contract](projectile-motion.md).
-
-#### 1.07 Install the single ordered encounter dispatch boundary
-**Depends on:** 1.05–1.06.
-**Work:** Replace the narrower frontend pass with one sealed candidate stream.
-Install dispatch routing for skeleton/bone/player/bullet, smoke/blood/wall and entry/exit-field pairs,
-including reverse handlers and the authored dither 61/wall pair. Supply real
-settings/ending state. Use `dispatchSkeletonEncounterCollision` and the stored
-registered encounter admission with the real player factory/damage script.
-Do not run extra per-family collision passes behind it.
-**Done when:** Simultaneous contacts, reverse events, callback destruction and
-wall retirement produce one source-ordered event transcript in both live worlds.
-Every admitted pair has a handler or an explicit unsupported failure, never
-a placeholder. Collision ordering is independent of storage/Draw order.
-At this boundary, unimplemented families must fail explicitly; 1.09–1.13 own
-their concrete handlers and 1.15 must admit the whole encounter without those
-failures. Closing this dispatch task does not close those family tasks.
-
-#### 1.08 Finish mixed phase and painter publication
-**Depends on:** 1.02, 1.05; install each family as its task lands.
-**Work:** Complete mixed Begin Step, animation, alarms, ordinary Step, collision,
-End Step and cleanup without legacy duplicate passes. Publish deferred depth
-changes, pending activation and Draw-time structural mutations. Use selected
-GMS2 layer/element traversal, including inactive-instance termination and the
-box's -60000 override. Merge terrain, fields and effects at original boundaries;
-keep room animation order separate from Draw. Preserve entry-dither view reads
-and effect-surface Draw.
-**Done when:** A mixed production encounter records phase and painter order
-including same-frame birth, destruction, activation and depth changes. Both
-backends match the recovered ordering contract, and pixel tests cover overlap
-rather than isolated sprites.
-References: [phase eligibility](runner-step-eligibility.md),
-[alarms](runner-alarms.md), [animation](runner-image-fields.md).
-
-### Milestone III — time-stop and complete damage/death chains
-
-#### 1.09 Connect time-stop, fields and shards
-**Depends on:** 1.01–1.02, 1.05, 1.08.
-**Work:** Install player Begin Step checkStop/pTimeStop and parent-field queries.
-Connect startTimeField 371, ordinary/exit fields and wind contacts to live settings,
-audio and scheduling. Admit Timeout object 82 from real damage, plus time-shard
-and time-change births through the source allocator. Preserve fractional/mirrored
-contacts, moving shards during paused gravity/animation, independent alarm
-cooldowns, transition effects and RNG. Goal-stop/shop locks are not pTimeStop.
-**Done when:** Natural entry, overlapping fields, exit and damage-triggered
-Timeout run on both frontends with correct freeze/resume, shards, sound guards,
-RNG and cross-family Draw. Neither backend bypasses the real stop state.
-Reference: [time-stop identity](time-stop-collision.md).
-
-#### 1.10 Connect actual player damage and knockback
-**Depends on:** 1.06–1.09.
-**Work:** Bind shared damage scripts at natural enemy/bone contacts. Preserve
-immunity checks, player writes, hit effects, controller/audio side effects and
-their order. Replace non-coincident fixed-point knockback with the source
-point-direction/lengthdir path through subsequent motion. Resolve live damage
-text formatting/placement, including fractional values if reachable.
-**Done when:** Bone/enemy hit, simultaneous hit, immunity, stomp and fatal-hit
-routes produce checked state/effect transcripts in both frontends. Measure native
-contact cost and compare source-backed direction/placement, not merely two ports.
-Original runtime uncertainty remains separately tracked in 1.17.
-
-#### 1.11 Complete natural destruction and reward creation
-**Depends on:** 1.02, 1.05, 1.08–1.10.
-**Work:** Install registered Scattered16 289 Step/contact/Draw, including bullets,
-forced-jump player writes/full recharge and Exploding Knees. Replace removal-only
-box destruction with ordered sound, smoke, flash, impact, chain reaction, debris
-and reward creation. Use source IDs and published debris state, not atomic legacy
-registration. Bind actual tile/view/settings/audio. Connect registered currency
-creation, homing, collection and Draw; establish unnormalized angle/trig behavior.
-**Done when:** Naturally shot/stomped scenery and chained boxes emit the complete
-effect/reward sequence on both builds with checked RNG, IDs, money and retirement.
-Include debris time-stop and capacity failure. No manually spawned effect fixture
-is used to claim the natural chain complete.
-
-#### 1.12 Finish blood, corpse, blast and flash lifecycles
-**Depends on:** 1.02, 1.05, 1.08–1.11.
-**Work:** Install registered blood/smoke/flash/corpse/expiry/blast owners around
-natural callers, removing legacy flash-pool and equivalent bypasses. Supply live
-mask/tile/time-stop/Knife and Fork state. Preserve synchronous child Create,
-rotated-mask contacts, particle order, corpse consumption and expiry before
-rewards/retirement. Keep death/low-spec direct Draw at its original depth.
-**Done when:** Natural death and consumption routes exercise complete effect
-chains on both targets; overlapping currency/smoke shade holes and retained
-restoration match pixel oracles, and simultaneous wall contacts retire correctly.
-Reference: [skeleton effect contracts](skeleton-effect-ownership.md),
-[effect surfaces](effect-surfaces.md).
-
-#### 1.13 Connect death bookkeeping, first-land and controller HUD
-**Depends on:** 1.02, 1.08–1.12.
-**Work:** Route natural enemy-death callers through shared run-state bookkeeping:
-actual toggleGuncut, achNoKill, momentDelay and levelBeginCue audio/creation.
-Install firstLand/BGM and levelNumber 372 with real language/font/surface Draw.
-Complete controller HUD streak geometry, Gemhigh, timer flashing, leading spaces,
-icon centering and pause/time-stop guards in source Draw order. Use fully owned
-controller identities, not an assumed singleton standing in for any population.
-**Done when:** Natural first landing, kills, streak change/reset and paused/unpaused
-HUD behavior run through the same shared path on both targets with source IDs,
-audio order and pixel checks. No successful placeholder callbacks remain.
-
-#### 1.14 Complete Result handoff and Retry
-**Depends on:** 1.02, 1.08, 1.10, 1.13.
-**Work:** Dispatch ordered Room End, load destination layers and rebind persistent
-object 37. Admit native exit wipe to mixed destination alarms and finish stored
-Result alarm storage/activation publication. Supply the actual shared room-speed
-global; PAL pacing must not overwrite it with 50. Implement fired controller
-events in the recovered Result contract; no old combat pass behind menus and no
-batching all controller alarms ahead of Result alarms.
-**Done when:** Natural death reaches rmResult, waits, accepts input and retries
-twice on both builds with correct persistent state, alarm order, teardown and
-source allocator behavior. Include pending alarms at the handoff.
-Reference: [Result contract](original-behavior-audit.md#result-room-population-and-persistent-alarms).
-
-### Milestone IV — natural skeleton encounter and final evidence
-
-#### 1.15 Enable the registered skeleton and bone route
-**Depends on:** 1.01–1.14.
-**Work:** Install `withRegisteredSkeletonEvents` and native
-`stepRegisteredSkeleton` in normal production scheduling, with real allocator,
-tile, query, audio, settings, stop and reward environments. Route naturally
-generated skeletons and synchronous bone births to these owners. Remove the
-replaced encounter branches, not unrelated area-two content.
-**Done when:** A deterministic input-only route reaches a naturally generated
-skeleton, witnesses a throw and wall/player bone contact, shoots and stomps
-skeletons, collects rewards, observes death effects and out-of-view retirement,
-then dies/retries. It runs on both executables without a fixture-only birth.
-Capacity failure stops later work while preserving the completed prefix.
-
-#### 1.16 Add and run end-to-end encounter verification
-**Depends on:** 1.15.
-**Work:** Record route/seed/build/input hashes and coverage counters for the
-encounter above. Compare full per-frame state, RNG, source IDs, phase/contact/
-painter order and lifetimes, not only a final digest. Capture both renderers
-during overlapping effects. Run the relevant component regressions,
-`make verify-cross-replay` and `make verify-terrain-ownership`; ensure their
-actual coverage includes the new route or extend it.
-**Done when:** The normal executables pass the same declared route, failures
-identify the first divergent frame, and coverage proves every required event
-ran. Repeat after Retry. A passing old cavern tape does not close this task.
-
-#### 1.17 Close original-runner evidence gaps
-**Can proceed independently; required for full fidelity sign-off.**
-**Work:** Resolve selected collision-family/same-object traversal, precise and
-rotated-mask sampling, runtime FP rounding/control state and uncertain GPU
-raster behavior against the original runner. Keep assembly/resource evidence
-separate from inferred runtime behavior. Obtain original encounter/overlap
-captures for comparison, including damage direction and currency/smoke shade.
-The user has no Windows environment; first establish an available way to execute
-the original or obtain trusted captures. Do not assume installing Wine or renting
-a machine is authorized, or that compatibility-layer output proves Windows FP.
-
-**Done when:** Each uncertainty has original-runtime evidence or a sufficient
-source/binary proof covering the actual path. Missing x87/MXCSR runtime evidence
-must remain explicitly unverified; host/native agreement cannot close it.
-References: [collision bounds](runner-collision-bounds.md),
-[FP startup evidence](runner-fp-startup.md). This external-evidence gap does not
-block implementing or testing the other tasks locally.
-
-#### 1.18 Validate the integrated workload and memory on the target
-**Depends on:** 1.15–1.16.
-**Work:** Run bounded native natural-encounter captures, including dense smoke,
-debris, gems, fields, shops and Retry. Measure actual per-owner costs, worst
-gameplay frames, Chip/Fast peaks and stack/capacity margins. Confirm 68020-only
-output outside AmigaStart.c and meaningful allocation failures. Use offline assets and retained
-hardware scrolling; no runtime sprite conversion or silent RAM expansion.
-**Done when:** Reproducible measurements and coverage are recorded in the commit;
-newly exposed costs and fit failures have concrete entries in §5/§7. Do not claim
-20 ms or fit on the target unless the measurements prove them. Finishing §1's
-integration does not erase those separate performance/memory requirements.
-
-## 2. Make catacombs playable
-
-**Parked: world 2.** Resume after the world 1 slice (W).
-
-- Connect recovered patterns and symbol dispatch to both live generators,
-  including synchronous actor creation and builder state.
-- Implement skulls, spiders and remaining catacomb hazards: source-specific
-  motion, collisions, alarms, animation and artwork.
-- Implement area transition/entry/exit and verify natural cavern-to-catacomb
-  progression. Do not substitute cavern actors or patterns.
-- Declare and budget catacomb CPU/DMA asset dependencies before enabling its
-  production admission. Include source spawns, effects, persistent objects and
-  transition overlap; verify unload/re-entry. Do the same for each later area;
-  never restore the full-catalogue fallback.
-
-Reference: [area-two recovery](area-two-recovery.md).
 
 ## 3. Close original-game fidelity gaps
 
@@ -597,8 +206,8 @@ References: [behavior audit](original-behavior-audit.md),
 
 ## 4. Complete remaining game content
 
-**Parked except where W needs it.** World-1 guns, upgrades, music and sound
-are W items; the rest waits for the later worlds.
+**Parked: after world 2.** World 1's guns, styles and upgrades are done;
+what world 2 needs is in W.
 
 - Remaining areas, enemies, hazards, bosses and ending flow.
 - Remaining weapons, styles, upgrades and their interactions; hard-mode rules.
@@ -888,7 +497,7 @@ census shows them, after the algorithmic work there):
   wraps binary64 for one oracle.
 - **Coverage.** Each later area needs a dense-encounter tape and its own
   census before claiming the budget. Particle-heavy coverage depends on the
-  destruction and effect integration in section 1; manually emitted
+  destruction and effect integration of each area (C1 for world 2); manually emitted
   fixtures or a bullet-only census do not prove it.
 
 **Closed approaches (do not retry)**
