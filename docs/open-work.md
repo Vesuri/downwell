@@ -26,23 +26,22 @@ The goal, set by the user on 2026-10-23, is a **world 1 vertical slice**: the
 first world of Downwell, from boot to the end of level 1-3, fully implemented
 and feature complete in the normal Amiga executable. Work it in this order:
 
-1. gameplay and visuals (W1, closed on 3.12.2026: it is not reopened, and
-   world-1 work left after it belongs to W3);
+1. gameplay and visuals (W1, closed on 3.12.2026: it is not reopened);
 2. sound effects (W2, done; see [Amiga sound effects](amiga-audio.md); music
    is deferred to WM);
-3. performance (W3).
+3. performance (W3, closed on 4.12.2026 for release 0.4; what it left is
+   in section 5).
 
 The shipping Amiga executable holds only what world 1 uses (the
 world-one profile and its link gate, `make -C amiga audit`) and fits the
-target; keep it as small as possible while W3 makes it as fast as possible.
+target; keep it as small as possible.
 Already-implemented later-world code stays available to owner builds and the
 host tests.
-Only after W is complete, continue with what world 2 needs: the skeleton
-encounter tasks (section 1), the catacombs (section 2) and the remaining
-content (section 4).
+Next is what world 2 needs: the skeleton encounter tasks (section 1), the
+catacombs (section 2) and the remaining content (section 4).
 
-Sections 1, 2, 4 and 5 are parked. Sections 3 and 6–8 still apply, but only
-where they touch world 1.
+Sections 3 and 5–8 still apply, but only where they touch the worlds being
+ported.
 
 ## W. World 1 vertical slice on the Amiga
 
@@ -76,7 +75,7 @@ skeletons, so the skeleton encounter (section 1) is not part of it.
   work for features that are not present (no empty scans), and keep normal
   startup and the `quiet-fall` landing witness passing. Normal startup means
   the target machine. Note any
-  large new cost in the commit for W3.
+  large new cost in the commit for section 5.
 - **Restructuring** must be behaviour-neutral and pass the existing gates;
   verifier code goes into its `DownwellAmiga*Verify.inc` fragment, not
   inline in `DownwellAmiga.cpp`.
@@ -153,314 +152,6 @@ Vorbis and need recomposing as tracker modules. That is not part of the world
 around `pTimeStop`, the level-begin music start and the BGM option keep their
 state but stay silent. The Paula mixer ([Amiga sound effects](amiga-audio.md))
 must let a module player reserve voices later.
-
-### W3. Performance
-
-The target: every gameplay update of world 1 within 20 ms of work on the
-A1200 with 4 MB Fast RAM (`MACHINE=a1200-4m`). Code, BSS and CPU-side data
-run from Fast. Only DMA data shares the Chip bus with display, blitter and
-audio DMA, so CPU writes into Chip (row painting, HUD and plane publication)
-gain far less from the faster CPU than computation does. Scene handoffs are
-judged by overall transition latency and visible stalls, not a per-update
-limit. The updates the original slows on purpose are transitions, not frame
-cost: `fxTimeChange` (two fields per update at room speed 30, plus a 30 ms
-sleep), `momentDelay` (30 for one update) and player damage (40 for 40
-updates).
-
-The [frame-cost audit](amiga-frame-cost.md) was measured on the A500 and
-predates most of W1 and W2: relative evidence only. Use the target's numbers
-below.
-
-**Working rules**
-
-- Before writing code, state the removed work and the expected saving from
-  the profile, in the commit message.
-- Compare the same deterministic workload on the target, including its worst
-  update. Trace only the affected updates, starting a capture one update
-  early, and re-check a surprising number with a short capture before
-  quoting it. Use the shortest workload that shows the owner.
-- No tuning of code under 1 ms in the updates it runs in (loop rewrites,
-  types, unrolling, inline assembly, compiler flags, helper substitutions).
-  Take an owner only with at least 3 ms in a budget update. Both limits
-  hold until the algorithmic items are done; hand tuning of the hot spots
-  is then W3.22 (decided 27.11.2026).
-- Accept when the targeted cost falls, no worst update gets slower by more
-  than 0.5 ms and no mean the change runs in gets worse; another update may
-  rise by about 1 ms when the change saves several times that elsewhere
-  (report it). Untouched updates move by up to 0.5 ms between builds.
-- An accepted change is the default in its commit, with the replaced path
-  kept only as a `REFERENCE_*` oracle. No experiment flags, mode numbers or
-  parallel candidates in the tree.
-- Two rejected attempts end an item: one row each in the audit's
-  [rejected approaches](amiga-frame-cost.md#rejected-approaches) table, the
-  removed code as a patch in `docs/rejected/`. Closed approaches stay closed
-  (below).
-- Verify with the full RNG state, instance IDs, creation and event order,
-  positions and draw order on deterministic replays (`make
-  verify-cross-replay`, `make verify-terrain-ownership`, `make
-  test-world-one-ownership`), plus the native pixel oracles when
-  presentation changes.
-- Delete your own traces once their numbers are in a commit (a 100-field
-  capture is about 500 MB).
-
-**Baseline on the target**
-
-The initial fall (updates 1–164, no input) presents in 164 fields with no
-missed field (2.12.2026; its former overruns at 136 and 163, 21.2 and
-28.7 ms, are gone). Quiet updates
-cost 5–6 ms, the row-painting updates about 11 ms. `profile.sh quiet-fall`
-fails on any more than 164 fields; judge smaller changes by work cycles from
-`profile.sh quiet-window` (`--work-summary`, baseline
-`docs/amiga-quiet-work-baseline-a1200-4m.json`), with `quiet-state`
-(`docs/amiga-quiet-states.txt`) guarding behaviour.
-
-The normal run: `CENSUS=1 CENSUS_UPDATES=8192 ROUTE=world-one
-ROUTE_END_TICK=8100 bash amiga/profile.sh route` (the
-[census](amiga-profiling.md#per-update-work-census) of the host route
-`world-one`: boot, the garden, normal mode 1-1 to 1-3 with shops, side
-rooms, time-stop and the clear and upgrade screens, stopped at tick 8100
-just before the hand-off to area 2; W1.21 covers running it to the end).
-Measured at `6095f6cf` on 26.11.2026: 8,963 updates, the ring holding the
-last 8,192 (the first 771, all front end, overwritten). Frames count
-gameplay updates from the start of the run.
-
-| Updates | Count | Work mean ms | Worst ms (frame) | Over 20 ms | Excess s |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| Gameplay 1-1 | 2,226 | 21.6 | 57.7 (1569) | 1,069 | 9.7 |
-| Gameplay 1-2 | 2,692 | 33.4 | 83.9 (3662) | 2,428 | 36.5 |
-| Gameplay 1-3 | 1,536 | 42.1 | 338.5 (6847) | 1,501 | 34.0 |
-| Side-room camera | 816 | 47.6 | 437.4 (5796) | 776 | 22.7 |
-| Room speed below 60 | 405 | 44.5 | 313.5 (6692) | 405 | 9.9 |
-| Clear and upgrade overlays | 424 | 5.1 | 107.8 (5974) | 9 | 0.2 |
-| Front end (last 87) | 87 | 1.3 | 14.7 | 0 | 0 |
-
-All gameplay: 6,454 updates, mean 31.4 ms, median 30.6 ms, 23% within
-20 ms, 55% at 20–40 ms; its mean span is 33.5 ms, about 30 updates a
-second. Handoffs: style select to 1-1 1,406 ms, 1-1 to 1-2 1,116 ms, 1-2
-to 1-3 1,091 ms (splash and menu fell outside the ring).
-
-The gameplay floor still rises within each level. The cheapest update of
-each 200-update stretch goes from 4 ms to 12–29 ms through 1-1, from 16 ms
-to 20–34 ms through 1-2, and from 17 ms to 24–42 ms through 1-3; the medians
-go from 7 to 22–37, 20 to 31–47 and 23 to 33–58 ms. Each level change
-resets it.
-
-**Owners (W3.7, 27.11.2026).** The floor does not rise from accumulated
-objects: each level's later stretches carry more per-update owners at
-once (gem high from mid 1-1 onwards, corpses, jellies and red balls,
-torches, time shards in side rooms). `CENSUS_PARTS=1` with the normal-run
-census above splits the gameplay class (mean 31.9 ms, excess 82.5 s) by
-loop stage, mean ms / share of excess: step 13.2 / 34.2 s, BOBs 5.2 /
-14.1, effect composition 3.0 / 8.5, HUD 3.0 / 7.9 (almost all the gem
-streak block), collect 2.0 / 5.6, overlays 1.3 / 3.2, rows 1.0 / 2.1,
-assign 0.8 / 2.1; the side-room camera and slowdown classes rank the
-same. Eight route traces at typical over-budget updates (800, 2019, 3442,
-4431, 5228, 6649, 7236, 7528) give, per update: `GameplayWorld::step`
-15.0 ms (steering 1.8: jelly steer, red ball, steering draw's binary64;
-enemy room effects 1.7: bats, walkers, frogs; time shards 1.6, nearly all
-their `sParentSolid` meetings; player 1.1; gem-high afterimages 0.9, all
-RNG draws; enemy alarms 0.8; corpses 0.7; currency collection 0.4; a long
-tail under 0.3), BOBs 6.3 (the CPU word compositor 2.7 at about 3,100
-cycles a BOB, 35 BOBs at the 1-3 combo reward), composition 3.9 (corpses
-on the surface 2.0 at 5228, shade subtraction), the streak block 2.9
-(4.4 whenever gem high shows), collect 2.4 (torch fire 0.4). Compiling
-`AmigaRenderer.c` at -O2 did not help (BOBs at 7236 13.3 → 15.4 ms).
-
-**Items**
-
-12. **W3.12 Gameplay owners in census order.** Where an update's time goes
-    now (spray route, the first side room and 690–699):
-    - `GameplayWorld::step`, 16.1 ms at spray 690–699, spread thin: the
-      per-enemy step 2.0 ms (bat, snail and crawler behaviour), jelly
-      steering 2.0, debris 1.2, the ranged bullet 1.1, casings 0.9, alarms
-      0.9, corpses 0.8, smoke against walls 0.7, the player 0.7, steering
-      contacts 0.6. Debris, jelly and corpse steps are mostly their terrain
-      queries.
-    - Effect composition: designed and worked through in W3.28 (closed
-      3.12.2026, [evidence](amiga-frame-cost.md#effect-composition-w328));
-      what is left of it is in W3.22 and W3.14.
-    - Actor drawing, about 9 ms in the side room (CPU-drawn assets 5.1 ms,
-      bordered glyphs 1.6 ms), the time-field overlay about 3 ms, terrain
-      rows 2.4 ms, collection 1.7 ms.
-    - Laser shot updates: 54-102 ms on world-one after the column scan
-      (3.12.2026, [evidence](amiga-frame-cost.md#laser-column-scan-w312)),
-      96 shots, the worst gameplay update (128.9 ms at 6778) and most of
-      the 11 non-handoff updates over 100 ms. The rest of the shot is not
-      yet traced: `ROUTE_TRACE=N` gives update N the previous update's
-      input, so a single-update fire press is not captured; with
-      `ROUTE_TRACE=N+1` the shot is the partial first frame and
-      `--partial-frame=N` attributes only its drawing (3582: the ammo HUD
-      redraw 11.0 ms, BOBs 8.6, the streak 3.7). The census puts the step
-      part at 35.4 ms over the shot updates (about 15 ms otherwise). The
-      bounds of the actors near the column computed once per step were
-      rejected (one attempt; [rejected approaches](amiga-frame-cost.md#rejected-approaches)).
-    - The ammo gauge's refill animation: about 250 world-one redraws
-      while the rows animate, which the factored path refuses (it needs
-      each segment's rows uniform) and the generic compositor paints at
-      about 12 ms ([evidence](amiga-frame-cost.md#ammo-hud-two-digit-sides-w312)).
-    - The work W1 added, to measure when its workload is profiled: Hot
-      Casing against every active enemy; Heart Balloon's string climb (up to
-      21 point tests, five binary64 divisions) and enemy test; the blast and
-      drone steps and the unowned enemy step order's insertion pass; the
-      laser's up to 96 trail BOBs; every shot's RNG draws; the
-      eyefish's wall tests and the neon ball's enemy test; gem high's
-      afterimages, streak block, `currencyText` and the Timer's HUD rows;
-      up to 16 corpses with their `TimeStopBound` and wall queries; the 1-HP
-      flicker; shop speech glyphs.
-13. **W3.13 Scene handoffs,** judged by total latency through the first
-    interactive frame and by visible stalls. Level transitions are done at
-    576 ms of work and 624 ms latency (decided 4.12.2026: no further work,
-    [evidence](amiga-frame-cost.md#retained-actor-frames-w313)). Left, not
-    needed for 0.4: gameplay entry (778 ms of work, 805 ms latency on
-    3.12.2026), shop re-entry, the clear and upgrade screens, results and
-    Retry. Measure the last style frame and the first gameplay frame
-    together (`profile.sh entry`); the remaining synchronous work includes
-    the initial terrain raster and backing and HUD setup. Move immutable
-    preparation out of confirmation without moving RNG draws or
-    source-visible Create effects ahead of it. Level re-entry: reduce the
-    mutable room-layer reset and publication (`PROBES=1 bash
-    amiga/profile.sh shop`), keeping `REFERENCE_ROOM_PREPARE=1` as the
-    oracle. `profile.sh transition` is stale (its probes build never
-    reaches the bounded profile); trace the handoff update from the route
-    instead. Relocated copy work is not eliminated work.
-14. **W3.14 The other workloads,** each a separate census once the normal
-    run meets its target:
-    - hard mode (`ROUTE=hard-mode-death`, to its death in 1-3 and the
-      results): on 1.12.2026, gameplay 6,582 updates at a mean of 37.3 ms
-      (5,770 over 20 ms), the side-room camera 1,090 at 46.9 ms. Its up to
-      16 corpses at about 6,000 cycles each (W3.28) can own about 7 ms:
-      there the retained corpse layer (approved 27.11.2026) may pay;
-    - the upgrade routes that add per-update work (`UPGRADE_ROUTES`: Hot
-      Casing `upgrade-8-v166`, Heart Balloon `upgrade-15-v40`, Gunpowder and
-      Drone `upgrade-5-9-v113`, Rocket Jump `upgrade-0-18-v196`, the laser
-      `upgrade-12-v32`). `upgrade-12-v32` never gets Laser Sight (it is
-      not offered); `upgrade-12-v17` takes it at the first clear, but has
-      no pinned sound summary yet. After its candidate filter (4.12.2026,
-      [evidence](amiga-frame-cost.md#laser-sight-candidates-w314)) the
-      sight still costs about 3.3 ms of collect and 1.8 ms of line draw
-      an update;
-    - side rooms: the spray route reaches the first side room's time-stop
-      field (875–1009); still to cover are a torch room and gem high with a
-      `gemChunk`'s gems on screen. Room speed 30 makes 25 updates per second
-      correct there. The effect surface keeps one word span per row, so
-      torches on both walls at one height publish and clear the full width
-      between them; measure that before proposing two spans per row;
-    - the garden gun (`tools/verify-garden-native.py`): after W1.16 four
-      active updates still miss 20 ms (around frame 117, shooting with
-      "EMPTY!" and casings on screen: BOBs, player, casings and the
-      grass records lead);
-    - a dense-encounter tape, the contact tape (`profile.sh fps`) and the
-      shop tape (`profile.sh shop`). Without the deleted host reference
-      both run natively and stop later: `verify-contact-profile` runs the
-      whole tape but misses its pinned 132-terrain-birth burst at update
-      1689 (the native peak is 113 walls at 735; review and re-pin), and
-      `verify-natural-exit` (which `generate-shop-profile` needs) reaches
-      level 2 on seed 4 and fails "ordinary input reaches the generated
-      second-level shop" at update 1499. Check the overflow witness too.
-16. **W3.16 AGA fetch mode, as an optional fast path.** The game must keep
-    working on ECS, so this is a second display setup chosen at start when
-    the chipset is AGA (`GfxBase` `ChipRevBits0`), with today's FMODE 0
-    display the default and the fallback. The framework's `setPlayfield`
-    has an FMODE 3 branch, but `AmigaHardware::hasAGAChipSet` is never set
-    and the game drives its own copper lists, so nothing uses it. The
-    blitter is busy only 4.3 ms per gameplay update ([W3.28](amiga-frame-cost.md#effect-composition-w328)), so the gain to
-    look for is the CPU's Chip access (BOB, HUD and row writes): 64-bit
-    bitplane fetches use a quarter of the bus slots and leave the rest to
-    the CPU and blitter. Keep 16-pixel sprites (FMODE bits 2–3 zero) so the
-    offline sprite streams stay valid. Bitplane pointers and modulos must be
-    64-bit aligned, so the 352-pixel fetch with its two-byte inset becomes a
-    384-pixel fetch cropped by DIW; the 48-byte rows keep the PF1 ring
-    aligned. First question: can a fetch window that meets FMODE 3's DDF
-    rounding keep all eight sprite channels (today DDFSTRT `$38` keeps
-    channel 7)? Work it out from the AGA documentation, then show every
-    channel at both display edges in the emulator; if a channel is lost,
-    stop. Then check that the profiling emulator times AGA DMA
-    cycle-exactly, and compare constant fire and the normal run (mean,
-    fields, worst update, blitter waits). Keep it only if it is faster and
-    the ECS path still passes the display checks on an ECS machine preset.
-22. **W3.22 Hand tuning (approved 27.11.2026),** once the algorithmic
-    items are done: every hot spot, the working rules' 1 ms and 3 ms limits
-    lifted. First the BOB word compositor (`drawAssetNormal`, about 3,100
-    cycles a BOB, 6.3 ms at the pooled over-budget updates). Once a gem BOB
-    costs clearly less than its one-blit stamp (about 4,700 cycles), retry
-    W3.28's gems below the controller surface from its rejected patch; a
-    second rejection closes it. Also the effect blit issue path
-    (`processBlitterQueue` 2.8–3.1 ms per heavy update, about 1,800 cycles a
-    blit with its queue copy and interrupt) and the core stamp's per-row
-    bounds. And the shop menu's cursor-wobble updates, 80-91 ms
-    (world-one 4608-4622, 4714-4719, 4767-4774, 6824-6831, 6923-6928,
-    6976-6990; W3.12 closed them after two rejected attempts): on update
-    4719 the box asset 14.7 ms, the scratch copies 14.2, the outlined text
-    9.1, the price digits 3.9.
-    And the time shards leaving a side room (world-one 1481-1484, 19
-    shards; W3.27 folded here 3.12.2026, every candidate under 1 ms): the
-    shard Step 4.05 ms an update (the particle's arithmetic 1.7, the
-    meeting and region lambdas 1.98 of which `solidContact` 1.15 for 18 box
-    queries and the mask bounds 0.48, the slot loop 0.27), the alarms 0.52,
-    the collection (`drawCompactRoomEffects`) 1.17 and the draw
-    (`amigaRendererDrawWordRows`, 1,139 cycles a shard) 1.52. Candidates:
-    the mask edges inline in the box and meeting (about 0.4 ms), one
-    world-owned Step pass without the callback lambdas (about 0.5 ms), the
-    extra-contact list skipped when the box's rows hold no record (about
-    0.15 ms) and the collection emitting straight from the shard store
-    with the frame prepared once (about 0.6 ms). The other owners of these
-    updates are the gem-high streak (`redrawStreak` 3.3 ms), its
-    afterimages (`drawCompactAfterImages` 1.86 ms, 1.76 of it RNG) and the
-    doorway field's outlines.
-    And the RNG's empty-ring path: over-budget updates never reach the
-    overlapped wait that prepares `GameMakerRandom`'s lookahead, so every
-    draw takes `nextU32Unprepared`, a one-word `refill` and
-    `consumeLookahead`, about 975 cycles a draw of which the WELL512 step is
-    about 240. RNG self time is 2.9 ms an update at world-one 5995-5997
-    (about 42 draws) and 1.7 ms at 1481-1484; refilling a batch when the
-    ring is empty (the same stream, since the ring only runs ahead) would
-    leave about a third.
-18. **W3.18 Re-audit and lock in.** Repeat the census on the target, with
-    every active-gameplay update within 20 ms. Commit the results to the
-    audit, and turn the cadences into regression ceilings: the quiet fall
-    at 164 fields, and a ceiling for the world-one route. Check that the
-    shipping footprint still fits the target.
-19. **W3.19 Close W3:** remove this section, moving its working rules and
-    closed approaches to section 5.
-
-**Closed approaches (do not retry)**
-
-Measured and rejected; the evidence is in the audit, `docs/rejected/` and
-the git log.
-
-- Terrain: shared intrusive room and lifetime descriptors, accessor tuning,
-  another room-animation skip projection; the sparse-change room owner,
-  room-state packing and sparse lists; initial-state, recipe-cache,
-  cross-row grouping and observed-room reconstruction; the persistent
-  multi-row identity replacement; hoisted metadata or layer admission
-  caches; standalone registration-owner replacements and registry
-  encodings; fresh-cell default preinitialisation and copy loops;
-  immutable-row and copy-on-write spatial encodings. The source-record
-  owner replaced the per-span structures behind one record per segment; do
-  not reintroduce per-span terrain structures on the generated path.
-- Row painting: the prepared pattern rows and paint-ahead (former section 0
-  C) and the fixed-frame-work candidate (former D) were retired on
-  26.11.2026: the target already met their goals, and on the routes the
-  rows candidate saved about 1% of fields while making 27–48 updates
-  1–3 ms worse.
-- Effect composition: deferring per-stamp row extents into merged bands;
-  the two rejected effect layouts (a new proposal must remove their
-  exact-query or CPU source/mask-extraction cost); the delta-register stamp
-  batch; offline shifted CPU stamps into the retained raster; both
-  row-debt representations (disjoint ranges, shared word coverage with
-  cached footprints); small sprite assignment and gem-position helpers.
-- Quiet frames: enemy alarm-order variants, roster insertion, pinning,
-  snapshot caching, merge loops, negative counter dispatch, the borrowed
-  Step snapshot and generic temporary alarm-array layouts.
-- HUD: the gem-high streak block's cached base with a delta publish and
-  its direct per-word publish (W3.7, two attempts; the accepted third,
-  since 3.12.2026, recomposes only the boxes of the pieces that change).
-- Drawing: converting to fixed point only at the drawFx placement
-  boundary (cost as much as it saved); the two-word asset path (0.07 ms).
-- The ammo gauge's runtime classifiers; bounded clean-style raster
-  preparation and row-budget, scheduling, gather-loop or encoding sweeps
-  for the gameplay entry; mutation-owned occupancy row extents for level
-  re-entry.
 
 ## 1. Finish live skeleton and bone integration
 
@@ -932,14 +623,237 @@ ports does not count as parity with the original.
 
 Reference: [upgrade IDs and source entry points](upgrade-coverage.md).
 
-## 5. Meet the Amiga frame budget beyond world 1
+## 5. Meet the Amiga frame budget
 
-**Parked: world 2.** World 1's performance work is W3, with its working
-rules, target and closed approaches; apply them to each later area. The
-earlier A500 items (generation bursts at 701 and 844, the contact damage
-number, combat composition, quiet frames, the ammo gauge and the other
-scenes) were folded into W3 or retired with their measurements in the
-[frame-cost audit](amiga-frame-cost.md).
+The target: every gameplay update within 20 ms of work on the A1200 with
+4 MB Fast RAM (`MACHINE=a1200-4m`). Code, BSS and CPU-side data run from
+Fast. Only DMA data shares the Chip bus with display, blitter and audio
+DMA, so CPU writes into Chip (row painting, HUD and plane publication) gain
+far less from the faster CPU than computation does. Scene handoffs are
+judged by overall transition latency and visible stalls, not a per-update
+limit. The updates the original slows on purpose are transitions, not frame
+cost: `fxTimeChange` (two fields per update at room speed 30, plus a 30 ms
+sleep), `momentDelay` (30 for one update) and player damage (40 for 40
+updates). The [frame-cost audit](amiga-frame-cost.md) holds the evidence;
+its A500 sections are relative evidence only.
+
+**World 1 at the close of W3 (4.12.2026, `31723491`).** W3 stopped short
+of the target by decision (3.12.2026): the remaining owners are small, and
+world 2 changes much of the code they sit in. The normal run's census
+(`CENSUS=1 CENSUS_PARTS=1 CENSUS_UPDATES=8192 ROUTE=world-one
+ROUTE_END_TICK=8100 bash amiga/profile.sh route`, the
+[census](amiga-profiling.md#per-update-work-census) of the host route
+`world-one`: boot, the garden, normal mode 1-1 to 1-3 with shops, side
+rooms, time-stop and the clear and upgrade screens):
+
+| Updates | Count | Work mean ms | Worst ms (frame) | Over 20 ms |
+| --- | ---: | ---: | ---: | ---: |
+| Gameplay 1-1 | 2,115 | 25.8 | 83.0 (712) | 1,363 |
+| Gameplay 1-2 | 1,919 | 34.2 | 126.7 (4562) | 1,690 |
+| Gameplay 1-3 | 2,243 | 34.6 | 135.5 (6778) | 2,006 |
+| Side-room camera | 1,051 | 44.4 | 110.6 (6170) | 987 |
+| Room speed below 60 | 347 | 41.4 | 97.6 (7279) | 328 |
+| Clear and upgrade overlays | 424 | 8.7 | 145.9 (2561) | 10 |
+
+All gameplay: 6,277 updates, mean 31.5 ms, median 31.6 ms, 19% within
+20 ms. Handoffs: style select to 1-1 805 ms latency (774 ms of work), 1-1
+to 1-2 651 ms, 1-2 to 1-3 632 ms. The initial fall (updates 1–164, no
+input) presents in 164 fields with no missed field; quiet updates cost
+5–6 ms, the row-painting updates about 11 ms. `profile.sh quiet-fall`
+fails on any more than 164 fields; judge smaller changes by work cycles
+from `profile.sh quiet-window` (`--work-summary`, baseline
+`docs/amiga-quiet-work-baseline-a1200-4m.json`), with `quiet-state`
+(`docs/amiga-quiet-states.txt`) guarding behaviour.
+
+**Working rules**
+
+- Before writing code, state the removed work and the expected saving from
+  the profile, in the commit message.
+- Compare the same deterministic workload on the target, including its worst
+  update. Trace only the affected updates, starting a capture one update
+  early, and re-check a surprising number with a short capture before
+  quoting it. Use the shortest workload that shows the owner.
+- No tuning of code under 1 ms in the updates it runs in (loop rewrites,
+  types, unrolling, inline assembly, compiler flags, helper substitutions).
+  Take an owner only with at least 3 ms in a budget update. Both limits
+  hold until the algorithmic items are done; hand tuning of the hot spots
+  is then the hand-tuning item below (approved 27.11.2026).
+- Accept when the targeted cost falls, no worst update gets slower by more
+  than 0.5 ms and no mean the change runs in gets worse; another update may
+  rise by about 1 ms when the change saves several times that elsewhere
+  (report it). Untouched updates move by up to 0.5 ms between builds.
+- An accepted change is the default in its commit, with the replaced path
+  kept only as a `REFERENCE_*` oracle. No experiment flags, mode numbers or
+  parallel candidates in the tree.
+- Two rejected attempts end an item: one row each in the audit's
+  [rejected approaches](amiga-frame-cost.md#rejected-approaches) table, the
+  removed code as a patch in `docs/rejected/`. Closed approaches stay closed
+  (below).
+- Verify with the full RNG state, instance IDs, creation and event order,
+  positions and draw order on deterministic replays (`make
+  verify-cross-replay`, `make verify-terrain-ownership`, `make
+  test-world-one-ownership`), plus the native pixel oracles when
+  presentation changes.
+- Delete your own traces once their numbers are in a commit (a 100-field
+  capture is about 500 MB).
+
+**Owners left by world 1** (numbered as in W3; take them when a world-2
+census shows them, after the algorithmic work there):
+
+12. **W3.12 Gameplay owners in census order.** Where an update's time goes
+    now (spray route, the first side room and 690–699):
+    - `GameplayWorld::step`, 16.1 ms at spray 690–699, spread thin: the
+      per-enemy step 2.0 ms (bat, snail and crawler behaviour), jelly
+      steering 2.0, debris 1.2, the ranged bullet 1.1, casings 0.9, alarms
+      0.9, corpses 0.8, smoke against walls 0.7, the player 0.7, steering
+      contacts 0.6. Debris, jelly and corpse steps are mostly their terrain
+      queries.
+    - Effect composition: designed and worked through in W3.28 (closed
+      3.12.2026, [evidence](amiga-frame-cost.md#effect-composition-w328));
+      what is left of it is in W3.22 and W3.14.
+    - Actor drawing, about 9 ms in the side room (CPU-drawn assets 5.1 ms,
+      bordered glyphs 1.6 ms), the time-field overlay about 3 ms, terrain
+      rows 2.4 ms, collection 1.7 ms.
+    - Laser shot updates: 54-102 ms on world-one after the column scan
+      (3.12.2026, [evidence](amiga-frame-cost.md#laser-column-scan-w312)),
+      96 shots, the worst gameplay update (128.9 ms at 6778) and most of
+      the 11 non-handoff updates over 100 ms. The rest of the shot is not
+      yet traced: `ROUTE_TRACE=N` gives update N the previous update's
+      input, so a single-update fire press is not captured; with
+      `ROUTE_TRACE=N+1` the shot is the partial first frame and
+      `--partial-frame=N` attributes only its drawing (3582: the ammo HUD
+      redraw 11.0 ms, BOBs 8.6, the streak 3.7). The census puts the step
+      part at 35.4 ms over the shot updates (about 15 ms otherwise). The
+      bounds of the actors near the column computed once per step were
+      rejected (one attempt; [rejected approaches](amiga-frame-cost.md#rejected-approaches)).
+    - The ammo gauge's refill animation: about 250 world-one redraws
+      while the rows animate, which the factored path refuses (it needs
+      each segment's rows uniform) and the generic compositor paints at
+      about 12 ms ([evidence](amiga-frame-cost.md#ammo-hud-two-digit-sides-w312)).
+    - The work W1 added, to measure when its workload is profiled: Hot
+      Casing against every active enemy; Heart Balloon's string climb (up to
+      21 point tests, five binary64 divisions) and enemy test; the blast and
+      drone steps and the unowned enemy step order's insertion pass; the
+      laser's up to 96 trail BOBs; every shot's RNG draws; the
+      eyefish's wall tests and the neon ball's enemy test; gem high's
+      afterimages, streak block, `currencyText` and the Timer's HUD rows;
+      up to 16 corpses with their `TimeStopBound` and wall queries; the 1-HP
+      flicker; shop speech glyphs.
+13. **W3.13 Scene handoffs,** judged by total latency through the first
+    interactive frame and by visible stalls. Level transitions are done at
+    576 ms of work and 624 ms latency (decided 4.12.2026: no further work,
+    [evidence](amiga-frame-cost.md#retained-actor-frames-w313)). Left, not
+    needed for 0.4: gameplay entry (778 ms of work, 805 ms latency on
+    3.12.2026), shop re-entry, the clear and upgrade screens, results and
+    Retry. Measure the last style frame and the first gameplay frame
+    together (`profile.sh entry`); the remaining synchronous work includes
+    the initial terrain raster and backing and HUD setup. Move immutable
+    preparation out of confirmation without moving RNG draws or
+    source-visible Create effects ahead of it. Level re-entry: reduce the
+    mutable room-layer reset and publication (`PROBES=1 bash
+    amiga/profile.sh shop`), keeping `REFERENCE_ROOM_PREPARE=1` as the
+    oracle. `profile.sh transition` is stale (its probes build never
+    reaches the bounded profile); trace the handoff update from the route
+    instead. Relocated copy work is not eliminated work.
+14. **W3.14 The other workloads,** each a separate census once the normal
+    run meets its target:
+    - hard mode (`ROUTE=hard-mode-death`, to its death in 1-3 and the
+      results): on 1.12.2026, gameplay 6,582 updates at a mean of 37.3 ms
+      (5,770 over 20 ms), the side-room camera 1,090 at 46.9 ms. Its up to
+      16 corpses at about 6,000 cycles each (W3.28) can own about 7 ms:
+      there the retained corpse layer (approved 27.11.2026) may pay;
+    - the upgrade routes that add per-update work (`UPGRADE_ROUTES`: Hot
+      Casing `upgrade-8-v166`, Heart Balloon `upgrade-15-v40`, Gunpowder and
+      Drone `upgrade-5-9-v113`, Rocket Jump `upgrade-0-18-v196`, the laser
+      `upgrade-12-v32`). `upgrade-12-v32` never gets Laser Sight (it is
+      not offered); `upgrade-12-v17` takes it at the first clear, but has
+      no pinned sound summary yet. After its candidate filter (4.12.2026,
+      [evidence](amiga-frame-cost.md#laser-sight-candidates-w314)) the
+      sight still costs about 3.3 ms of collect and 1.8 ms of line draw
+      an update;
+    - side rooms: the spray route reaches the first side room's time-stop
+      field (875–1009); still to cover are a torch room and gem high with a
+      `gemChunk`'s gems on screen. Room speed 30 makes 25 updates per second
+      correct there. The effect surface keeps one word span per row, so
+      torches on both walls at one height publish and clear the full width
+      between them; measure that before proposing two spans per row;
+    - the garden gun (`tools/verify-garden-native.py`): after W1.16 four
+      active updates still miss 20 ms (around frame 117, shooting with
+      "EMPTY!" and casings on screen: BOBs, player, casings and the
+      grass records lead);
+    - a dense-encounter tape, the contact tape (`profile.sh fps`) and the
+      shop tape (`profile.sh shop`). Without the deleted host reference
+      both run natively and stop later: `verify-contact-profile` runs the
+      whole tape but misses its pinned 132-terrain-birth burst at update
+      1689 (the native peak is 113 walls at 735; review and re-pin), and
+      `verify-natural-exit` (which `generate-shop-profile` needs) reaches
+      level 2 on seed 4 and fails "ordinary input reaches the generated
+      second-level shop" at update 1499. Check the overflow witness too.
+16. **W3.16 AGA fetch mode, as an optional fast path.** The game must keep
+    working on ECS, so this is a second display setup chosen at start when
+    the chipset is AGA (`GfxBase` `ChipRevBits0`), with today's FMODE 0
+    display the default and the fallback. The framework's `setPlayfield`
+    has an FMODE 3 branch, but `AmigaHardware::hasAGAChipSet` is never set
+    and the game drives its own copper lists, so nothing uses it. The
+    blitter is busy only 4.3 ms per gameplay update ([W3.28](amiga-frame-cost.md#effect-composition-w328)), so the gain to
+    look for is the CPU's Chip access (BOB, HUD and row writes): 64-bit
+    bitplane fetches use a quarter of the bus slots and leave the rest to
+    the CPU and blitter. Keep 16-pixel sprites (FMODE bits 2–3 zero) so the
+    offline sprite streams stay valid. Bitplane pointers and modulos must be
+    64-bit aligned, so the 352-pixel fetch with its two-byte inset becomes a
+    384-pixel fetch cropped by DIW; the 48-byte rows keep the PF1 ring
+    aligned. First question: can a fetch window that meets FMODE 3's DDF
+    rounding keep all eight sprite channels (today DDFSTRT `$38` keeps
+    channel 7)? Work it out from the AGA documentation, then show every
+    channel at both display edges in the emulator; if a channel is lost,
+    stop. Then check that the profiling emulator times AGA DMA
+    cycle-exactly, and compare constant fire and the normal run (mean,
+    fields, worst update, blitter waits). Keep it only if it is faster and
+    the ECS path still passes the display checks on an ECS machine preset.
+22. **W3.22 Hand tuning (approved 27.11.2026),** once the algorithmic
+    items are done: every hot spot, the working rules' 1 ms and 3 ms limits
+    lifted. First the BOB word compositor (`drawAssetNormal`, about 3,100
+    cycles a BOB, 6.3 ms at the pooled over-budget updates). Once a gem BOB
+    costs clearly less than its one-blit stamp (about 4,700 cycles), retry
+    W3.28's gems below the controller surface from its rejected patch; a
+    second rejection closes it. Also the effect blit issue path
+    (`processBlitterQueue` 2.8–3.1 ms per heavy update, about 1,800 cycles a
+    blit with its queue copy and interrupt) and the core stamp's per-row
+    bounds. And the shop menu's cursor-wobble updates, 80-91 ms
+    (world-one 4608-4622, 4714-4719, 4767-4774, 6824-6831, 6923-6928,
+    6976-6990; W3.12 closed them after two rejected attempts): on update
+    4719 the box asset 14.7 ms, the scratch copies 14.2, the outlined text
+    9.1, the price digits 3.9.
+    And the time shards leaving a side room (world-one 1481-1484, 19
+    shards; W3.27 folded here 3.12.2026, every candidate under 1 ms): the
+    shard Step 4.05 ms an update (the particle's arithmetic 1.7, the
+    meeting and region lambdas 1.98 of which `solidContact` 1.15 for 18 box
+    queries and the mask bounds 0.48, the slot loop 0.27), the alarms 0.52,
+    the collection (`drawCompactRoomEffects`) 1.17 and the draw
+    (`amigaRendererDrawWordRows`, 1,139 cycles a shard) 1.52. Candidates:
+    the mask edges inline in the box and meeting (about 0.4 ms), one
+    world-owned Step pass without the callback lambdas (about 0.5 ms), the
+    extra-contact list skipped when the box's rows hold no record (about
+    0.15 ms) and the collection emitting straight from the shard store
+    with the frame prepared once (about 0.6 ms). The other owners of these
+    updates are the gem-high streak (`redrawStreak` 3.3 ms), its
+    afterimages (`drawCompactAfterImages` 1.86 ms, 1.76 of it RNG) and the
+    doorway field's outlines.
+    And the RNG's empty-ring path: over-budget updates never reach the
+    overlapped wait that prepares `GameMakerRandom`'s lookahead, so every
+    draw takes `nextU32Unprepared`, a one-word `refill` and
+    `consumeLookahead`, about 975 cycles a draw of which the WELL512 step is
+    about 240. RNG self time is 2.9 ms an update at world-one 5995-5997
+    (about 42 draws) and 1.7 ms at 1481-1484; refilling a batch when the
+    ring is empty (the same stream, since the ring only runs ahead) would
+    leave about a third.
+18. **W3.18 Re-audit and lock in,** once a world meets the target: repeat
+    its census with every active-gameplay update within 20 ms, commit the
+    results to the audit, and turn the cadences into regression ceilings
+    (the quiet fall at 164 fields, a ceiling for each world's route).
+    Check that the shipping footprint still fits the target.
+
+**Each later area**
 
 - **Keep native ownership sufficient.** Native ownership rejects every
   collision query and wall End Step. When an original query or wall event
@@ -976,6 +890,45 @@ scenes) were folded into W3 or retired with their measurements in the
   census before claiming the budget. Particle-heavy coverage depends on the
   destruction and effect integration in section 1; manually emitted
   fixtures or a bullet-only census do not prove it.
+
+**Closed approaches (do not retry)**
+
+Measured and rejected; the evidence is in the audit, `docs/rejected/` and
+the git log.
+
+- Terrain: shared intrusive room and lifetime descriptors, accessor tuning,
+  another room-animation skip projection; the sparse-change room owner,
+  room-state packing and sparse lists; initial-state, recipe-cache,
+  cross-row grouping and observed-room reconstruction; the persistent
+  multi-row identity replacement; hoisted metadata or layer admission
+  caches; standalone registration-owner replacements and registry
+  encodings; fresh-cell default preinitialisation and copy loops;
+  immutable-row and copy-on-write spatial encodings. The source-record
+  owner replaced the per-span structures behind one record per segment; do
+  not reintroduce per-span terrain structures on the generated path.
+- Row painting: the prepared pattern rows and paint-ahead (former section 0
+  C) and the fixed-frame-work candidate (former D) were retired on
+  26.11.2026: the target already met their goals, and on the routes the
+  rows candidate saved about 1% of fields while making 27–48 updates
+  1–3 ms worse.
+- Effect composition: deferring per-stamp row extents into merged bands;
+  the two rejected effect layouts (a new proposal must remove their
+  exact-query or CPU source/mask-extraction cost); the delta-register stamp
+  batch; offline shifted CPU stamps into the retained raster; both
+  row-debt representations (disjoint ranges, shared word coverage with
+  cached footprints); small sprite assignment and gem-position helpers.
+- Quiet frames: enemy alarm-order variants, roster insertion, pinning,
+  snapshot caching, merge loops, negative counter dispatch, the borrowed
+  Step snapshot and generic temporary alarm-array layouts.
+- HUD: the gem-high streak block's cached base with a delta publish and
+  its direct per-word publish (W3.7, two attempts; the accepted third,
+  since 3.12.2026, recomposes only the boxes of the pieces that change).
+- Drawing: converting to fixed point only at the drawFx placement
+  boundary (cost as much as it saved); the two-word asset path (0.07 ms).
+- The ammo gauge's runtime classifiers; bounded clean-style raster
+  preparation and row-budget, scheduling, gather-loop or encoding sweeps
+  for the gameplay entry; mutation-owned occupancy row extents for level
+  re-entry.
 
 Reference: [profiling procedure](amiga-profiling.md).
 
