@@ -115,3 +115,24 @@ its converter still said 0.2.
 | `Downwell-0.3.lha`, 675,247 bytes | `05f2f265e323a51b0b45b136eb1cdcd7243645312e2316c736573a395bff0237` |
 | `Downwell` (exe) | `16cbe631d6e6321c29947882665dde3fa3a7e7457d580009daea7aff7005601b` |
 | `DownwellInstallData` | `ccdf84784e7279ba655eabcd2304a8eeeb98ffda5fb5c5f17a04d12589d9449f` |
+
+## 0.4
+
+The complete world 1 slice: every world 1 feature (W1 closed 3.12.2026),
+the W3 performance work (faster level handoffs, laser, Laser Sight,
+gem-high bar, effects and ammo gauge), the HUD kept through the clear and
+upgrade screens, and the last W1 effects. The converter no longer reads
+`Downwell.exe` (no STRG section, 21 table sections), so the converted
+data changed: updating from 0.3 needs Replace. Gate: `make release` and
+`make test-installer` on the archive (`--archive`, every mode, both
+starts).
+
+Built by `make release` from `69bcaae2` on 04.12.2026, dated 03.12.2026.
+A first 0.4 archive (SHA-256 `e5770a9c…86dcc9d`), built from `34b885c2`,
+was never published: its ReadMe still called the release an early alpha.
+
+| Artifact | SHA-256 |
+|---|---|
+| `Downwell-0.4.lha`, 686,496 bytes | `a49e18a124bf1717be235720c5bc0da793715f9378b131d21a26fb74a474d55c` |
+| `Downwell` (exe) | `b5d1c8b8efec01c59a4d033802d313de374b019b5be916554918ebd2e9094387` |
+| `DownwellInstallData` | `34e0f495f25bcf30ee261c182478be3946e4c8c53dcbe524f139792d76bf971a` |
