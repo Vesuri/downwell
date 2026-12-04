@@ -103,6 +103,22 @@
 
  History:
  --------
+ version 0.4 (03.12.2026):
+ - Faster: the next level starts in about 0.6 seconds instead of 1.1, and
+   the laser gun, Laser Sight, the gem-high bar, the effects and the ammo
+   gauge take less time.
+ - The HUD stays on screen through the level clear and the upgrade choice,
+   which shows health, ammo, gems and your upgrades as in the original.
+ - Fixed: gaps in the well's edges next to the gem-high bar.
+ - Added the style select's flash, the level-up flash when you choose an
+   upgrade and the skull's smoke when hard mode is turned on.
+ - The clear and upgrade screens keep the player's pose and animation from
+   the end of the level, including the spin's wall pose.
+ - In the garden the moon goes behind the well, and the ammo gauge jiggles
+   as you shoot.
+ - The installer no longer needs Downwell.exe.
+ - When updating from 0.3, choose Replace: the converted data has changed.
+
  version 0.3 (02.12.2026):
  - The pause menu opens and moves its cursor much faster, without its
    screen being drawn piece by piece.

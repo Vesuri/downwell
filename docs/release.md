@@ -7,8 +7,8 @@ X-Wing's (`docs/release.md` there) and Wing Commander 2's, on AmigaXDev's
 `amigaxdev.release`.
 
 - **Version:**
-  - `VERSION` holds `0.3`.
-  - The literal version and date 02.12.2026 appear in `release/Install`'s
+  - `VERSION` holds `0.4`.
+  - The literal version and date 03.12.2026 appear in `release/Install`'s
     `$VER`, in the converter's `$VER` (`tools/install-data/install_config.h`)
     and in the ReadMe's History. The converter reuses `src/core` code, so
     its program changes with most releases even when its output does not. `tools/package_release.py` stamps the
