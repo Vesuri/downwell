@@ -14,6 +14,8 @@ VERSION = 'amiga-scene-admission/v1'
 UPGRADE_PLAYER_IDS = frozenset({1, 3, 15, 20, 27, 31, 37})
 
 GAME_IDS = frozenset({
+    # C1.1 area two's wall tile sprTileCtest (global.levelTile[2]).
+    74,
     0, 1, 3, 12, 15, 27, 31, 37, 51, 76, 84, 85, 91, 92, 96, 101, 102,
     115, 116, 117, 127, 133, 134, 139, 143, 147, 149, 150, 151, 152,
     153, 154, 157, 162, 163, 164, 166, 168, 170, 172, 173, 175, 176,
@@ -203,6 +205,22 @@ BANK_BUDGETS.update({'cavern': 502 * 1024, 'cavern-planes': 197 * 1024})
 # 8,288 bytes: 103,268 -> 111,556, past 108 KiB. The shared Chip region is
 # still sized by the prepared fields (about 146.8 KB), so no Chip is added.
 BANK_BUDGETS.update({'front': 109 * 1024})
+# C1.1 area two's wall tile 74 (26 frames) takes the reference game CPU bank
+# past 513 KiB and its planes past 202 KiB.
+BANK_BUDGETS.update({'game': 518 * 1024, 'game-planes': 205 * 1024})
+
+# C1.1 the catacomb bank, leased instead of the cavern bank in area two:
+# the cavern roots with area two's wall tile 74 for sprTile1 51 and
+# breakablesDebris' sprDebrisWood 116 for sprDebrisRock 115. Area two's own
+# families add their art with their items (C1.2-C1.6).
+CATACOMB_ROOTS = (CAVERN_ROOTS - {51, 115}) | {74, 116}
+CATACOMB_IDS = frozenset(
+    {root + offset for root in CATACOMB_ROOTS for offset in (0, 62000, 63000)} |
+    {65006, 65100, 65101, 65102, 65103, 65104, 65105, 65106, 65107,
+     65108, 65109, 65110, 65111, 65112, 65113, 65123, 65130, 65141, 65142} |
+    {65120 + ord(c) - ord('A') for c in 'ABCEGHILMNOPRSTUY'}) & GAME_IDS
+BANK_BUDGETS.update({'catacomb': BANK_BUDGETS['cavern'],
+                     'catacomb-planes': BANK_BUDGETS['cavern-planes']})
 
 
 def require_budget(bank, size):

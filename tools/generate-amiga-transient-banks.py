@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-VERSION = 'generate-amiga-transient-banks/v8'
+VERSION = 'generate-amiga-transient-banks/v9'
 # Budgets are deliberately not inferred from payload sizes. Growth must be
 # reviewed against scene peak residency, not silently enlarge an allocation.
 # Upgrade owns the living player's DMA poses (16 KiB allowance), allowing the
@@ -18,7 +18,7 @@ VERSION = 'generate-amiga-transient-banks/v8'
 # W1.44's HUD icons (the upgrades' frame 1, 6,540) take the upgrade source
 # (ordinary memory) from 187,708 to 226,256 bytes.
 BANKS = {'results': 28672, 'shop': 16384, 'pause': 12288, 'clear': 224 * 1024,
-         'patterns': 72 * 1024, 'exitmask': 31104, 'selectionmask': 14256,
+         'patterns': 72 * 1024, 'catacombpatterns': 28 * 1024, 'exitmask': 31104, 'selectionmask': 14256,
          'hud': 14976, 'entrymask': 31104, 'terrain': 384 * 1024}
 
 
@@ -27,6 +27,8 @@ def bank_path(name):
         return 'generated/amiga-pattern-terrain.bin'
     if name == 'patterns':
         return 'generated/downwell-builder-patterns.dwbp'
+    if name == 'catacombpatterns':  # C1.1: area two's builder pack
+        return 'generated/downwell-area-two-patterns.dwbp'
     if name in ('exitmask', 'selectionmask', 'entrymask'):
         return f'generated/amiga-game.{name[:-4]}-mask'
     return f'generated/amiga-{name}.dwap'
@@ -47,7 +49,7 @@ def main():
                   f'#define DOWNWELL_{name.upper()}_BANK_BUDGET {budget}u']
         banks[name] = {'bytes': len(payload), 'budget': budget,
                        'owner': ('gameplay' if name in ('entrymask', 'terrain') else
-                                 'terrain-lifetimes' if name == 'patterns' else
+                                 'terrain-lifetimes' if name in ('patterns', 'catacombpatterns') else
                                  'upgrade' if name in ('clear', 'selectionmask') else name),
                        'sha256': hashlib.sha256(payload).hexdigest()}
     manifest = {'tool': VERSION, 'banks': banks,

@@ -21,7 +21,7 @@ int derived_hud_text(Context* c, const Buf* hud, const Buf* game);
 int derived_initial_terrain(Context* c, const u8* phase6);
 /* derived_terrain.c: Downwell.terrain. */
 int derived_pattern_terrain(Context* c, const Buf* game, const Buf* patterns);
-/* derived_planes.c: Downwell.planes, Downwell.cavernplanes. */
+/* derived_planes.c: Downwell.planes, Downwell.cavernplanes, Downwell.catacombplanes. */
 int derived_plane_bank(Context* c, const Buf* pack, const char* name);
 
 #ifdef __cplusplus

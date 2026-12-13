@@ -9,6 +9,8 @@ class AmigaTerrainRaster;
 class AmigaTerrainPainter {
 public:
     static bool bindBatch(const UBYTE* pack, const UBYTE* end, UBYTE* scratch, unsigned bytes);
+    // C1.1: the current area's wall tile sprite (51 in the caverns, 74 in the catacombs).
+    static void setWallSprite(UWORD sprite);
     static bool bindPrepared(const UBYTE* data,unsigned bytes);
     static bool bindPatterns(const UBYTE* data,unsigned bytes);
     static bool borrowPatternRows(AmigaTerrainRaster&,const AmigaTerrainIndex&,

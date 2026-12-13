@@ -92,8 +92,12 @@ index (including duplicate values), all three levels, both hard-mode states,
 both random-threshold outcomes, object IDs/coordinates, emission failures and
 each rejected `spawnChance` write.
 
-This is shared semantic code, **not yet connected to either live generator**.
-`CatacombBuilderDispatch` supplies the concrete WELL operations and retained
+Since C1.1 the live builder (`AreaOneBuilder` with `Setup::area` 2) walks
+each catacomb pattern's source string through `BuilderStringTraversal` and
+this dispatch, on the Amiga from the installed `Downwell.catacombpatterns`
+(DWBP v5). Creates of families the compact world does not run yet are
+counted (`deferredCreates`), not created; their RNG is not drawn until their
+own items land. `CatacombBuilderDispatch` supplies the concrete WELL operations and retained
 `spawnChance` state. `choose` consumes one word modulo the list size, including
 singleton and duplicate lists, following [runner evidence](runner-choose.md).
 `random(5)` uses the binary64 multiply and VM epsilon comparison; it is not an

@@ -36,8 +36,9 @@ do the pause menu (Escape or P) with its confirm, PALETTE, STATS and OPTIONS
 screens, all five styles with their rules, unlocks and the results' unlock
 notice, hard mode's toggle, builder, prices and titles, the Timer option and
 `save.ini` (style, hard mode, palette, timer, records and lifetime gems).
-Each level opens with the objEnterDither (73) entry wipe. After the 1-3 clear the run reaches a deliberate end-of-slice screen at
-CATACOMB-1 without loading area 2.
+Each level opens with the objEnterDither (73) entry wipe. In 0.4 the 1-3 clear
+reached a deliberate end-of-slice screen at CATACOMB-1 without loading area 2;
+since C1.1 it leads on to 2-1, and the end screen follows the 2-3 clear.
 Known approximations: overlapping `moduleText` records never push each other
 down (Collision with `moduleText`), and `moduleText`, `itemNotif`, "EMPTY!" and
 the `levelNumber` letters assume top-left text alignment although the HUD

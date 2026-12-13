@@ -15,7 +15,7 @@ from pathlib import Path
 from PIL import Image
 # This exporter is also loaded by path by the host pixel-oracle tests.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from amiga_scene_contract import GAME_IDS, CAVERN_IDS, UPGRADE_PLAYER_IDS, BANK_BUDGETS, VERSION as SCENE_CONTRACT_VERSION, require_budget
+from amiga_scene_contract import GAME_IDS, CAVERN_IDS, CATACOMB_IDS, UPGRADE_PLAYER_IDS, BANK_BUDGETS, VERSION as SCENE_CONTRACT_VERSION, require_budget
 
 
 MAGIC = b"DWAP"
@@ -102,6 +102,7 @@ SELECTIONS = {
         43: None,    # sprLocked
         44: None,    # sprSelectArrow
         51: None,    # sprTile1
+        74: None,    # sprTileCtest: area two's wall tile (C1.1)
         76: None,    # sprTileSurface
         84: None,    # sprSmoke: all nine source animation frames
         85: None,    # sprFxSmokeball: six bone-impact frames
@@ -644,10 +645,10 @@ def clear_texts(language_path):
     # Source upgrade caps are at most one; Result Draw appends owned+1.
     for upgrade in range(23):
         texts[64600 + upgrade] = texts[64100 + upgrade] + " 2"
-    # Destination preview at the deliberate world-1 slice boundary, not a
-    # fabricated area-2 room or a levelNumber instance running early.
-    texts[64700] = english["area2"].strip() + "-1"
-    texts[64701] = "WORLD 1 COMPLETE\nEND OF SLICE\n\nESC TO QUIT"
+    # Destination preview at the deliberate world-2 slice boundary (C1.1),
+    # not a fabricated area-3 room or a levelNumber instance running early.
+    texts[64700] = english["area3"].strip() + "-1"
+    texts[64701] = "WORLD 2 COMPLETE\nEND OF SLICE\n\nESC TO QUIT"
     return texts
 
 
@@ -1493,7 +1494,7 @@ def main():
                 "sceneAdmissionSha256": hashlib.sha256(
                     Path(__file__).with_name("amiga_scene_contract.py").read_bytes()).hexdigest(),
                 "bankBudgetBytes": BANK_BUDGETS[profile]}
-               if profile in ("game", "boot", "front", "cavern") else {}),
+               if profile in ("game", "boot", "front", "cavern", "catacomb") else {}),
         }, indent=2).encode() + b"\n"
         if args.check:
             require(packing_path.read_bytes() == packing_provenance, "packing provenance differs")
@@ -1506,6 +1507,8 @@ def main():
         data = pack_records(banks["game"])
         cavern = pack_records([r for r in banks["game"] if r[0]["id"] in CAVERN_IDS])
         emit("cavern", args.output.with_name("amiga-cavern.dwap"), cavern)
+        catacomb = pack_records([r for r in banks["game"] if r[0]["id"] in CATACOMB_IDS])
+        emit("catacomb", args.output.with_name("amiga-catacomb.dwap"), catacomb)
         front = pack_records(banks["front"], live_prefix=True)
         live_end = max(r[8] + r[9] for r in
             (RECORD.unpack_from(front, HEADER.size + i * RECORD.size)
@@ -1524,6 +1527,8 @@ def main():
                    f"#define DOWNWELL_GAME_BANK_BYTES {len(data)}UL\n"
                    f"#define DOWNWELL_CAVERN_BANK_BYTES {len(cavern)}UL\n"
                    f"#define DOWNWELL_CAVERN_BANK_BUDGET {BANK_BUDGETS['cavern']}UL\n"
+                   f"#define DOWNWELL_CATACOMB_BANK_BYTES {len(catacomb)}UL\n"
+                   f"#define DOWNWELL_CATACOMB_BANK_BUDGET {BANK_BUDGETS['catacomb']}UL\n"
                    f"#define DOWNWELL_GAME_BANK_BUDGET {BANK_BUDGETS['game']}UL\n"
                    f"#define DOWNWELL_FRONT_BANK_BYTES {len(front)}UL\n"
                    f"#define DOWNWELL_FRONT_LIVE_BYTES {live_end}UL\n"

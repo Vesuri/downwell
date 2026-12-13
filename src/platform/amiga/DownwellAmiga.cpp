@@ -36,6 +36,7 @@ extern "C" { volatile unsigned gDownwellSceneAdmissionFailure; }
 #include "../../../generated/amiga-game-planes.h"
 #endif
 #include "../../../generated/amiga-cavern-planes.h"
+#include "../../../generated/amiga-catacomb-planes.h"
 #ifdef DOWNWELL_INSTALLED_TABLES
 #include "../../../generated/installed/downwell-area-titles.h" // WI.3: bound from Downwell.tables
 #else
@@ -785,6 +786,11 @@ extern "C" __attribute__((noinline, used)) void downwellFrameLoopReady(void) {
 }
 
 extern "C" __attribute__((noinline, used)) void downwellWorldOneComplete(void) {
+    __asm__ volatile("" ::: "memory");
+}
+
+// C1.1: the slice's end screen after 2-3's clear (native checks break here).
+extern "C" __attribute__((noinline, used)) void downwellWorldTwoComplete(void) {
     __asm__ volatile("" ::: "memory");
 }
 
@@ -1597,8 +1603,9 @@ static void prepareTerrainRaster(AmigaRenderer* renderer,
         if (decorations[i].y + 64 > lastY) lastY = decorations[i].y + 64;
     if (lastY > terrainRasterRows) return; // retain the generic compositor
 #if defined(DOWNWELL_TERRAIN_DIRECT)
+    // The prepared initial pixels are room 11 in area one's wall tile 51.
     bool pristine=freshlyLoadedRoom&&runtime&&!runtime->terrainInstances()&&
-        retainedRoom&&room.roomId==11&&!fragmentCount&&!decorationCount&&!terrainTiles.size()&&
+        runtime->runStage().area<=1&&retainedRoom&&room.roomId==11&&!fragmentCount&&!decorationCount&&!terrainTiles.size()&&
         initialTerrain.rows()!=0&&initialTerrain.rows()==unsigned(lastY);
     if(pristine)for(const auto& shop:runtime->shops().instances)if(shop.present)pristine=false;
     if(pristine){
@@ -1886,6 +1893,8 @@ static const DownwellDataFile downwellDataFiles[] = {
 #else
     {AmigaDataFile::cavern, DOWNWELL_CAVERN_BANK_BYTES},
     {AmigaDataFile::cavernPlanes, DOWNWELL_CAVERN_PLANE_BYTES},
+    {AmigaDataFile::catacomb, DOWNWELL_CATACOMB_BANK_BYTES},
+    {AmigaDataFile::catacombPlanes, DOWNWELL_CATACOMB_PLANE_BYTES},
 #endif
     {AmigaDataFile::results, DOWNWELL_RESULTS_BANK_BYTES},
     {AmigaDataFile::shop, DOWNWELL_SHOP_BANK_BYTES},
@@ -1895,6 +1904,7 @@ static const DownwellDataFile downwellDataFiles[] = {
     {AmigaDataFile::exitMask, DOWNWELL_EXITMASK_BANK_BYTES},
     {AmigaDataFile::entryMask, DOWNWELL_ENTRYMASK_BANK_BYTES},
     {AmigaDataFile::patterns, DOWNWELL_PATTERNS_BANK_BYTES},
+    {AmigaDataFile::catacombPatterns, DOWNWELL_CATACOMBPATTERNS_BANK_BYTES},
     {AmigaDataFile::hud, DOWNWELL_HUD_BANK_BYTES},
 #ifdef DOWNWELL_PREPARED_FIELDS
     {AmigaDataFile::fields, downwell::fieldBandBytes},
@@ -2256,21 +2266,45 @@ __attribute__((noinline)) static int runDownwell(void) {
     memcpy(effectStamps,effectStampTable.data+AmigaEffectStampBank::payloadOffset,effectPayloadBytes);
     UBYTE* const shadeChip=memory.assets()+shadeChipOffset;
     downwell::BuilderPatternPack builders(nullptr,0);
-    static_assert(DOWNWELL_PATTERNS_BANK_BYTES<=DOWNWELL_PATTERNS_BANK_BUDGET,
+    static_assert(DOWNWELL_PATTERNS_BANK_BYTES<=DOWNWELL_PATTERNS_BANK_BUDGET&&
+        DOWNWELL_CATACOMBPATTERNS_BANK_BYTES<=DOWNWELL_CATACOMBPATTERNS_BANK_BUDGET,
         "Builder pattern residency budget");
+    // The area a new run's first room belongs to (stage 0 until it loads).
+#ifdef DOWNWELL_START_AREA
+    constexpr int firstRunArea=DOWNWELL_START_AREA;
+#else
+    constexpr int firstRunArea=1;
+#endif
+    const auto entryArea=[&]{const int area=port.runStage().area;return area==0?firstRunArea:area;};
+    // C1.1: each area's builder reads its own pack (area one's prepared
+    // cavern programs, area two's literal catacomb strings). Only one is
+    // resident; an area change swaps it once the old room's terrain, which
+    // borrows its bytes, has retired.
+    int builderArea=0;
     const auto acquireBuilderPatterns=[&](){
-        if(builders.valid())return memory.builderPatterns()!=nullptr;
-        if(!memory.acquireBuilderPatterns(DOWNWELL_PATTERNS_BANK_BYTES))return false;
-        if(platform.loadData(AmigaDataFile::patterns,memory.builderPatterns(),
-                DOWNWELL_PATTERNS_BANK_BYTES)!=LONG(DOWNWELL_PATTERNS_BANK_BYTES)){
+        const int area=entryArea();
+        if(builders.valid()&&builderArea==area)return memory.builderPatterns()!=nullptr;
+        if(builders.valid()){
+            const auto* lifetimes=port.nativeTerrainInstances();
+            if(lifetimes&&lifetimes->size())return false;
+            builders=downwell::BuilderPatternPack(nullptr,0);
+            memory.releaseBuilderPatterns();gDownwellBuilderPatternBytes=0;
+            ++gDownwellBuilderPatternReleases;
+        }
+        const bool catacombs=area==2;
+        const ULONG bytes=catacombs?DOWNWELL_CATACOMBPATTERNS_BANK_BYTES:DOWNWELL_PATTERNS_BANK_BYTES;
+        if(!memory.acquireBuilderPatterns(bytes))return false;
+        if(platform.loadData(catacombs?AmigaDataFile::catacombPatterns:AmigaDataFile::patterns,
+                memory.builderPatterns(),bytes)!=LONG(bytes)){
             memory.releaseBuilderPatterns();return false;
         }
-        builders=downwell::BuilderPatternPack(memory.builderPatterns(),DOWNWELL_PATTERNS_BANK_BYTES);
+        builders=downwell::BuilderPatternPack(memory.builderPatterns(),bytes);
         if(!builders.valid()){
             builders=downwell::BuilderPatternPack(nullptr,0);
             memory.releaseBuilderPatterns();return false;
         }
-        gDownwellBuilderPatternBytes=DOWNWELL_PATTERNS_BANK_BYTES;
+        builderArea=area;
+        gDownwellBuilderPatternBytes=bytes;
         ++gDownwellBuilderPatternLoads;return true;
     };
 #ifdef DOWNWELL_REPLAY_VERIFY
@@ -2483,8 +2517,10 @@ __attribute__((noinline)) static int runDownwell(void) {
 #if defined(DOWNWELL_REPLAY_VERIFY) || defined(DOWNWELL_PLANE_BANK_VERIFY)
     static_assert(DOWNWELL_GAME_BANK_BYTES<=DOWNWELL_GAME_BANK_BUDGET,"Reference art admission budget");
 #else
-    static_assert(DOWNWELL_CAVERN_BANK_BYTES<=DOWNWELL_CAVERN_BANK_BUDGET,"Cavern art admission budget");
+    static_assert(DOWNWELL_CAVERN_BANK_BYTES<=DOWNWELL_CAVERN_BANK_BUDGET&&
+        DOWNWELL_CATACOMB_BANK_BYTES<=DOWNWELL_CATACOMB_BANK_BUDGET,"Area art admission budget");
 #endif
+    int artArea=0;
     gDownwellGameArtExpectedBytes=0;
     const auto releaseTerrainRaster=[&](){
         terrainRaster.releaseStorage();memory.releaseTerrainRaster();
@@ -2563,12 +2599,19 @@ __attribute__((noinline)) static int runDownwell(void) {
         const char* planePath=AmigaDataFile::planes;
         const auto* planeHash=downwellGamePlaneSourceHash;
 #else
-        if(!AmigaGameplayAssetAdmission::production(port.runStage().area))return false;
-        constexpr ULONG cpuBytes=DOWNWELL_CAVERN_BANK_BYTES,planeBytes=DOWNWELL_CAVERN_PLANE_BYTES;
-        const char* cpuPath=AmigaDataFile::cavern;
-        const char* planePath=AmigaDataFile::cavernPlanes;
-        const auto* planeHash=downwellCavernPlaneSourceHash;
+        // C1.1: each area's level dependencies, never the full catalogue.
+        const int area=entryArea();
+        if(!AmigaGameplayAssetAdmission::production(area))return false;
+        const bool catacombs=area==2;
+        const ULONG cpuBytes=catacombs?DOWNWELL_CATACOMB_BANK_BYTES:DOWNWELL_CAVERN_BANK_BYTES;
+        const ULONG planeBytes=catacombs?DOWNWELL_CATACOMB_PLANE_BYTES:DOWNWELL_CAVERN_PLANE_BYTES;
+        const char* cpuPath=catacombs?AmigaDataFile::catacomb:AmigaDataFile::cavern;
+        const char* planePath=catacombs?AmigaDataFile::catacombPlanes:AmigaDataFile::cavernPlanes;
+        const auto* planeHash=catacombs?downwellCatacombPlaneSourceHash:downwellCavernPlaneSourceHash;
+        if(gDownwellGameArtResidentBytes&&artArea!=area)releaseGameplayArt();
+        artArea=area;
 #endif
+        AmigaTerrainPainter::setWallSprite(UWORD(downwell::terrainTileForArea(entryArea())));
         if(gDownwellGameArtResidentBytes)
             return memory.gameAssets()&&activeGamePack&&acquireTerrainRaster()&&acquireFieldColumns();
         gamePackBytes=planeBytes;
@@ -3672,6 +3715,26 @@ __attribute__((noinline)) static int runDownwell(void) {
                     // the cavern atlas; the run bank follows the atlas.
                     soundBanks.scene(downwell::AmigaSoundBanks::none);
                     if(!prepareInitialGameplay()){exitCode=downwellGameplayFailed(__LINE__);break;}
+#ifdef DOWNWELL_START_AREA
+                    // Debug START_AREA: discard the first boot's 1-1 as Retry
+                    // does, once it has loaded and before any art loads, then
+                    // take the requested area's patterns; the run begins there
+                    // with that area's banks.
+                    static bool startAreaApplied = false;
+                    if (!startAreaApplied && !newRunWorldPending &&
+                        port.runStage().area == 1 && port.runStage().level == 1) {
+                        startAreaApplied = true;
+                        drainSounds();
+                        if (port.restartFromResults(downwell::DeathMenuSequence::Action::Retry,
+                                newRunSeed, initialRingOrigin) == downwell::ResultsDestination::none ||
+                            !port.startRunAtArea(DOWNWELL_START_AREA) ||
+                            !port.beginRun(scenes.playStyle(), scenes.hardMode()) ||
+                            !acquireBuilderPatterns()) {
+                            exitCode=downwellGameplayFailed(__LINE__);break;
+                        }
+                        newRunWorldPending = true;
+                    }
+#endif
                     if (!acquireGameplayPlanes()) { exitCode=downwellGameplayFailed(__LINE__); break; }
                     soundBanks.resident(downwell::AmigaSoundBanks::run);
 #ifdef DOWNWELL_PREPARED_FIELDS
@@ -3741,7 +3804,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                                const downwell::PackedRoomInstance& instance,void* context){
                                 return world.resetAreaOneBuilder(builder,instance.x,instance.y,
                                     *static_cast<unsigned*>(context));
-                            },&style)) break;
+                            },&style)) {exitCode=downwellGameplayFailed(__LINE__);break;}
                         liveGeneration.bind(port);
                         port.configureGenerationStep(generateLiveTerrain, &liveGeneration);
                         port.configureLandingResolver(amigaResolveTerrainLanding, &terrainCollision);
@@ -4080,7 +4143,8 @@ __attribute__((noinline)) static int runDownwell(void) {
                     DW_PROFILE_SCOPE(profileClearStep);
                     if (!clear.step(port, liveInput)) { exitCode=downwellGameplayFailed(__LINE__); break; }
                 }
-                if (port.nextLevelRequested() && port.runStage().area == 1 && port.runStage().level == 3) {
+                if (port.nextLevelRequested() && port.runStage().area == 2 && port.runStage().level == 3) {
+                    // C1.1: the slice ends at the 2-3 clear, before the aquifer.
                     // Finish Result's original Alarm 1 before stopping at the
                     // port boundary. Retire DMA before reusing its bitplanes.
                     splashBlankList.reset(); splashBlankList.move(bplcon0,0);
@@ -4089,7 +4153,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                     AmigaHardware::blitterDrain();
                     clear.invalidateDisplay();
                     const UBYTE* bank=memory.menuForeground()+clear.assets.layout.resultsOffset;
-                    if (!port.finishWorldOneSlice() ||
+                    if (!port.stopBeforeNextArea() ||
                         !sliceEnd.prepare(memory.game(),memory.hud(),gameBitmap,bank,clear.assets.bankBytes,nullSprite,palette)) {
                         exitCode=downwellGameplayFailed(__LINE__);break;
                     }
@@ -4103,10 +4167,12 @@ __attribute__((noinline)) static int runDownwell(void) {
                     upgradeSource.release();
                     if (!encounterFrame.finish()) break;
                     platform.waitVblank();
-                    downwellWorldOneComplete();
+                    downwellWorldTwoComplete();
                     continue;
                 }
-                if (port.nextLevelRequested() && port.runStage().area == 1 && port.runStage().level < 3) {
+                if (port.nextLevelRequested() && (port.runStage().area == 1 ||
+                        (port.runStage().area == 2 && port.runStage().level < 3))) {
+                    const bool caverns = port.runStage().area == 1 && port.runStage().level == 3;
                     // W3.25: the HUD stays up while the next level is prepared.
                     levelHudHeld = holdHud();
                     if (!levelHudHeld) publishBlank();
@@ -4119,8 +4185,11 @@ __attribute__((noinline)) static int runDownwell(void) {
 #endif
                     {
                         DW_PROFILE_SCOPE(profileEntryWorld);
-                        if (!port.prepareNextAreaOneLevel(liveInput, initialRingOrigin)) { exitCode=downwellGameplayFailed(__LINE__); break; }
+                        if (!port.prepareNextLevel(liveInput, initialRingOrigin)) { exitCode=downwellGameplayFailed(__LINE__); break; }
                     }
+                    // World one ends here: 1-3's clear has advanced the run to
+                    // 2-1 (the native world-one replay stops at this hook).
+                    if (caverns) downwellWorldOneComplete();
                     clear.presented = false;
                     newRunWorldPending = true; sceneResetRequested = true;
 #ifdef DOWNWELL_CLEAR_VERIFY

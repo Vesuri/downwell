@@ -967,11 +967,18 @@ void amigaRendererApplyHudBlockedColumn(AmigaRenderer* renderer, const AmigaHudB
 
 int amigaRendererBindTerrainBatch(AmigaTerrainBatch* batch, const UBYTE* pack,
     const UBYTE* end, UBYTE* scratch, unsigned bytes) {
+    return amigaRendererBindTerrainBatchSprite(batch,pack,end,scratch,bytes,51);
+}
+
+/* The area's wall tile (C1.1): 51 in the caverns, 74 in the catacombs, both
+   26 frames of 16x16 at origin 8,8. */
+int amigaRendererBindTerrainBatchSprite(AmigaTerrainBatch* batch, const UBYTE* pack,
+    const UBYTE* end, UBYTE* scratch, unsigned bytes, UWORD sprite) {
     unsigned frame;
     batch->scratch=0; batch->active=0;
     if (!scratch || bytes<downwellTerrainBatchBytes) return 0;
     for(frame=0; frame<26; ++frame) {
-        const UBYTE* record=findAsset(pack,end,51,frame);
+        const UBYTE* record=findAsset(pack,end,sprite,frame);
         ULONG offset;
         if(!record || readWord(record+4)!=8 || readWord(record+6)!=8 ||
             readWord(record+8)!=16 || readWord(record+10)!=16 ||

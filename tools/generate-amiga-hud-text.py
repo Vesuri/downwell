@@ -10,7 +10,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "generated/amiga-hud-text.h"
 INPUTS = ["data/data.win", "generated/amiga-hud.dwap", "generated/amiga-game.dwap",
-          "generated/amiga-cavern.dwap",
+          "generated/amiga-cavern.dwap", "generated/amiga-catacomb.dwap",
           "generated/amiga-hud.manifest.json", "generated/amiga-game.packing.json",
           "tools/generate-amiga-hud-text.cpp", "tools/generate-amiga-hud-text.py",
           "src/platform/amiga/AmigaHudText.h", "src/core/HudNumbers.h",
@@ -35,9 +35,14 @@ def main():
     cavern_body, (cavern_hud, cavern, cavern_chip) = run("generated/amiga-cavern.dwap")
     if cavern_body != body or cavern_hud != hud:
         raise SystemExit("the cavern pack's HUD glyphs differ from the game pack's")
+    # C1.1: area two binds the catacomb bank, another subset.
+    catacomb_body, (catacomb_hud, catacomb, catacomb_chip) = run("generated/amiga-catacomb.dwap")
+    if catacomb_body != body or catacomb_hud != hud:
+        raise SystemExit("the catacomb pack's HUD glyphs differ from the game pack's")
     payload = body + (b"\nnamespace downwellHudPrepared { inline constexpr unsigned hudBytes=%s, "
-                      b"gameBytes=%s, gameChipBytes=%s, cavernBytes=%s, cavernChipBytes=%s; }\n"
-                      % (hud, game, game_chip, cavern, cavern_chip))
+                      b"gameBytes=%s, gameChipBytes=%s, cavernBytes=%s, cavernChipBytes=%s, "
+                      b"catacombBytes=%s, catacombChipBytes=%s; }\n"
+                      % (hud, game, game_chip, cavern, cavern_chip, catacomb, catacomb_chip))
     manifest = {"format": "amiga-hud-prepared-words-v2", "generator_version": 2,
                 "pair_column_bytes": 49368,
                 "extractor": json.loads((ROOT / "generated/amiga-hud.manifest.json").read_text())["extractor"],

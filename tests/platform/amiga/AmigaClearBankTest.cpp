@@ -34,7 +34,7 @@ int main(int argc, char** argv) {
         if (bytes > maximum) maximum = bytes;
         require(std::memcmp(target + 12, source.data() + 12, 8) == 0, "input provenance prefix preserved");
         const unsigned count = AmigaClearBank::longword(target + 8);
-        const unsigned sliceLabels=area==1&&level==3?2:0;
+        const unsigned sliceLabels=area==2&&level==3?2:0;
         require(count >= 9+sliceLabels && count <= 22+sliceLabels, "duplicates deduplicated by resource ID/frame");
         unsigned borders = 0;
         unsigned titles = 0;
@@ -115,7 +115,7 @@ int main(int argc, char** argv) {
     unsigned maximumBase = 0, maximumBundle = 0;
     for (unsigned area=1;area<=4;++area) for (unsigned level=1;level<=3;++level) {
         unsigned bytes=20+26*24+payload(downwell::levelClearStageLabel(area,level),0)+payload(64001,0);
-        if(area==1&&level==3)bytes+=48+payload(64700,0)+payload(64701,0);
+        if(area==2&&level==3)bytes+=48+payload(64700,0)+payload(64701,0);
         for (unsigned a=area;a<=area+1;++a)
             bytes+=payload(downwell::levelBorderSprite(a),7)+payload(downwell::levelBorderSprite(a),13);
         if(bytes>maximumBase) maximumBase=bytes;
@@ -131,7 +131,7 @@ int main(int argc, char** argv) {
     unsigned preparedBase=0, preparedBundle=0;
     for(unsigned area=1;area<=4;++area) for(unsigned level=1;level<=3;++level) {
         unsigned bytes=20+34*24;
-        if(area==1&&level==3)bytes+=48+payload(64700,0)+payload(64701,0);
+        if(area==2&&level==3)bytes+=48+payload(64700,0)+payload(64701,0);
         const unsigned titles[]={downwell::levelClearStageLabel(area,level),64001};
         for(unsigned id:titles) {
             bytes+=payload(id,0);

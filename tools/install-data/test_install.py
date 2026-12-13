@@ -23,6 +23,8 @@ DATA = ROOT / 'data'
 FILES = {
     'boot': 'amiga-boot.dwap', 'front': 'amiga-front.dwap', 'game': 'amiga-game.dwap',
     'planes': 'amiga-game.planes', 'cavern': 'amiga-cavern.dwap', 'cavernplanes': 'amiga-cavern.planes',
+    'catacomb': 'amiga-catacomb.dwap', 'catacombplanes': 'amiga-catacomb.planes',
+    'catacombpatterns': 'downwell-area-two-patterns.dwbp',
     'results': 'amiga-results.dwap', 'shop': 'amiga-shop.dwap', 'pause': 'amiga-pause.dwap',
     'clear': 'amiga-clear.dwap', 'hud': 'amiga-hud.dwap', 'patterns': 'downwell-builder-patterns.dwbp',
     'exitmask': 'amiga-game.exit-mask', 'entrymask': 'amiga-game.entry-mask',

@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
-  "description": "WR.4: world one (area 1, the three cavern levels) in a shipping build. tools/audit-amiga-world-one.py fails when a sized code or data symbol of a later-area family links into a build without the collision owner (DOWNWELL_WORLD_ONE_ONLY).",
+  "description": "WR.4, widened by C1.1: the shipping build carries world one (the caverns) and the parts of world two (the catacombs) already ported. tools/audit-amiga-world-one.py fails when a sized code or data symbol of a family not yet ported links into a build without the collision owner (DOWNWELL_WORLD_ONE_ONLY).",
   "areas": [
-    1
+    1,
+    2
   ],
   "levels": [
     1,
@@ -21,10 +22,6 @@
     {
       "name": "limbo shard",
       "symbols": "LimboShard"
-    },
-    {
-      "name": "catacomb builder",
-      "symbols": "Catacomb"
     }
   ]
 }

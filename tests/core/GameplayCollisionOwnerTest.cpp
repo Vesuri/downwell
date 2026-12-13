@@ -2304,7 +2304,7 @@ int main(){
         }
         assert(world->nextLevelRequested()&&owner->requestMomentDelay()&&speed==30);
         assert(controllers.activate(controller,false)&&owner->reconcileActivation());
-        assert(world->prepareNextAreaOneLevel({},300)&&world->runStage().level==2&&
+        assert(world->prepareNextLevel({},300)&&world->runStage().level==2&&
             controllers.find(controller)&&controllers.find(controller)->alarms.get(0)==1&&creates==1);
         assert(!world->resultInstance()->find(resultLocal)&&!view.contains(resultKey));
         world->step(0);assert(world->effectsSucceeded()&&speed==30&&controllers.find(controller)->alarms.get(0)==1);
@@ -7435,7 +7435,7 @@ int main(){
             controllers.create(105999,{}, {},[&](InstanceHandle){++controllerCreates;return true;},inactiveController));
         assert(fieldsOwner->requestMomentDelay()&&controllerSpeed==30);
         assert(controllers.activate(inactiveController,false)&&fieldsOwner->reconcileActivation());
-        assert(fieldWorld->prepareNextAreaOneLevel({},300)&&fieldWorld->runStage().level==2);
+        assert(fieldWorld->prepareNextLevel({},300)&&fieldWorld->runStage().level==2);
         assert(fieldWorld->runControllers()==&controllers&&controllerCreates==2&&controllerSpeed==30&&
             controllers.find(activeController)->alarms.get(0)==1&&controllers.find(inactiveController)->alarms.get(0)==1&&
             !controllers.find(inactiveController)->active);

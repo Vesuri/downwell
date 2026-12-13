@@ -2,6 +2,7 @@
 #include "platform/amiga/AmigaGameplayAssetAdmission.h"
 #include "../../../generated/amiga-game-planes.h"
 #include "../../../generated/amiga-cavern-planes.h"
+#include "../../../generated/amiga-catacomb-planes.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
@@ -59,11 +60,12 @@ static void check(const char* sourcePath,const char* bankPath,unsigned expectedB
 }
 int main(){
     for(int area=-10;area<10000;++area){
-        assert(AmigaGameplayAssetAdmission::production(area)==(area==0||area==1));
+        assert(AmigaGameplayAssetAdmission::production(area)==(area>=0&&area<=2));
         assert(AmigaGameplayAssetAdmission::referenceOracle(area)==(area>=0&&area<=5));
     }
     check("generated/amiga-game.dwap","generated/amiga-game.planes",DOWNWELL_GAME_PLANE_BYTES,downwellGamePlaneSourceHash);
     check("generated/amiga-cavern.dwap","generated/amiga-cavern.planes",DOWNWELL_CAVERN_PLANE_BYTES,downwellCavernPlaneSourceHash);
+    check("generated/amiga-catacomb.dwap","generated/amiga-catacomb.planes",DOWNWELL_CATACOMB_PLANE_BYTES,downwellCatacombPlaneSourceHash);
     auto full=load("generated/amiga-game.dwap"),cavern=load("generated/amiga-cavern.dwap");
     auto fullPlanes=load("generated/amiga-game.planes"),cavernPlanes=load("generated/amiga-cavern.planes");
     AmigaPlaneBank atlas;

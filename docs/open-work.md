@@ -89,17 +89,12 @@ its spawner (`spawnerSet2`) adds `enmObake` (121), `gasWander` (123),
 
 Numbered as they are filed; keep the numbers as they close.
 
-1. **C1.1 Into the catacombs.** The 1-3 clear leads to 2-1 instead of the
-   end-of-slice screen, which moves to the 2-3 clear (AQUIFER-1). Area 2's
-   generation runs natively: `scrLevelPat2`'s setup (`extraColumn` 3,
-   `levelLength` 13+level, `rightRoomAmt`, with its RNG), the catacomb
-   patterns and `CatacombBuilderDispatch` / `CatacombBuilderSymbols`
-   (shared core, verified, not yet connected to a live generator; see
-   [area-two recovery](area-two-recovery.md)), with the area's tiles,
-   background, palette, level titles and entry wipe. Declare and budget
-   area 2's CPU and DMA assets as level dependencies (section 7); never
-   fall back to the full catalogue. Do not substitute cavern actors or
-   patterns.
+Until C1.2 to C1.6 land, the live catacomb builder counts the Creates of
+their families (`AreaOneBuilder::deferredCreates`) instead of creating them,
+so their Create events draw no RNG and area 2's layouts drift from the
+original after the first one; each item removes its families from that count.
+`START_AREA=2` (debug build flag) begins every new run at 2-1.
+
 2. **C1.2 The catacomb scenery and hazards:** `objSpike_n`, `spikeTrap`,
    `catacombThings`, `Cobweb`, `Chain` and area 2's torches, with their
    collisions, damage, animation and destruction.

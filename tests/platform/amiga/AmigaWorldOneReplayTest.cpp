@@ -271,7 +271,7 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
         }
         if(level<3&&game.nextLevelRequested()){
             downwell::Input input;input.fire=true;
-            require(game.prepareNextAreaOneLevel(input,300),"replay next cavern");
+            require(game.prepareNextLevel(input,300),"replay next cavern");
             live.bind(game,rooms,room,true);
             entryBorn();
         }

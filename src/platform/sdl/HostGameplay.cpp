@@ -149,7 +149,7 @@ bool HostGameplay::step(const downwell::Input& input) {
         if (!world.nextLevelRequested()) return true;
         if (run.level == 3) return startRun(); // World two is not in the world-one build.
         downwell::Input next; next.fire = true;
-        if (!world.prepareNextAreaOneLevel(next, 300) || !run.bindRoom(true)) return false;
+        if (!world.prepareNextLevel(next, 300) || !run.bindRoom(true)) return false;
         ++run.level; run.clearing = false;
         return true;
     }

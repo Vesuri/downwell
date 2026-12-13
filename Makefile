@@ -2116,6 +2116,19 @@ verify-area-two-patterns: generate-area-two-patterns build/area-two-pattern-pack
 	python3 tests/area-two-patterns-test.py
 	python3 tools/export-area-two-patterns.py --check
 
+# C1.1: area two's live builder generates whole levels 2-1 to 2-3 from the pack.
+generated/downwell-area-two-patterns.dwbp: tools/export-area-two-patterns.py
+	python3 tools/export-area-two-patterns.py
+
+build/area-two-builder-test: tests/core/AreaTwoBuilderTest.cpp src/core/AreaOneBuilder.cpp src/core/BuilderPatternPack.cpp src/core/GameMakerRandom.cpp $(HOST_CHECK_HEADERS)
+	@mkdir -p build
+	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
+
+.PHONY: test-area-two-builder
+test-area-two-builder: build/area-two-builder-test generated/downwell-area-two-patterns.dwbp
+	./build/area-two-builder-test generated/downwell-area-two-patterns.dwbp
+test: test-area-two-builder
+
 .PHONY: verify-natural-exit verify-route-sweep verify-gameplay-death-state
 test: verify-gameplay-death-state
 verify-route-sweep: generate-room-pack generate-object-pack generate-builder-pattern-pack $(AMIGA_SCENE_TEST_TARGET)
@@ -2729,19 +2742,19 @@ test-amiga-terrain-batch: generate-amiga-game build/amiga-terrain-batch-test bui
 build/amiga-terrain-batch-test: tests/platform/amiga/AmigaTerrainBatchTest.cpp src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ $(filter %.cpp %.c,$^)
-generated/amiga-cavern.dwap: generated/amiga-game.dwap tools/amiga_scene_contract.py
+generated/amiga-cavern.dwap generated/amiga-catacomb.dwap: generated/amiga-game.dwap tools/amiga_scene_contract.py
 	tools/generate-amiga-hud.py --profile game
 
-generated/amiga-game.planes: generated/amiga-game.dwap generated/amiga-cavern.dwap tools/generate-amiga-plane-bank.py tools/amiga_scene_contract.py
+generated/amiga-game.planes: generated/amiga-game.dwap generated/amiga-cavern.dwap generated/amiga-catacomb.dwap tools/generate-amiga-plane-bank.py tools/amiga_scene_contract.py
 	python3 tools/generate-amiga-plane-bank.py
 
 generated/amiga-game-planes.h: generated/amiga-game.planes
 	@test -f $@ || python3 tools/generate-amiga-plane-bank.py
 
-generated/amiga-cavern-planes.h: generated/amiga-game.planes
+generated/amiga-cavern-planes.h generated/amiga-catacomb-planes.h: generated/amiga-game.planes
 	@test -f $@ || python3 tools/generate-amiga-plane-bank.py
 
-build/amiga-plane-bank-test: tests/platform/amiga/AmigaPlaneBankTest.cpp src/platform/amiga/AmigaPlaneBank.h src/platform/amiga/AmigaGameplayAssetAdmission.h generated/amiga-game-planes.h generated/amiga-cavern-planes.h
+build/amiga-plane-bank-test: tests/platform/amiga/AmigaPlaneBankTest.cpp src/platform/amiga/AmigaPlaneBank.h src/platform/amiga/AmigaGameplayAssetAdmission.h generated/amiga-game-planes.h generated/amiga-cavern-planes.h generated/amiga-catacomb-planes.h
 	@mkdir -p build
 	$(CXX_LINK) $(CXXFLAGS) -Isrc -o $@ $<
 
@@ -3196,7 +3209,7 @@ test: test-amiga-health-art
 build/generate-amiga-hud-text: tools/generate-amiga-hud-text.cpp src/platform/amiga/AmigaHudText.h src/platform/amiga/AmigaRenderer.c $(HOST_CHECK_HEADERS)
 	@mkdir -p build
 	$(CXX_LINK) -Isrc -Isrc/platform/sdl/compat $(CXXFLAGS) -o $@ tools/generate-amiga-hud-text.cpp src/platform/amiga/AmigaRenderer.c
-generated/amiga-hud-text.h: build/generate-amiga-hud-text tools/generate-amiga-hud-text.py generated/amiga-hud.dwap generated/amiga-game.dwap generated/amiga-cavern.dwap
+generated/amiga-hud-text.h: build/generate-amiga-hud-text tools/generate-amiga-hud-text.py generated/amiga-hud.dwap generated/amiga-game.dwap generated/amiga-cavern.dwap generated/amiga-catacomb.dwap
 	python3 tools/generate-amiga-hud-text.py
 build/amiga-prepared-hud-test: tests/platform/amiga/AmigaPreparedHudTextTest.cpp src/platform/amiga/AmigaPreparedHudText.h generated/amiga-hud-text.h $(HOST_CHECK_HEADERS)
 	@mkdir -p build

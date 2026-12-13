@@ -851,7 +851,7 @@ void testWorldOneSlice(const char* roomPath, const char* objectPath, const char*
         std::set<std::uint32_t> seenShots;
         unsigned resumedAt=0,stopBegan=0,sideStops=0,frozenFrames=0,fieldKills=0,peakShards=0,stoppedUpdates=0,fireViews=0;
         const unsigned blocksBefore=game.blocksDestroyed(),currencyBefore=game.currency();
-        require(!game.finishWorldOneSlice(),"cannot finish before Result Alarm 1");
+        require(!game.stopBeforeNextArea(),"cannot finish before Result Alarm 1");
         for(;updates<8000&&!game.levelResultRequested()&&!game.dead();++updates){
             const int x=240+game.player().offsetX(),y=176+game.player().offsetY();
             // Past the exit's room-speed ramp (about a dozen updates).
@@ -1437,12 +1437,12 @@ void testWorldOneSlice(const char* roomPath, const char* objectPath, const char*
         std::cout<<"Slice clear="<<clear<<" rng="<<game.randomDrawCount()<<std::endl;
         if(level<3){
             downwell::Input input;input.fire=true;
-            require(game.prepareNextAreaOneLevel(input,300),"slice next cavern");
+            require(game.prepareNextLevel(input,300),"slice next cavern");
             live.bind(game,rooms,room,true);
         }else{
             const int priorMusic=game.backgroundMusicId();
             const auto priorRandom=game.randomDrawCount();
-            require(game.finishWorldOneSlice(),"slice scrNextLevel boundary");
+            require(game.stopBeforeNextArea(),"slice scrNextLevel boundary");
             require(game.runStage().area==2&&game.runStage().level==1&&
                 !game.nextLevelRequested()&&!game.levelClearActive(),"slice destination is 2-1");
             int destinationMusic=-1;
@@ -1450,7 +1450,7 @@ void testWorldOneSlice(const char* roomPath, const char* objectPath, const char*
                 "destination levelBeginCue selects bgmArea2");
             require(game.backgroundMusicId()==priorMusic&&game.randomDrawCount()==priorRandom,
                 "scrNextLevel neither starts destination music nor consumes RNG before the new room");
-            require(!game.finishWorldOneSlice(),"slice transition is consumed once");
+            require(!game.stopBeforeNextArea(),"slice transition is consumed once");
         }
     }
     // W2.6 coverage routes: another variant is its own route (world-one-v335).
@@ -1606,7 +1606,7 @@ void testNaturalExit(const char* roomPath, const char* objectPath, const char* p
         const auto carriedKills = game.enemiesDefeated();
         std::cout << "Natural carried kills=" << carriedKills << std::endl;
         downwell::Input held; held.fire = true;
-        require(game.prepareNextAreaOneLevel(held, 319),
+        require(game.prepareNextLevel(held, 319),
             "natural route enters second cavern");
         require(terrainInstances.size()==0&&!terrainInstances.find(oldTerrain),
             "natural level advance retires generated terrain before regeneration");

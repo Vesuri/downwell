@@ -1,4 +1,4 @@
-/* the scene banks: AMDV, AMFA, HUDT, HART, DMGT, STMP, TPH6, TINI, Downwell.terrain, Downwell.planes, Downwell.cavernplanes. */
+/* the scene banks: AMDV, AMFA, HUDT, HART, DMGT, STMP, TPH6, TINI, Downwell.terrain, Downwell.planes, Downwell.cavernplanes, Downwell.catacombplanes. */
 #include "derived.h"
 #include "derived_parts.h"
 #include "sha256.h"
@@ -204,6 +204,11 @@ int stage_derived(Context* c)
         Buf cavern;
         ok = ctx_read_output(c, "Downwell.cavern", &cavern);
         if (ok) { ok = derived_plane_bank(c, &cavern, "Downwell.cavernplanes"); buf_free(&cavern); }
+    }
+    if (ok) {
+        Buf catacomb;
+        ok = ctx_read_output(c, "Downwell.catacomb", &catacomb);
+        if (ok) { ok = derived_plane_bank(c, &catacomb, "Downwell.catacombplanes"); buf_free(&catacomb); }
     }
     return ok;
 }

@@ -131,7 +131,7 @@ struct GameplayFieldReentryVerification {
         if(!owner.createTimeChangeWithSourceId(timeChanges,105188,{},{},sourceRoomSpeed,
             [](unsigned ms){return ms==30;}))return false;
         const auto transitionTime=owner.timeChanges().handle(timeChanges.beginPhase().newest);
-        if(!world.prepareNextAreaOneLevel({},origin)||world.runStage().level!=2||
+        if(!world.prepareNextLevel({},origin)||world.runStage().level!=2||
             timeChanges.size()||owner.timeChanges().size()||owner.timeChanges().find(transitionTime)||
             world.debrisInstances()->size()||world.debrisEffects().retained(liveDebris.generation)||
             world.debrisEffects().retained(markedDebris.generation)||owner.state(liveKey)||owner.state(markedKey)||

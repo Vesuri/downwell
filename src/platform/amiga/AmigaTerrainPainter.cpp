@@ -40,6 +40,10 @@ struct PatternRowPlan {
 } patternRowPlan;
 AmigaTerrainRunSurface* directSurface=nullptr;
 bool directFailed=false;
+// The area's wall tile (scrInitialize levelTile, chosen by scrNextLevel):
+// walls, boxes and thin platforms. The batch binds this tile; the prepared
+// direct and pattern tables are derived from area one's tile 51 only.
+UWORD wallSprite=51;
 bool directWallsPrepared=false;
 #ifdef DOWNWELL_TERRAIN_BATCH
 #ifdef DOWNWELL_TERRAIN_BATCH_VERIFY
@@ -131,8 +135,9 @@ static UWORD mainWallFrame(const AmigaTerrainIndex* terrainIndex,
 }
 
 bool AmigaTerrainPainter::bindBatch(const UBYTE* pack,const UBYTE* end,UBYTE* scratch,unsigned bytes) {
-    return amigaRendererBindTerrainBatch(&terrainBatch,pack,end,scratch,bytes)!=0;
+    return amigaRendererBindTerrainBatchSprite(&terrainBatch,pack,end,scratch,bytes,wallSprite)!=0;
 }
+void AmigaTerrainPainter::setWallSprite(UWORD sprite){wallSprite=sprite;}
 bool AmigaTerrainPainter::bindPrepared(const UBYTE* data,unsigned bytes){
     preparedTerrain=bytes==4992?data:nullptr;
     return preparedTerrain!=nullptr;
@@ -298,7 +303,7 @@ bool AmigaTerrainPainter::paintCached(UWORD* rows,AmigaRenderer* renderer,
 #ifndef DOWNWELL_TERRAIN_BATCH
     return false;
 #else
-    if(!rows||!terrainBatch.scratch||clipY<0||clipHeight<=0||
+    if(wallSprite!=51||!rows||!terrainBatch.scratch||clipY<0||clipHeight<=0||
         clipY+clipHeight>downwellDisplayHeight||directSurface)return false;
     AmigaTerrainRunSurface surface(rows,clipY,clipHeight,downwellTerrainX,
         downwellTerrainWidth,terrainBatch.tiles,preparedTerrain);
@@ -373,7 +378,7 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
         }
 #ifdef DOWNWELL_TERRAIN_BATCH
         if(useTerrainBatch){
-            if(sprite==51 && !flip && amigaRendererBatchTerrainTile(&terrainBatch,frame,x,y))return;
+            if(sprite==wallSprite && !flip && amigaRendererBatchTerrainTile(&terrainBatch,frame,x,y))return;
             amigaRendererFlushTerrainBatch(&terrainBatch);
         }
 #endif
@@ -390,7 +395,7 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
         for (int y = (firstY - 8) & ~15; y < firstY + height + 8; y += 16)
             for (int x = (firstX - 8) & ~15; x < firstX + width + 8; x += 16)
                 if (amigaIndexedWall(*terrainIndex, x, y))
-                    drawGameAsset(renderer, 51, mainWallFrame(terrainIndex, rooms, room, x, y),
+                    drawGameAsset(renderer, wallSprite, mainWallFrame(terrainIndex, rooms, room, x, y),
                                   downwellPlayfieldX + x - viewX, y - viewY, 0);
     };
     amigaRendererSetClipRect(renderer, clipX, clipY, clipWidth, clipHeight);
@@ -416,7 +421,7 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
         auto nextReference=[&]()->decltype(records->find(downwell::InstanceHandle{})){
             while(referenceIndex<records->size()){
                 const auto r=records->find(records->handle(referenceIndex++));
-                const int sprite=r->wall.checked?r->spriteId:51;
+                const int sprite=r->wall.checked?r->spriteId:int(wallSprite);
                 if(downwell::wallIntersectsRows(sprite,r->y,firstWorldY,finalWorldY))return r;
             }
             return nullptr;
@@ -424,7 +429,7 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
 #endif
         const bool painted=records->visitWallRows(firstWorldY,finalWorldY,[&](const auto& r){
             ++examined;
-            const int sprite=r.wall.checked?r.spriteId:51;
+            const int sprite=r.wall.checked?r.spriteId:int(wallSprite);
             if(!downwell::wallIntersectsRows(sprite,r.y,firstWorldY,finalWorldY))return true;
 #ifdef DOWNWELL_SCENE_VERIFY
             const auto reference=nextReference();
@@ -436,7 +441,7 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
             DW_PROFILE_COUNT(counterTerrainWallRowCandidates);
             if(!downwell::drawWallPresentation(r,[&]{return mainWallFrame(terrainIndex,rooms,room,r.x,r.y);},
                 [&](int sprite,unsigned frame){drawGameAsset(renderer,UWORD(sprite),UWORD(frame),
-                    downwellPlayfieldX+r.x-viewX,r.y-viewY,0);}))return false;
+                    downwellPlayfieldX+r.x-viewX,r.y-viewY,0);},wallSprite))return false;
             return true;
         });
         DW_PROFILE_ADD(counterTerrainWallRecords,examined);
@@ -452,7 +457,7 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
         const bool painted=native->visitWallRows(firstWorldY,finalWorldY,[&](const auto& r){
             return downwell::drawWallPresentation(r,[&]{return mainWallFrame(terrainIndex,rooms,room,r.x,r.y);},
                 [&](int sprite,unsigned frame){drawGameAsset(renderer,UWORD(sprite),UWORD(frame),
-                    downwellPlayfieldX+r.x-viewX,r.y-viewY,0);});
+                    downwellPlayfieldX+r.x-viewX,r.y-viewY,0);},wallSprite);
         });
         if(!painted){amigaRendererClearClipRect(renderer);return false;}
     }
@@ -465,7 +470,7 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
             instance.objectId != 60 || instance.y + 8 < firstWorldY ||
             instance.y - 8 >= finalWorldY)
             continue;
-        drawGameAsset(renderer, 51,
+        drawGameAsset(renderer, wallSprite,
                       mainWallFrame(terrainIndex, rooms, room, instance.x, instance.y),
                       downwellPlayfieldX + instance.x - viewX,
                       instance.y - viewY, 0);
@@ -479,7 +484,7 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
             id = tile.next;
             if (tile.objectId == 92 && runtime &&
                 !runtime->breakableActiveAt(tile.x - 240, rowY - 176)) continue;
-            drawGameAsset(renderer, 51, tile.frame,
+            drawGameAsset(renderer, wallSprite, tile.frame,
                           downwellPlayfieldX + tile.x - viewX, rowY - viewY, 0);
         }
     }

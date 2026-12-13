@@ -169,6 +169,7 @@ public:
         unsigned level = 1, style = 0;
         bool member = false, firstBoot = true;
         bool hard = false; // global.hardMode (builderCavern)
+        unsigned area = 1; // 1 the caverns (scrLevelPat1), 2 the catacombs (scrLevelPat2)
     };
     void reset(int x, int y, GameMakerRandom& random, const Setup& setup);
     // W1.10: the first boot's 1-1 checkpoint is captured before style select.
@@ -176,8 +177,14 @@ public:
     // pre-made shop. rightRoomAmt keeps the checkpoint's two side rooms.
     void applyRunStyle(unsigned style, bool hard) {
         style_ = style > 4 ? 0 : style; hard_ = hard;
-        if (levelLength_ == 16) shopMade_ = style_ != 4;
+        if (area_ == 1 && levelLength_ == 16) shopMade_ = style_ != 4;
     }
+    unsigned area() const { return area_; }
+    // Builder-placed families of area 2 that the compact world does not run
+    // yet (spikes, traps, scenery, skulls, skeletons, the area-2 spawner):
+    // not created, so their Create events draw no RNG. Each later item that
+    // adds a family removes it from this count.
+    std::uint32_t deferredCreates() const { return deferredCreates_; }
     void restoreInitialCheckpoint(int x, int y, int generationCount,
                                   int firstRightRoom, int secondRightRoom);
     bool step(const BuilderPatternPack& patterns, GameMakerRandom& random,
@@ -249,6 +256,14 @@ private:
     bool emitObject(std::int32_t objectId, int x, int y,
                     GameMakerRandom& random, EmitFunction emit,
                     void* context);
+    bool emitCatacombText(const std::uint8_t* text, std::uint32_t length,
+                          bool reversed, unsigned extraRows, GameMakerRandom& random,
+                          EmitFunction emit, void* context, std::uint32_t& advancedRows);
+    bool emitCatacombCommon(char symbol, int x, int y, bool reversed,
+                            GameMakerRandom& random, EmitFunction emit, void* context,
+                            DeferredCreateInstance& terrainCommand);
+    bool stepCatacomb(const BuilderPatternPack& patterns, GameMakerRandom& random,
+                      EmitFunction emit, void* context, AreaOneBuilderStep& result);
     bool emitPattern(const BuilderPatternPack& patterns,
                      const PackedBuilderPattern& pattern, bool reversed,
                      bool appendPillars, GameMakerRandom& random,
@@ -260,6 +275,9 @@ private:
                      EmitFunction emit, void* context,
                      std::uint32_t& advancedRows);
 
+    unsigned area_ = 1;
+    int catacombSpawnChance_ = 0;
+    std::uint32_t deferredCreates_ = 0;
     int x_ = 0;
     int y_ = 704;
     int generationCount_ = -30;

@@ -97,6 +97,7 @@ typedef struct AmigaTerrainBatch {
     int phaseX, phaseY, left, right, top, bottom, active;
 } AmigaTerrainBatch;
 int amigaRendererBindTerrainBatch(AmigaTerrainBatch*, const UBYTE*, const UBYTE*, UBYTE*, unsigned);
+int amigaRendererBindTerrainBatchSprite(AmigaTerrainBatch*, const UBYTE*, const UBYTE*, UBYTE*, unsigned, UWORD);
 void amigaRendererBeginTerrainBatch(AmigaTerrainBatch*, AmigaRenderer*, int viewX, int viewY);
 int amigaRendererBatchTerrainTile(AmigaTerrainBatch*, unsigned frame, int x, int y);
 void amigaRendererBatchTerrainWallRow(AmigaTerrainBatch*,int x,int y,

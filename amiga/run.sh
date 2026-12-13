@@ -19,7 +19,7 @@ export FSUAE_RUN="$RUN"
 
 ROM="${1:-$KICKSTART}"
 [ -f "$ROM" ] || { echo "Kickstart ROM not found: $ROM"; exit 1; }
-PARTS="exe boot front planes game cavern cavernplanes results shop pause clear fields columns patterns exitmask selectionmask hud entrymask terrain encountermasks sndrun sndfront sndresults sndclear tables"
+PARTS="exe boot front planes game cavern cavernplanes catacomb catacombplanes results shop pause clear fields columns patterns catacombpatterns exitmask selectionmask hud entrymask terrain encountermasks sndrun sndfront sndresults sndclear tables"
 
 # The verification and profile scripts clean and rebuild out/ in their own
 # configurations while they hold tmp/amiga.lock, and restore the playable
@@ -34,7 +34,7 @@ else
   exec 9>>../tmp/amiga.lock
   # Development-only defines (amiga-knobs.py's verify, profile, reference
   # and development sets): such a build needs more memory than the target.
-  development='_VERIFY$|_AUDIT$|CENSUS|PROBE|FPSCOUNT|PROFILE_|PHASE_SAMPLING|GENERATION_|TRACE_FRAMES|FRAME_DUMP|SAMPLE_FRAME|REFERENCE_|COLLISION_OWNER|SCENE_COLLISION_BACKEND|SKIP_'
+  development='_VERIFY$|_AUDIT$|CENSUS|PROBE|FPSCOUNT|PROFILE_|PHASE_SAMPLING|GENERATION_|TRACE_FRAMES|FRAME_DUMP|SAMPLE_FRAME|REFERENCE_|COLLISION_OWNER|SCENE_COLLISION_BACKEND|SKIP_|START_AREA'
   why=""
   if ! python3 ../tools/hold-lock.py 9 --try; then
     why="a check is rebuilding out/"

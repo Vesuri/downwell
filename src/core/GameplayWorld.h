@@ -172,6 +172,12 @@ public:
         return restartFromResults(action,seed,initialRingOrigin);
     }
     void confirmFirstStage() { if (run_.stage.area == 0) run_.stage.advance(1); }
+    // Debug START_AREA only (never in a shipping build): a fresh run's stage
+    // moves from 1-1 to the first level of the given area before its room loads.
+    bool startRunAtArea(int area) {
+        if (area < 1 || area > 2 || run_.stage.area != 1 || run_.stage.level != 1) return false;
+        run_.stage = {}; run_.stage.advance(area); return true;
+    }
 
     struct BulletState {
         // Internal lifetime key, not a Windows instance/resource ID or slot.
@@ -2593,14 +2599,15 @@ public:
     // room loads. objPlayer_n Create at 1-1 calls styleUpdate: style 2 starts
     // (and stays capped) at 6 HP, the others at 4.
     bool beginRun(unsigned style, bool hard) {
-        if (style > 4 || run_.stage.area != 1 || run_.stage.level != 1) return false;
+        // Runs begin at 1-1; 2-1 only under the START_AREA debug start.
+        if (style > 4 || run_.stage.area < 1 || run_.stage.area > 2 || run_.stage.level != 1) return false;
         run_.playStyle = style; run_.hardMode = hard;
         player_.setPlayStyle(int(style));
         const int hp = style == 2 ? 6 : 4;
         health_ = hp; run_.combo.healthReserve.maximum = hp;
         // The first boot's 1-1 was generated before style select: its
         // spawner (not yet stepped) takes the chosen mode's channels.
-        if (compactSpawnerLive_ && !compactSpawner_.scriptActive &&
+        if (run_.stage.area == 1 && compactSpawnerLive_ && !compactSpawner_.scriptActive &&
             !compactSpawner_.createCaverns(run_.stage.level, hard)) return false;
         return true;
     }
@@ -2862,9 +2869,11 @@ public:
     bool nextLevelRequested() const { return run_.nextLevelRequested; }
     // Retire the old display first. This resets only room-local runtime state;
     // the owner must rebuild terrain and rebind generation/collision callbacks.
-    bool prepareNextAreaOneLevel(const downwell::Input& input, unsigned initialRingOrigin);
-    // Result Alarm 1 / scrNextLevel, stopping before rmMain loads area 2.
-    bool finishWorldOneSlice();
+    // 1-1 to 2-3: 1-3 leads to 2-1 (scrNextLevel).
+    bool prepareNextLevel(const downwell::Input& input, unsigned initialRingOrigin);
+    // Result Alarm 1 / scrNextLevel at 1-3 or 2-3, stopping before rmMain
+    // loads the next area: the end of a slice (world-one tapes end at 1-3).
+    bool stopBeforeNextArea();
     // rmMenu, the garden, as a ground room (W1.16). It runs in its own
     // world, constructed for it (construction birth, no entry rooms) and
     // destroyed before the run, so nothing it does reaches the run.
@@ -2901,9 +2910,11 @@ public:
     template<class Builder>
     bool resetAreaOneBuilder(Builder& builder, int x, int y, unsigned style = 0) {
         if(!run_.effectsSucceeded)return false;
-        if (run_.stage.area != 1 || run_.stage.level < 1 || run_.stage.level > 3 || style > 4) return false;
+        if (run_.stage.area < 1 || run_.stage.area > 2 || run_.stage.level < 1 ||
+            run_.stage.level > 3 || style > 4) return false;
         enemyRandom_.prepareLookahead(randomLookahead_);
         downwell::AreaOneBuilder::Setup setup;
+        setup.area = unsigned(run_.stage.area);
         setup.level = unsigned(run_.stage.level);
         setup.style = style;
         setup.hard = run_.hardMode;

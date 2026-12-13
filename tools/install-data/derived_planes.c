@@ -1,4 +1,4 @@
-/* Downwell.planes and Downwell.cavernplanes: tools/generate-amiga-plane-bank.py
+/* Downwell.planes, Downwell.cavernplanes and Downwell.catacombplanes: tools/generate-amiga-plane-bank.py
    (DWPL v1). Each distinct bitplane stream of the BOB art once, longest
    first, found inside or overlapping what is already interned (2-byte
    aligned), then the source view's three plane offsets. */
