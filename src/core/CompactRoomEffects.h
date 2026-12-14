@@ -43,6 +43,7 @@ public:
     static bool frames(int sprite,unsigned& count){
         switch(sprite){
             case 84:count=9;return true;   // sprSmoke (TorchFire's puffs)
+            case 85:count=6;return true;   // sprFxSmokeball (bulletEnmBone impacts, C1.4)
             case 118:count=8;return true;  // sprSuperFlash (opened gem chunk)
             case 571:count=5;return true;  // sprChunkSparkle1
             case 572:count=4;return true;  // sprChunkSparkle2

@@ -81,6 +81,9 @@ SKIP_LEVEL ?= 0
 # Debug: START_AREA=2 begins every new run at 2-1 instead of 1-1 (the first
 # boot's 1-1 is discarded as Retry would). Never in the shipping build.
 START_AREA ?= 1
+# Debug: INVULNERABLE=1 keeps the player's health through every hit, so a
+# bot can survey whole levels. Never in the shipping build.
+INVULNERABLE ?= 0
 FRAME_DUMP ?= 0
 PROBES ?= 0
 GENERATION_DETAIL ?= 0
@@ -416,6 +419,15 @@ $(error START_AREA is a debug toggle; the shipping build (STRIP=1) starts at 1-1
 endif
 CFLAGS += -DDOWNWELL_START_AREA=$(START_AREA)
 endif
+ifeq ($(filter $(INVULNERABLE),0 1),)
+$(error INVULNERABLE must be 0 or 1)
+endif
+ifeq ($(INVULNERABLE),1)
+ifeq ($(STRIP),1)
+$(error INVULNERABLE is a debug toggle; the shipping build (STRIP=1) takes damage)
+endif
+CFLAGS += -DDOWNWELL_INVULNERABLE
+endif
 ifeq ($(PROBES),1)
 CFLAGS += -DDOWNWELL_PROBES
 ifeq ($(GENERATION_DETAIL),1)
@@ -728,7 +740,7 @@ $(OUT).front: $(AMIGA_FRONT_BANK)
 .PHONY: FORCE_STARTUP_OPTIONS
 obj/startup-options: FORCE_STARTUP_OPTIONS
 	@mkdir -p obj
-	@printf '%s\n' '$(SKIP_INTRO)' '$(SKIP_TO_GAME)' '$(SKIP_LEVEL)' '$(START_AREA)' '$(RETAIN_HEALTH_HUD)' '$(AMMO_DAMAGE_RANGE)' '$(PREPARED_AMMO_DIVIDERS)' '$(PREPARED_FIELDS)' '$(PREPARED_FIELDS_VERIFY)' '$(PROFILE_FIELD_REFERENCE)' '$(PREPARED_FIELDS_BACKING)' '$(SCENERY_LAYERS)' '$(NATIVE_BOXES)' '$(NATIVE_FIELDS)' '$(TERRAIN_BATCH)' '$(TERRAIN_DIRECT)' '$(TERRAIN_BATCH_VERIFY)' '$(AMIGA_OPTIMIZATION)' '$(AMIGA_HOT_OPTIMIZATION) $(AMIGA_HOT_OBJECTS)' '$(LASER_VERIFY)' '$(PROFILE_LASER)' > $@.tmp
+	@printf '%s\n' '$(SKIP_INTRO)' '$(SKIP_TO_GAME)' '$(SKIP_LEVEL)' '$(START_AREA)' '$(INVULNERABLE)' '$(RETAIN_HEALTH_HUD)' '$(AMMO_DAMAGE_RANGE)' '$(PREPARED_AMMO_DIVIDERS)' '$(PREPARED_FIELDS)' '$(PREPARED_FIELDS_VERIFY)' '$(PROFILE_FIELD_REFERENCE)' '$(PREPARED_FIELDS_BACKING)' '$(SCENERY_LAYERS)' '$(NATIVE_BOXES)' '$(NATIVE_FIELDS)' '$(TERRAIN_BATCH)' '$(TERRAIN_DIRECT)' '$(TERRAIN_BATCH_VERIFY)' '$(AMIGA_OPTIMIZATION)' '$(AMIGA_HOT_OPTIMIZATION) $(AMIGA_HOT_OBJECTS)' '$(LASER_VERIFY)' '$(PROFILE_LASER)' > $@.tmp
 	@printf '%s\n' '$(DRAW_CACHE_AUDIT)' >> $@.tmp
 	@printf '%s\n' '$(COLLISION_OWNER)' >> $@.tmp
 	@printf '%s\n' '$(REFERENCE_STYLE_SPRITES)' >> $@.tmp

@@ -6,7 +6,7 @@ using UpgradeReal=downwell::MotionBinary64;
 // hitIgnoreCheck keys: the target family in the top nibble.
 enum : std::uint32_t {
     blastHitEnemy=1u<<28,blastHitBox=2u<<28,blastHitScattered=3u<<28,blastHitFire=4u<<28,
-    blastHitModule=5u<<28,blastHitGemChunk=6u<<28,blastHitCorpse=7u<<28
+    blastHitModule=5u<<28,blastHitGemChunk=6u<<28,blastHitCorpse=7u<<28,blastHitBone=8u<<28
 };
 }
 
@@ -219,6 +219,13 @@ bool GameplayWorld::blastShootables(downwell::CompactBlastRecord& blast,const do
     for(unsigned i=0;i<sc.fireEnd;++i){auto& r=sc.fires[i];
         if(r.live&&r.masked&&downwell::contactBoundsOverlap(bounds,downwell::contactPixelBounds(r.x,r.y,1,1,710))&&
            !hit(blastHitFire|i,r.objHp))return false;
+    }
+    // bulletEnmBone 269 (C1.4): objHp 1; its next Step destroys it.
+    const auto boneMask=downwell::contactSpriteBounds(460);
+    for(unsigned i=0;i<compactBoneEnd_;++i){auto& b=compactBones_[i];
+        const int x=b.shot.x+240,y=b.shot.y+176;
+        if(b.live&&downwell::contactBoundsOverlap(bounds,{x+boneMask.left,x+boneMask.right,y+boneMask.top,y+boneMask.bottom})&&
+           !hit(blastHitBone|i,b.shot.objHp))return false;
     }
     // Rest in Pieces' corpses (objHp 1 once active): one blast sets off the
     // next, as the source's chain does.

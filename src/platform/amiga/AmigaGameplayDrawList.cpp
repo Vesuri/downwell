@@ -33,11 +33,17 @@ bool registeredEnemyShadePresent(const GameplayWorld& world,int viewX,int viewY,
     using Real=downwell::Fixed16;
     const downwell::EffectSurfacePlacement::View view{Real::fromInteger(viewX),Real::fromInteger(viewY),
         Real::fromInteger(160),Real::fromInteger(284)};
-    return world.visitRegisteredEnemyShades([&](Real x,Real y){
+    const auto visit=[&](Real x,Real y){
         downwell::EffectSurfacePlacement::Draw shade;
         if(!downwell::EffectSurfacePlacement::enemyShade(x,y,view,false,false,true,shade))return false;
         present|=shade.target==downwell::EffectSurfacePlacement::shade;return true;
-    });
+    };
+    // Compact bones (C1.4) drawShade like the registered shades: currency
+    // and the entry cover take the shaded raster while one is in view.
+    unsigned end;const auto* bones=world.compactBones(end);
+    for(unsigned i=0;i<end;++i)
+        if(bones[i].live&&!visit(Real::fromInteger(240+bones[i].shot.x),Real::fromInteger(176+bones[i].shot.y)))return false;
+    return world.visitRegisteredEnemyShades(visit);
 }
 }
 
@@ -459,6 +465,15 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
             downwellPlayfieldX + x - worldViewX, y - worldViewY, 0)) ready = false;
     });
 #ifndef DOWNWELL_REPLAY_VERIFY
+    // enmSkeleton (C1.4, depth 14000) lies behind the gems (10000): without
+    // a collision owner, draw the deeper-than-gem enemies first, oldest
+    // layer entry last as below.
+    if(!port.hasRoomActorDraw())for(unsigned index=port.enemyCount();index-->0;){
+        const auto& enemy=port.enemyAt(index);
+        if(!enemy.active||!enemy.awake||downwell::enemyDrawDepth(enemy.objectId)<=10000)continue;
+        if(!append(enemy.spriteId,enemy.drawFrame(),downwellPlayfieldX+80+enemy.x-port.cameraSteadyOffsetX(),
+                playerStartY+enemy.y-port.cameraOffsetY(),enemy.facing<0))ready=false;
+    }
     for (unsigned index = 0; !compositeCurrency && index < port.gemSlotEnd(); ++index) {
         // Direct Draw depth 10000 precedes bullet 0 and player -50000.
         const auto& gem = port.gemAt(index);
@@ -937,6 +952,13 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
                 ready = false;
         }
 #ifndef DOWNWELL_REPLAY_VERIFY
+        // bulletEnmBone 269 (C1.4) shares the shots' depth 0, newest first.
+        {unsigned end;const auto* bones=port.compactBones(end);
+        for(unsigned index=end;index-->0;){
+            const auto& bone=bones[index];
+            if(bone.live&&!append(460,UWORD(bone.shot.frame()),downwellPlayfieldX+80+bone.shot.x-port.cameraSteadyOffsetX(),
+                    playerStartY+bone.shot.y-port.cameraOffsetY(),0))ready=false;
+        }}
         unsigned char order[GameplayWorld::enemyCapacity];unsigned drawn=0;
         const auto later=[&](unsigned a,unsigned b){
             const auto& x=port.enemyAt(a);const auto& y=port.enemyAt(b);
@@ -947,7 +969,7 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
         };
         for (unsigned index = 0; index < port.enemyCount(); ++index) {
             const auto& enemy = port.enemyAt(index);
-            if (!enemy.active || !enemy.awake) continue;
+            if (!enemy.active || !enemy.awake || downwell::enemyDrawDepth(enemy.objectId) > 10000) continue;
             unsigned at=drawn++;
             while(at&&later(order[at-1],index)){order[at]=order[at-1];--at;}
             order[at]=static_cast<unsigned char>(index);

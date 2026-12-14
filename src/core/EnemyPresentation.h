@@ -37,6 +37,7 @@ inline int enemyPresentationSprite(int object, bool grounded, int auxiliary) {
         case 117: return 177;
         case 119: return 278;
         case 126: return grounded ? 242 : 244;
+        case 120: return 208; // its Step owns 207/205 (SkeletonThrower)
         default: return -1;
     }
 }
@@ -45,8 +46,9 @@ inline unsigned enemySpriteFrameCount(int sprite) {
     switch (sprite) {
         case 153: case 157: case 162: case 163: case 166: case 170: case 173: case 177: case 186: case 242: return 4;
         case 168: case 278: return 2;
+        case 207: return 8;
         case 244: return 5;
-        case 188: return 6;
+        case 188: case 208: return 6;
         default: return 1;
     }
 }

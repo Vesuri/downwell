@@ -2972,6 +2972,10 @@ __attribute__((noinline)) static int runDownwell(void) {
                     if(enemy.active&&enemy.awake)
                         emit(std::int32_t(240+enemy.x),std::int32_t(176+enemy.y));
                 }
+                // bulletEnmBone's drawShade (C1.4).
+                unsigned boneEnd;const auto* bones=port.compactBones(boneEnd);
+                for(unsigned i=0;i<boneEnd;++i)
+                    if(bones[i].live)emit(std::int32_t(240+bones[i].shot.x),std::int32_t(176+bones[i].shot.y));
                 shadesSucceeded=port.visitRegisteredEnemyShades([&](Real x,Real y){emit(x,y);return true;});
             },[](Real n,std::int32_t& out){out=Real::roundQ16(n.v);return true;})||!shadesSucceeded){
                 return false;
@@ -4088,8 +4092,9 @@ __attribute__((noinline)) static int runDownwell(void) {
                 continue;
             }
 #ifdef DOWNWELL_SKIP_LEVEL
-            if (skipLevelPending) {
-                // Initialization has now bound terrain and the entry RNG.
+            if (skipLevelPending && port.tick() >= 30 && !actorList.entryCoverVisible) {
+                // Initialization has now bound terrain and the entry RNG, and
+                // the entry wipe has finished (an exit wipe cannot overlap it).
                 // Only the first level is skipped; later levels play normally.
                 port.registerLevelExit(176 + port.player().offsetY());
                 skipLevelPending = false;

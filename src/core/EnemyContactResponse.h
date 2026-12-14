@@ -25,8 +25,11 @@ EnemyContact applyEnemyContact(int object, const ContactActor& enemy,
     if (!active || enemyHealth <= 0 || !playerCanAct(playerHealth)) return EnemyContact::none;
     const ContactActor playerContact{player.offsetXFixed(), player.offsetYFixed(),
                                     player.facing(), 1, 31};
-    const auto contact = classifyEnemyContact(playerContact, enemy, object,
-        player.frameStartYFixed(), stompY == 0x7fffffffL ? enemy.y : stompY);
+    const auto contact = object == 120
+        ? classifySkeletonContact(playerContact, enemy, player.frameStartYFixed(), publishedY,
+              player.grounded(), player.speedYFifths() > 0)
+        : classifyEnemyContact(playerContact, enemy, object,
+              player.frameStartYFixed(), stompY == 0x7fffffffL ? enemy.y : stompY);
     if (contact == EnemyContact::stomp) {
         if (!reward()) return EnemyContact::none;
         if (!retire()) return EnemyContact::none;
@@ -70,7 +73,7 @@ bool stepEnemyContacts(unsigned count, Player& player, int& health,
         const int object = enemy.objectId;
         if (!enemy.active || enemy.health <= 0 ||
             (object != 111 && object != 112 && object != 113 && object != 114 &&
-             object != 116 && object != 117 && object != 119 && object != 126)) continue;
+             object != 116 && object != 117 && object != 119 && object != 120 && object != 126)) continue;
         const auto location = locate(enemy);
         bool succeeded = true;
         const auto contact = applyEnemyContact(object, location.actor,

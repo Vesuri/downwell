@@ -874,6 +874,9 @@ bool GameplayWorld::configureEnemy(unsigned index, int objectId,
     enemy.auxiliaryState = auxiliaryState;
     enemy.alarm0 = alarm0;
     enemy.alarm1 = alarm1;
+    enemy.alarm2 = -1;
+    enemy.alarm3 = -1;
+    enemy.hitStun = false;
     enemy.direction = direction;
     enemy.moveSpeed = moveSpeed;
     enemy.imagePhase = 0;
@@ -1423,6 +1426,162 @@ bool GameplayWorld::bumpCompactSkulls(){
     return run_.effectsSucceeded;
 }
 
+// ---- enmSkeleton 120 (C1.4) -------------------------------------------------
+// Record fields: spriteId is sprite_index, auxiliaryState imgSp (twentieths),
+// facing image_xscale, motionState eShotDelay, hitStun the Alarm-1-cleared
+// stun, alarm0..alarm3 its alarms and frogHit the queued bullet hit. It never
+// moves: x and y stay on the snapped birth cell.
+downwell::SkeletonThrower GameplayWorld::skeletonThrower(const EnemyState& enemy)const{
+    downwell::SkeletonThrower t;
+    t.sprite=enemy.spriteId;t.rate=unsigned(enemy.auxiliaryState);t.facing=enemy.facing;
+    t.hitStun=enemy.hitStun;t.shot=enemy.motionState!=0;
+    t.alarm[0]=enemy.alarm0;t.alarm[1]=enemy.alarm1;t.alarm[2]=enemy.alarm2;t.alarm[3]=enemy.alarm3;
+    return t;
+}
+
+void GameplayWorld::storeSkeletonThrower(EnemyState& enemy,const downwell::SkeletonThrower& t){
+    enemy.auxiliaryState=int(t.rate);enemy.hitStun=t.hitStun;enemy.motionState=t.shot?1:0;
+    enemy.alarm0=t.alarm[0];enemy.alarm1=t.alarm[1];enemy.alarm2=t.alarm[2];enemy.alarm3=t.alarm[3];
+}
+
+bool GameplayWorld::publishSkeleton(EnemyState& enemy,const downwell::SkeletonThrower& t){
+    if(t.facing!=enemy.facing){
+        if(!publishEnemyTransform(enemy,downwell::RunnerTransformField::scaleX,t.facing))return false;
+        enemy.facing=t.facing;
+    }
+    if(!publishEnemySprite(enemy,t.sprite))return false;
+    enemy.spriteId=t.sprite;
+    const unsigned cycle=downwell::SkeletonThrower::frames(t.sprite)*256u;
+    while(enemy.imagePhase>=cycle)enemy.imagePhase-=cycle;
+    if(!publishEnemyImage(enemy,enemy.imagePhase))return false;
+    enemy.imageFrame=enemy.imagePhase>>8;
+    return true;
+}
+
+// myBone = instance_create(x, y - 10, bulletEnmBone) (its Create draws three
+// words), soundPlayOL(134), yarc = choose(-3, -3.1, -3.2), then
+// xarc = image_xscale * choose(1, 0.8, 1.2) unless sign(global.plx - x) is 0
+// (precise plx against the whole pixel), when it is 1. A full store still
+// draws and plays the throw; only the bone is missing.
+bool GameplayWorld::throwSkeletonBone(const EnemyState& enemy,int facing){
+    unsigned slot=0;
+    while(slot<compactBoneEnd_&&compactBones_[slot].live)++slot;
+    downwell::BoneShot spare;
+    downwell::BoneShot& shot=slot<compactBoneCapacity?compactBones_[slot].shot:spare;
+    shot.create(enemy.x,enemy.y-10,enemyRandom_);
+    playEnemySound(134,enemy.y+176);
+    static const int arc[]={-30,-31,-32},side[]={10,8,12};
+    const int yarc=arc[enemyRandom_.chooseIndexSmall(3)];
+    const bool separated=player_.frameStartXFixed()!=enemy.x*256L;
+    const int xarc=separated?facing*side[enemyRandom_.chooseIndexSmall(3)]:10;
+    shot.launch(xarc,yarc);
+    if(slot<compactBoneCapacity){
+        compactBones_[slot].birth=tick_;compactBones_[slot].live=true;
+        if(slot==compactBoneEnd_)++compactBoneEnd_;
+    }
+    return run_.effectsSucceeded;
+}
+
+bool GameplayWorld::stepSkeleton(EnemyState& enemy){
+    const bool frozen=compactTimeStop()&&stopped();
+    enemy.frozen=frozen;
+    auto t=skeletonThrower(enemy);
+    if(frozen){
+        // image_speed = 0; only Alarm 0 is held. The hit flag waits.
+        if(t.alarm[0]>0)++t.alarm[0];
+        if(enemy.frogHit.ready)enemy.frogHit.pending=true;
+        storeSkeletonThrower(enemy,t);
+    }else{
+        enemy.imageSpeed=t.rate; // image_speed = imgSp
+        const bool hit=enemy.frogHit.consume();
+        enemy.frogHit.remaining=0;
+        const auto effects=t.step(hit,enemy.x*256L>player_.frameStartXFixed(),enemy.imagePhase);
+        if(effects.resetImage)enemy.imageRemainder=0;
+        if(effects.hitSound)playEnemySound(133,enemy.y+176);
+        storeSkeletonThrower(enemy,t);
+        if(effects.throwBone&&!throwSkeletonBone(enemy,t.facing))return false;
+    }
+    // Every Step ends with takenImpact = 0, then the stunned pose.
+    enemy.takenImpactDamage=0;
+    if(t.hitStun)enemy.imageRemainder=0;
+    t.finish(enemy.imagePhase);
+    return publishSkeleton(enemy,t);
+}
+
+bool GameplayWorld::skeletonAlarm(EnemyState& enemy,unsigned alarm){
+    auto t=skeletonThrower(enemy);
+    t.alarmEvent(alarm,enemy.imagePhase);
+    storeSkeletonThrower(enemy,t);
+    if(alarm==2){
+        enemy.imageRemainder=0;
+        if(!publishEnemyImage(enemy,enemy.imagePhase))return false;
+    }
+    return run_.effectsSucceeded;
+}
+
+// ---- bulletEnmBone 269 (C1.4) ---------------------------------------------
+// scrFxNol(85, 0.3) at the bone.
+bool GameplayWorld::boneImpact(int x,int y){
+    return compactEffects_.spawnNoLoop(downwell::Fixed16::fromInteger(x+240),downwell::Fixed16::fromInteger(y+176),
+        85,threeTenths,{})||(run_.effectsSucceeded=false);
+}
+
+void GameplayWorld::advanceCompactBoneAnimation(){
+    for(unsigned i=0;i<compactBoneEnd_;++i)if(compactBones_[i].live)compactBones_[i].shot.advanceImage();
+}
+
+// Step: under pTimeStop only image_speed = 0; otherwise the motion and the
+// objHp check (blasts lower it). scrInView(0, 0, 0) follows either way, on
+// the published pixel and the view at the update's start.
+bool GameplayWorld::stepCompactBones(){
+    const bool frozen=compactTimeStop()&&stopped();
+    for(unsigned i=0;i<compactBoneEnd_;++i){
+        auto& b=compactBones_[i];
+        if(!b.live||b.birth==tick_)continue;
+        if(frozen)b.shot.speed=0;
+        else if(b.shot.step()){
+            b.live=false;
+            if(!boneImpact(b.shot.x,b.shot.y))return false;
+            continue;
+        }
+        bool visible;
+        if(!downwell::boneInPublishedViewQ8(b.shot.x+240,b.shot.y+176,boneViewLeft_,boneViewTopQ8_,160,284,visible))
+            return run_.effectsSucceeded=false;
+        if(!visible)b.live=false;
+    }
+    while(compactBoneEnd_&&!compactBones_[compactBoneEnd_-1].live)--compactBoneEnd_;
+    return true;
+}
+
+// Its Collision events in event order: parentWall (destroy, then the
+// impact), then objPlayer_n while active (scrTypicalDamage(1, 3, 2) unless
+// time is stopped, the impact, destroy). A destroyed bone has no further
+// events. Mask sprSkeletonBone 460 at the published pixel.
+bool GameplayWorld::collideCompactBones(){
+    if(!compactBoneEnd_)return true;
+    const bool frozen=compactTimeStop()&&stopped();
+    const auto player=downwell::contactWorldBounds({240L*256+player_.offsetXFixed(),176L*256+player_.offsetYFixed(),1,1,31});
+    const auto mask=downwell::contactSpriteBounds(460);
+    for(unsigned i=0;i<compactBoneEnd_;++i){
+        auto& b=compactBones_[i];
+        if(!b.live)continue;
+        const int x=b.shot.x+240,y=b.shot.y+176;
+        const downwell::ContactBounds bounds{x+mask.left,x+mask.right,y+mask.top,y+mask.bottom};
+        bool wall;
+        if(!steeringWallContact(bounds,wall))return false;
+        if(wall){
+            b.live=false;
+            if(!boneImpact(b.shot.x,b.shot.y))return false;
+            continue;
+        }
+        if(dead()||!b.shot.active||!downwell::contactBoundsOverlap(bounds,player))continue;
+        if(!frozen&&!spikeTrapDamage(x,y))return false;
+        if(!boneImpact(b.shot.x,b.shot.y))return false;
+        b.live=false;
+    }
+    return run_.effectsSucceeded;
+}
+
 bool GameplayWorld::captureEnemyStepOrder(){
     // The unbound order is a function of the active records' slot, lifetime,
     // activation tick and object, in array order: if none changed, the
@@ -1485,7 +1644,7 @@ void GameplayWorld::advanceEnemyAlarms()
         if (enemy.objectId == 113) enemy.frogHit.advanceFrame();
         if (enemy.objectId == 117) enemy.snailHit.advanceFrame();
         if (enemy.objectId == 116) enemy.batHit.advanceFrame();
-        if (enemy.objectId == 126) enemy.frogHit.advanceFrame();
+        if (enemy.objectId == 126 || enemy.objectId == 120) enemy.frogHit.advanceFrame();
     }
     // objControlerN 37 is the first object at alarm index 0.
     advanceCompactControllerAlarm();
@@ -1517,7 +1676,13 @@ void GameplayWorld::advanceEnemyAlarms()
     const bool timeEffects=timeStop_.changes.size()||timeStop_.shards.size();
     const auto changePhase=timeStop_.changes.beginPhase();
     const auto shardPhase=timeStop_.shards.beginPhase();
-    const unsigned alarms=compactCorpses_.size()?4:scenery_.gemChunkEnd||compactDebris_.size()||timeStop_.shards.size()?3:2;
+    unsigned alarms=compactCorpses_.size()?4:scenery_.gemChunkEnd||compactDebris_.size()||timeStop_.shards.size()?3:2;
+    // enmSkeleton 120 (C1.4) is the only enemy with Alarms 2 and 3.
+    bool skeletons=false;
+    if(run_.stage.area==2)
+        for(unsigned i=0;i<enemyCount_&&!skeletons;++i)
+            skeletons=enemies_[i].active&&enemies_[i].objectId==120;
+    if(skeletons)alarms=4;
     // Every enemy alarm event acts on its own enemy (its state, alarms, RNG
     // draws, sounds and spawned effects). The unbound step order (activation
     // tick, then object) therefore decides only the order of events due at
@@ -1539,14 +1704,14 @@ void GameplayWorld::advanceEnemyAlarms()
             }
         }
       }
-      if(alarm<2){
+      if(alarm<2||skeletons){
         unsigned due=0;
         if(unorderedAlarms&&!ordered)
             for(unsigned i=0;i<enemyEnd&&due<2;++i){
                 const auto& enemy=enemies_[i];
                 if(!enemy.active||enemy.destroyRequested||
                    !((downwell::enemyAlarmEvents(enemy.objectId)>>alarm)&1u))continue;
-                due+=(alarm?enemy.alarm1:enemy.alarm0)==1;
+                due+=(alarm==0?enemy.alarm0:alarm==1?enemy.alarm1:alarm==2?enemy.alarm2:enemy.alarm3)==1;
             }
         if(unorderedAlarms&&!ordered&&due<2){
             if(!run_.effectsSucceeded)return;
@@ -1598,6 +1763,12 @@ bool GameplayWorld::advanceEnemyAlarm(EnemyState& enemy,unsigned alarm){
         const unsigned events = downwell::enemyAlarmEvents(enemy.objectId);
         const bool alarm0Fired = alarm == 0 && downwell::AlarmBank::advanceValue(enemy.alarm0, (events & 1) != 0);
         const bool alarm1Fired = alarm == 1 && downwell::AlarmBank::advanceValue(enemy.alarm1, (events & 2) != 0);
+        if (enemy.objectId == 120) {
+            const bool fired = alarm0Fired || alarm1Fired ||
+                (alarm == 2 && downwell::AlarmBank::advanceValue(enemy.alarm2, (events & 4) != 0)) ||
+                (alarm == 3 && downwell::AlarmBank::advanceValue(enemy.alarm3, (events & 8) != 0));
+            return !fired || skeletonAlarm(enemy, alarm);
+        }
 
         if (enemy.objectId == 112 && alarm1Fired) {
             enemy.auxiliaryState = -enemy.auxiliaryState;
@@ -1714,6 +1885,8 @@ bool GameplayWorld::stepEnemyRoomEffect(downwell::InstanceHandle key,int publish
         return stepEyefish(enemy);
     if (enemy.objectId == 126)
         return stepJumpySkull(enemy, publishedCameraX, generationCameraY);
+    if (enemy.objectId == 120)
+        return stepSkeleton(enemy);
     // Each family's Step body is inside if (!global.pTimeStop); the
     // presentation after it still runs, on the unchanged motion state.
     const bool frozen=compactTimeStop()&&stopped();
@@ -2072,6 +2245,8 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
         if(!publishEnemyImage(enemies_[i],enemies_[i].imagePhase))return {};
     }
     }
+    // Compact bones (C1.4) keep their own animation.
+    if(compactBoneEnd_)advanceCompactBoneAnimation();
     }
     DW_PROFILE_PHASE(profilePlayer);
     // Wrappers own a runtime pointer; rebind after any host-side runtime copy.
@@ -2096,6 +2271,11 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     int destroyedBlockY[destroyedCapacity] = {0};
 
     ++tick_;
+#ifdef DOWNWELL_INVULNERABLE
+    // Debug INVULNERABLE only (never in a shipping build): hits still land
+    // and show, but health is restored each tick, so a bot can survey levels.
+    if(health_>0&&health_<run_.combo.healthReserve.maximum)health_=run_.combo.healthReserve.maximum;
+#endif
     firedThisStep_=false;
     // W2.3: the audio clock of this source step (see SoundVoices).
     run_.soundRequests.setTick(tick_);
@@ -2589,6 +2769,8 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     // Compact objDeadBody 263, then Scattered16/gemChunk/TorchFire/Torch
     // (289-296), then compact debris 370.
     if(compactCorpses_.size()&&!stepCompactCorpses(corpseStepPhase))return {};
+    // bulletEnmBone 269 follows objDeadBody 263.
+    if(compactBoneEnd_&&!stepCompactBones())return {};
     // bulletExplosion1 272, explosionSmall 274 and bulletBlast 276.
     if(blastEnd_&&!stepCompactBlasts(blastStepLastSerial))return {};
     if(!scenery_.empty()&&!stepCompactScenery())return {};
@@ -2663,6 +2845,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     if (bloodEnd_ && !collideCompactBlood()) return {};
     if (balloon_.live && !collideCompactBalloon()) return {}; // decoyBalloon 256
     if (!dead() && !eatCompactCorpses()) return {};
+    if (compactBoneEnd_ && !collideCompactBones()) return {}; // bulletEnmBone 269
     if (run_.upgrades.levels[8] && guns_.casingEnd && !collideHotCasings()) return {};
     if (blastEnd_ && !collideCompactBlasts()) return {};
     if (!scenery_.empty() && !collideCompactScenery()) return {};
@@ -3260,6 +3443,8 @@ bool GameplayWorld::resetCompactScenery(){
     // scrPlayerInit: aimAngle = 0, burstCount = 0; room instances are gone.
     guns_.clear();aimAngle_=0;burstCount_=0;burstAlarm_=-1;
     if(!compactDebris_.clear())return run_.effectsSucceeded=false;
+    for(unsigned i=0;i<compactBoneEnd_;++i)compactBones_[i].live=false;
+    compactBoneEnd_=0;
     clearCompactUpgrades();
     {struct Hooks{bool retire(std::uint32_t,const downwell::CorpseAnimation&){return true;}} hooks;
         if(!compactCorpses_.clear(hooks))return run_.effectsSucceeded=false;}
@@ -5001,6 +5186,7 @@ bool GameplayWorld::compactEnemyDeath(EnemyState& enemy,bool stomped){
         case 116:sprite=158;break;case 117:sprite=179;break;case 119:sprite=281;break;
         case 114:sprite=291;break;
         case 126:sprite=-1;break; // no corpse: two breakablesDebris instead
+        case 120:sprite=206;break; // sprSkeletonDead, then two breakablesDebris
         default:return run_.effectsSucceeded=false;
     }
     // scrEnemyDeath: gunshotStop (toggleGuncut is on) before momentDelay.
@@ -5023,6 +5209,7 @@ bool GameplayWorld::compactEnemyDeath(EnemyState& enemy,bool stomped){
         case 111:deathSound=121;break;case 112:deathSound=123;break;case 113:deathSound=114;break;
         case 116:deathSound=111;break;case 117:deathSound=119;break;case 114:deathSound=-1;break;
         case 126:deathSound=135;break;
+        case 120:deathSound=132;break;
         default:deathSound=124;break;
     }
     // The family's last act before instance_destroy.
@@ -5035,7 +5222,11 @@ bool GameplayWorld::compactEnemyDeath(EnemyState& enemy,bool stomped){
         240+int(downwell::roundGameMakerQ8(player_.frameStartXFixed())),
         176+int(downwell::roundGameMakerQ8(player_.frameStartYFixed())),true))return false;
     if(!compactDamageEffectsAdmitted){spawnReward(enemy,stomped);return run_.effectsSucceeded;}
-    if(!compactBloodfx(px,py)||!emitBoxSmoke(fx,fy)||!run_.emitFlash<1,0,0>(fx,fy,enemyRandom_))return false;
+    // enmSkeleton: scrSmokefx(xx, yy, 5, 1) and scrFlashballfx(xx, yy, 6, 2, 10).
+    const bool skeleton=enemy.objectId==120;
+    if(!compactBloodfx(px,py))return false;
+    if(skeleton?!run_.emitSmokeBurst(px,py,enemyRandom_)||!run_.emitFlashBurst(px,py,enemyRandom_):
+       !emitBoxSmoke(fx,fy)||!run_.emitFlash<1,0,0>(fx,fy,enemyRandom_))return false;
     spawnReward(enemy,stomped);
     if(!run_.effectsSucceeded)return false;
     if(sprite<0){
@@ -5066,9 +5257,15 @@ bool GameplayWorld::compactEnemyDeath(EnemyState& enemy,bool stomped){
     // global.pugRip (Rest in Pieces): the corpse takes objHp 1 once active.
     // scrDeadBody(dead sprite, takenImpact / 5, 102) with the enemy's xsp
     // (Q8 speedX) and image_xscale.
-    return compactCorpses_.createDeathQ16(enemy.x+240,enemy.y+176,sprite,enemy.takenImpactDamage,enemy.speedX*256,
-        enemy.objectId==117?enemy.motionState:enemy.facing,102,run_.upgrades.levels[3]!=0,enemyRandom_,hooks)||
-        (run_.effectsSucceeded=false);
+    if(!compactCorpses_.createDeathQ16(enemy.x+240,enemy.y+176,sprite,enemy.takenImpactDamage,enemy.speedX*256,
+        enemy.objectId==117?enemy.motionState:enemy.facing,102,run_.upgrades.levels[3]!=0,enemyRandom_,hooks))
+        return run_.effectsSucceeded=false;
+    // enmSkeleton: repeat(2) breakablesDebris at (x, y - 5) after its body.
+    if(skeleton)for(unsigned n=0;n<2;++n){
+        std::uint32_t debris;
+        if(!spawnCompactDebris(px,downwell::Fixed16::fromInteger(enemy.y+176-5),debris))return false;
+    }
+    return true;
 }
 
 // maskDead 599 against walls (and, for sParentSolid, platforms). The mask

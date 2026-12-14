@@ -174,6 +174,22 @@ inline EnemyContact classifyEnemyContact(const ContactActor& player,
     return stompable && stompY > playerStartY + 2 * 256
         ? EnemyContact::stomp : EnemyContact::damage;
 }
+// enmSkeleton 120's own Collision with objPlayer_n (C1.4), not
+// typStompable: with y > global.ply an airborne, falling player stomps; then
+// a grounded player, or one below its origin (global.ply > y), is damaged.
+// Rising onto its head does neither. y is the whole published pixel and
+// global.ply the frame-start Q8 position, so the comparisons are exact.
+inline EnemyContact classifySkeletonContact(const ContactActor& player,
+    const ContactActor& enemy, long playerStartY, int enemyY, bool grounded, bool falling) {
+    const ContactBounds a = contactWorldBounds(player);
+    const ContactBounds b = contactWorldBounds(enemy);
+    if (a.left == a.right || b.left == b.right ||
+        a.left >= b.right || b.left >= a.right ||
+        a.top >= b.bottom || b.top >= a.bottom) return EnemyContact::none;
+    const long y = long(enemyY) * 256;
+    if (y > playerStartY && !grounded && falling) return EnemyContact::stomp;
+    return grounded || playerStartY > y ? EnemyContact::damage : EnemyContact::none;
+}
 inline EnemyContact classifyEnemyContact(const ContactActor& player,
     const ContactActor& enemy, int object, long playerStartY) {
     return classifyEnemyContact(player, enemy, object, playerStartY, enemy.y);

@@ -1019,7 +1019,9 @@ inline void checkGeneratedSourceBirths(const downwell::ObjectPack& objects,
         auto allocate=[&](int,unsigned& id){++allocations;id=failure==1?0:850001;return failure!=0;};
         auto backend=[&](const auto&,unsigned){++publications;return false;};
         auto shop=[&](const auto&,auto&){++shops;return false;};
-        const int object=failure==3?120:failure==4?277:92;
+        // failure 3: an object no generation path admits (parentLife 34;
+        // enmSkeleton 120 is a compact enemy since C1.4).
+        const int object=failure==3?34:failure==4?277:92;
         assert(!world->createGeneratedInstanceWithSourceIds({object,240,512},objects,allocate,backend,shop));
         assert(!world->effectsSucceeded()&&world->breakableSlots()==0&&
             allocations==(failure<3?1u:0u)&&publications==(failure==2?1u:0u)&&shops==(failure==4?1u:0u));

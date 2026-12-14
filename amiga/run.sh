@@ -47,7 +47,15 @@ else
     for part in $PARTS; do mv -f "$RUN/build/Downwell.$part.new" "$RUN/build/Downwell.$part"; done
   fi
   if [ -n "$why" ]; then
-    if [ -f "$EXE" ]; then
+    missing=""
+    for part in $PARTS; do
+      [ "$part" = exe ] || [ -f "${EXE%.exe}.$part" ] || missing="$missing Downwell.$part"
+    done
+    if [ -f "$EXE" ] && [ -n "$missing" ]; then
+      echo "$why, and this instance's snapshot from $(date -r "$EXE" '+%Y-%m-%d %H:%M') predates files the game now needs:$missing"
+      echo "build the normal game with 'make -C amiga' when no check is running"
+      exit 1
+    elif [ -f "$EXE" ]; then
       echo "$why; running this instance's snapshot from $(date -r "$EXE" '+%Y-%m-%d %H:%M')"
     else
       echo "$why and this instance has no playable snapshot yet: build one with 'make -C amiga' when no check is running"

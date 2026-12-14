@@ -219,7 +219,8 @@ BANK_BUDGETS.update({'game': 518 * 1024, 'game-planes': 205 * 1024})
 # the cavern roots with area two's wall tile 74 for sprTile1 51 and
 # breakablesDebris' sprDebrisWood 116 for sprDebrisRock 115. Area two's own
 # families add their art with their items (C1.2-C1.6).
-CATACOMB_ROOTS = (CAVERN_ROOTS - {51, 115}) | {74, 116} | {573, 574, 575, 580, 581} | {242, 244, 245}
+CATACOMB_ROOTS = (CAVERN_ROOTS - {51, 115}) | {74, 116} | {573, 574, 575, 580, 581} | {242, 244, 245} | \
+    {205, 206, 207, 208, 460}  # C1.4 the skeleton (hit, corpse, throw, idle) and its bone
 CATACOMB_IDS = frozenset(
     {root + offset for root in CATACOMB_ROOTS for offset in (0, 62000, 63000)} |
     {65006, 65100, 65101, 65102, 65103, 65104, 65105, 65106, 65107,
@@ -241,6 +242,11 @@ BANK_BUDGETS.update({'catacomb': 512 * 1024, 'catacomb-planes': 203 * 1024,
 # 537,980 -> 542,394 (past 526 KiB), planes 214,810 -> 217,094 (past 210 KiB).
 BANK_BUDGETS.update({'catacomb': 516 * 1024, 'game': 530 * 1024,
                      'catacomb-planes': 206 * 1024, 'game-planes': 213 * 1024})
+# C1.4 the skeleton (idle, throw, hit and its corpse, both facings, hardware
+# streams) and its bone add 11,372 CPU bytes: 527,750 -> 539,122, past
+# 516 KiB, and its planes (Chip) 209,760 -> 214,710, past 206 KiB. The
+# reference game banks already held this art.
+BANK_BUDGETS.update({'catacomb': 528 * 1024, 'catacomb-planes': 212 * 1024})
 
 
 def require_budget(bank, size):

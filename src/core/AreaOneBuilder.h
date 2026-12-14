@@ -181,7 +181,7 @@ public:
     }
     unsigned area() const { return area_; }
     // Builder-placed families of area 2 that the compact world does not run
-    // yet (spikes, traps, scenery, skulls, skeletons, the area-2 spawner):
+    // yet (spiders, the area-2 spawner):
     // not created, so their Create events draw no RNG. Each later item that
     // adds a family removes it from this count.
     std::uint32_t deferredCreates() const { return deferredCreates_; }

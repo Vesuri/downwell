@@ -126,6 +126,8 @@ int main() {
             long offsetXFixed() const { return 0; }
             long offsetYFixed() const { return 0; }
             long frameStartYFixed() const { return 0; }
+            bool grounded() const { return false; }
+            long speedYFifths() const { return 0; }
             int facing() const { return 1; }
             void stompBounce() { ++bounces; }
             void contactKnockback(int x, int y) { ++knocks; knockX = x; knockY = y; }
@@ -193,6 +195,8 @@ int main() {
             long offsetXFixed() const { return 0; }
             long offsetYFixed() const { return 0; }
             long frameStartYFixed() const { return 0; }
+            bool grounded() const { return false; }
+            long speedYFifths() const { return 0; }
             int facing() const { return 1; }
             void stompBounce() { ++bounces; }
             void contactKnockback(int, int) { ++knocks; }
@@ -260,6 +264,8 @@ int main() {
                 long offsetXFixed() const { return 0; }
                 long offsetYFixed() const { return y; }
                 long frameStartYFixed() const { return 0; }
+            bool grounded() const { return false; }
+            long speedYFifths() const { return 0; }
                 int facing() const { return 1; }
                 void stompBounce() { y -= 64 * 256; ++bounces; }
                 void contactKnockback(int, int) {}

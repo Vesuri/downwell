@@ -2148,6 +2148,15 @@ test-jumpy-skull: build/jumpy-skull-test
 	./build/jumpy-skull-test
 test: test-jumpy-skull
 
+build/skeleton-thrower-test: tests/core/SkeletonThrowerTest.cpp $(HOST_CHECK_HEADERS)
+	@mkdir -p build
+	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
+
+.PHONY: test-skeleton-thrower
+test-skeleton-thrower: build/skeleton-thrower-test
+	./build/skeleton-thrower-test
+test: test-skeleton-thrower
+
 .PHONY: verify-natural-exit verify-route-sweep verify-gameplay-death-state
 test: verify-gameplay-death-state
 verify-route-sweep: generate-room-pack generate-object-pack generate-builder-pattern-pack $(AMIGA_SCENE_TEST_TARGET)

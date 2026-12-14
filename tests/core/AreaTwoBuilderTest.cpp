@@ -66,12 +66,12 @@ int main(int argc, char** argv) {
     // Create families the area-two builder publishes: terrain, boxes,
     // rewards and shared objects, torches (296) and bats (116, 111) since
     // C1.1; spike traps (102), catacombThings (297), cobwebs (299) and
-    // chains (300) since C1.2; jumpy skulls (126) since C1.3. The rest are
-    // counted as deferred until their own items.
-    const std::set<int> allowed{60, 62, 82, 92, 93, 99, 102, 106, 109, 111, 116, 126, 277, 285, 289, 293,
+    // chains (300) since C1.2; jumpy skulls (126) since C1.3; skeletons
+    // (120) since C1.4. The rest are counted as deferred until their own items.
+    const std::set<int> allowed{60, 62, 82, 92, 93, 99, 102, 106, 109, 111, 116, 120, 126, 277, 285, 289, 293,
                                 296, 297, 299, 300, 306, 376};
     std::set<int> seen;
-    unsigned maxTraps = 0, maxDecor = 0, maxEnemies = 0, skulls = 0, sharedCells = 0;
+    unsigned maxTraps = 0, maxDecor = 0, maxEnemies = 0, skulls = 0, sharedCells = 0, skeletons = 0;
     for (unsigned level = 1; level <= 3; ++level) {
         for (unsigned seed = 1; seed <= 40; ++seed) {
             const Level a = generate(pack, level, seed, seed & 1);
@@ -99,6 +99,12 @@ int main(int argc, char** argv) {
                     require(c.integerVelocityX == 128 && c.alarms.get(1) == 30 && c.alarms.get(0) < 0,
                             "jumpy skull Create fields");
                 }
+                // enmSkeleton Create: move_snap(16, 16), grounded, no alarms.
+                if (c.objectId == 120) {
+                    ++skeletons;
+                    require(c.x % 16 == 0 && c.y % 16 == 0, "skeleton snapped to the grid");
+                    require(c.grounded && c.alarms.get(0) < 0 && c.alarms.get(1) < 0, "skeleton Create fields");
+                }
             }
             // 'd' births at x+8 then x-8: a pair whose snapped columns meet.
             for (std::size_t i = 1; i < a.commands.size(); ++i) {
@@ -117,7 +123,7 @@ int main(int argc, char** argv) {
             }
             std::vector<int> enemyY;
             for (const auto& c : a.commands)
-                if (c.objectId == 111 || c.objectId == 116 || c.objectId == 126) enemyY.push_back(c.y);
+                if (c.objectId == 111 || c.objectId == 116 || c.objectId == 120 || c.objectId == 126) enemyY.push_back(c.y);
             const auto window = [](const std::vector<int>& ys, int span) {
                 unsigned most = 0;
                 for (std::size_t i = 0; i < ys.size(); ++i) {
@@ -143,8 +149,10 @@ int main(int argc, char** argv) {
     require(seen.count(102) && seen.count(297) && seen.count(299) && seen.count(300),
             "spike traps, catacombThings, cobwebs and chains appear");
     require(seen.count(126) && sharedCells, "jumpy skulls appear, including a pair sharing its cell");
+    require(seen.count(120), "skeletons appear");
     std::cout << "most live at once: " << maxTraps << " spike traps, " << maxDecor << " decor, "
-              << maxEnemies << " enemies (" << skulls << " skulls, " << sharedCells << " paired in one cell)\n";
+              << maxEnemies << " enemies (" << skulls << " skulls, " << sharedCells << " paired in one cell, "
+              << skeletons << " skeletons)\n";
     require(maxEnemies <= 64, "live area-two enemies fit GameplayWorld's 64 records");
     require(maxTraps <= CompactScenery::trapCapacity && maxDecor <= CompactScenery::decorCapacity,
             "live catacomb scenery fits CompactScenery");

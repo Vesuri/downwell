@@ -13,7 +13,7 @@ enum class MainRoomLifetimePhase { step, endStep };
 // performs autotiling, so admitting this event must not admit the box body.
 inline bool hasSimpleOutOfViewEndStep(int objectId) {
     switch (objectId) {
-    case 93: case 111: case 112: case 113: case 116: case 117: case 119: case 126:
+    case 93: case 111: case 112: case 113: case 116: case 117: case 119: case 120: case 126:
         return true;
     default: return false;
     }
@@ -24,7 +24,7 @@ inline bool usesMainRoomOutOfView(int objectId, int area) {
     switch (objectId) {
     case 60: return area == 5;
     case 92: case 93: case 111: case 112: case 113: case 116:
-    case 117: case 119: case 126: case 289: return true;
+    case 117: case 119: case 120: case 126: case 289: return true;
     default: return false;
     }
 }

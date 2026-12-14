@@ -163,7 +163,7 @@ int main() {
                     std::lround(instance.imageSpeed * 20) == profile.animationRate && instance.untouched == 37,
                     "SDL creation adapter preserves shared health/reward/rate without resetting other state");
         }
-        for (int object : {-1, 0, 110, 115, 118, 120}) { // 115, 118: steering, not this profile
+        for (int object : {-1, 0, 110, 115, 118, 121}) { // 115, 118: steering, not this profile; 120 is compact since C1.4
             const auto profile = downwell::enemyCreateProfile(object);
             require(profile.health == 0 && profile.reward == 0 && profile.animationRate == 0,
                     "unsupported objects are not misclassified as supported enemies");

@@ -103,7 +103,7 @@ bool AmigaAreaOneTerrainBuilder::collect(
     const bool enemy = command.objectId == 111 || command.objectId == 112 ||
                        command.objectId == 113 || command.objectId == 116 ||
                        command.objectId == 117 || command.objectId == 119 ||
-                       command.objectId == 126;
+                       command.objectId == 120 || command.objectId == 126;
     if (enemy && context.enemies_ != 0) {
         if (context.enemyCount_ >= context.enemyCapacity_) {
             context.failed_ = true;

@@ -92,6 +92,7 @@
 #include "core/FrogPresentation.h"
 #include "core/FrogBehavior.h"
 #include "core/JumpySkull.h"
+#include "core/SkeletonThrower.h"
 #include "core/CrawlerMotion.h"
 #include "core/SnailMotion.h"
 #include "core/SnailHitState.h"
@@ -280,7 +281,10 @@ public:
         // phase holds the frame.
         bool frozen=false;
         // enmJumpySkull 126 (C1.3): hitStun, cleared by its Alarm 0.
+        // enmSkeleton 120 (C1.4): hitStun, cleared by its Alarm 1.
         bool hitStun=false;
+        // enmSkeleton 120's Alarms 2 and 3 (C1.4); no other family has them.
+        int alarm2=-1,alarm3=-1;
         // The runner's animation advance. The jumpy skull's rate is in
         // fortieths (imgSp 0.175 = 7/40); the other families' in twentieths.
         void advanceImage(){
@@ -3125,6 +3129,11 @@ private:
     void bumpCompactFrogs();
     // C1.3: enmJumpySkull 126's Collision with enmJumpySkull after the Steps.
     bool bumpCompactSkulls();
+    // C1.4: bulletEnmBone 269's animation, Step (after objDeadBody 263) and
+    // its Collision events with parentWall, then objPlayer_n.
+    void advanceCompactBoneAnimation();
+    bool stepCompactBones();
+    bool collideCompactBones();
     void advanceEnemyAlarms();
     void updateCrawler(EnemyState& enemy, bool alarm, int cameraX, long cameraYQ8);
     GenerationStep generationStep_ = nullptr;
@@ -3300,6 +3309,14 @@ private:
     downwell::JumpySkullMotion jumpySkullMotion(const EnemyState& enemy)const;
     void storeJumpySkullMotion(EnemyState& enemy,const downwell::JumpySkullMotion& motion);
     bool publishJumpySkull(EnemyState& enemy,const downwell::JumpySkullMotion& motion);
+    // C1.4: enmSkeleton 120's Step, its alarms and its throw.
+    bool stepSkeleton(EnemyState& enemy);
+    bool skeletonAlarm(EnemyState& enemy,unsigned alarm);
+    bool throwSkeletonBone(const EnemyState& enemy,int facing);
+    bool boneImpact(int x,int y);
+    downwell::SkeletonThrower skeletonThrower(const EnemyState& enemy)const;
+    void storeSkeletonThrower(EnemyState& enemy,const downwell::SkeletonThrower& thrower);
+    bool publishSkeleton(EnemyState& enemy,const downwell::SkeletonThrower& thrower);
     bool advanceSteeringAlarm(EnemyState& enemy,unsigned alarm);
     bool hitSteeringEnemy(EnemyState& enemy,std::uint32_t directionTurns,int damage);
     bool collideSteeringEnemies();
@@ -3320,6 +3337,19 @@ private:
     // Compact objDeadBody 263 (W1.6): the world-one families' scrDeadBody
     // corpses, apart from the registered skeleton corpse owner.
     downwell::CorpseEffects<downwell::gameplayCompactCorpseCapacity,downwell::CorpseParticle> compactCorpses_;
+public:
+    // Compact bulletEnmBone 269 (C1.4). Bones are born in a skeleton's Step
+    // and Step from the next update; collisions include the newborn.
+    struct CompactBone {
+        downwell::BoneShot shot;
+        std::uint32_t birth=0;
+        bool live=false;
+    };
+    static constexpr unsigned compactBoneCapacity=24;
+    const CompactBone* compactBones(unsigned& end)const{end=compactBoneEnd_;return compactBones_;}
+private:
+    CompactBone compactBones_[compactBoneCapacity];
+    unsigned compactBoneEnd_=0;
     bool compactEnemyDeath(EnemyState& enemy,bool stomped);
     bool compactBulletImpact(EnemyState& enemy,downwell::Fixed16 x,downwell::Fixed16 y,
         std::uint32_t direction,int damage,bool laser);
