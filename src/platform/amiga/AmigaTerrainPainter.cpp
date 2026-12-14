@@ -503,6 +503,12 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
                       decoration.flipX ? 1 : 0);
     }
     }
+    // C1.2 catacomb scenery: live records, so rows painted later show the
+    // art their first Step chose.
+    if (runtime && runtime->catacombSceneryLive())
+        runtime->drawCatacombScenery(firstWorldY, finalWorldY, [&](int sprite, int frame, int x, int y, bool flip) {
+            drawGameAsset(renderer, UWORD(sprite), UWORD(frame), downwellPlayfieldX + x - viewX, y - viewY, flip ? 1 : 0);
+        });
     if (runtime) downwell::drawShopFixtures(runtime->shops(), [&](int sprite, int frame, int x, int y) {
         if (y + 24 >= firstWorldY && y - 24 < finalWorldY)
             drawGameAsset(renderer, sprite, frame, downwellPlayfieldX + x - viewX, y - viewY, 0);

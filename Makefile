@@ -2129,6 +2129,16 @@ test-area-two-builder: build/area-two-builder-test generated/downwell-area-two-p
 	./build/area-two-builder-test generated/downwell-area-two-patterns.dwbp
 test: test-area-two-builder
 
+# C1.2: spike traps, catacombThings, cobwebs and chains (CatacombScenery.h).
+build/catacomb-scenery-test: tests/core/CatacombSceneryTest.cpp src/core/GameMakerRandom.cpp $(HOST_CHECK_HEADERS)
+	@mkdir -p build
+	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
+
+.PHONY: test-catacomb-scenery
+test-catacomb-scenery: build/catacomb-scenery-test
+	./build/catacomb-scenery-test
+test: test-catacomb-scenery
+
 .PHONY: verify-natural-exit verify-route-sweep verify-gameplay-death-state
 test: verify-gameplay-death-state
 verify-route-sweep: generate-room-pack generate-object-pack generate-builder-pattern-pack $(AMIGA_SCENE_TEST_TARGET)

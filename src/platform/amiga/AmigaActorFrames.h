@@ -80,8 +80,9 @@ private:
     // afterimages): 1,274 cavern and 1,298 reference frames, resolving 747
     // and 805 hardware sprite parts (most frames are CPU-drawn, with none).
     // W1.11's low-health red pages (250 frames): 1,579 cavern and 1,603
-    // reference frames, no new parts.
-    static constexpr unsigned sprites=741,pages=10,capacity=1664,partCapacity=1024;
+    // reference frames, no new parts. C1.2's catacomb scenery (573-575,
+    // 580, 581): 1,596 cavern, 1,620 catacomb and 1,670 reference frames.
+    static constexpr unsigned sprites=741,pages=10,capacity=1728,partCapacity=1024;
     // W1.9's explosions (463, 470), drone (131), balloon (526, 700, 701) and jetpack flame (21-23) are drawn only on the CPU
     // effect surface, which resolves them from the pack itself
     // (tools/amiga_scene_contract.py SURFACE_ONLY_IDS): no actor frames.

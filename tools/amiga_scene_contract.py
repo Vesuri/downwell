@@ -16,6 +16,9 @@ UPGRADE_PLAYER_IDS = frozenset({1, 3, 15, 20, 27, 31, 37})
 GAME_IDS = frozenset({
     # C1.1 area two's wall tile sprTileCtest (global.levelTile[2]).
     74,
+    # C1.2 the catacomb scenery: spike traps (and rusty), catacombThings,
+    # cobwebs and chains; the cobweb and the things face either way.
+    573, 574, 575, 580, 581, 62575, 62580,
     0, 1, 3, 12, 15, 27, 31, 37, 51, 76, 84, 85, 91, 92, 96, 101, 102,
     115, 116, 117, 127, 133, 134, 139, 143, 147, 149, 150, 151, 152,
     153, 154, 157, 162, 163, 164, 166, 168, 170, 172, 173, 175, 176,
@@ -213,7 +216,7 @@ BANK_BUDGETS.update({'game': 518 * 1024, 'game-planes': 205 * 1024})
 # the cavern roots with area two's wall tile 74 for sprTile1 51 and
 # breakablesDebris' sprDebrisWood 116 for sprDebrisRock 115. Area two's own
 # families add their art with their items (C1.2-C1.6).
-CATACOMB_ROOTS = (CAVERN_ROOTS - {51, 115}) | {74, 116}
+CATACOMB_ROOTS = (CAVERN_ROOTS - {51, 115}) | {74, 116} | {573, 574, 575, 580, 581}
 CATACOMB_IDS = frozenset(
     {root + offset for root in CATACOMB_ROOTS for offset in (0, 62000, 63000)} |
     {65006, 65100, 65101, 65102, 65103, 65104, 65105, 65106, 65107,
@@ -221,6 +224,14 @@ CATACOMB_IDS = frozenset(
     {65120 + ord(c) - ord('A') for c in 'ABCEGHILMNOPRSTUY'}) & GAME_IDS
 BANK_BUDGETS.update({'catacomb': BANK_BUDGETS['cavern'],
                      'catacomb-planes': BANK_BUDGETS['cavern-planes']})
+# C1.2 the catacomb scenery (spike traps 573/574, catacombThings 575 and the
+# cobweb 580 in both facings, the chain 581) adds 10,236 CPU bytes: 513,098
+# -> 523,334, past 502 KiB.
+# Its planes (Chip) grow 201,060 -> 207,476, past 197 KiB. The reference game
+# banks grow likewise: CPU 527,744 -> 537,980 (past 518 KiB), planes 214,810
+# (past 205 KiB).
+BANK_BUDGETS.update({'catacomb': 512 * 1024, 'catacomb-planes': 203 * 1024,
+                     'game': 526 * 1024, 'game-planes': 210 * 1024})
 
 
 def require_budget(bank, size):

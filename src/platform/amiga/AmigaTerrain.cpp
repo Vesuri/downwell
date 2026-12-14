@@ -343,11 +343,12 @@ bool contactCell(int x, int y, unsigned& cell) {
 // own Create sets, unless an earlier box already holds that flag. Fails only
 // when the overflow records are full, before any occupancy changes.
 bool addContact(AmigaTerrainIndex& index, int objectId, int x, int y, bool boxFlag) {
-    if (objectId != 60 && objectId != 92 && objectId != 293) return true;
+    if (objectId != 60 && objectId != 92 && objectId != 102 && objectId != 293) return true;
     unsigned cell;
     if (!contactCell(x, y, cell)) return false;
     auto& flags = index.cells[cell];
-    if (objectId == 60 && (flags & wallContactMask) != wallContactMask) {
+    // C1.2: a spikeTrap (102) is a subparentSolidWall counted with the walls.
+    if ((objectId == 60 || objectId == 102) && (flags & wallContactMask) != wallContactMask) {
         flags += wallContactUnit;
         return true;
     }
@@ -584,8 +585,10 @@ bool amigaIndexedWall(const AmigaTerrainIndex& index, int x, int y) {
 bool amigaAddTerrainObject(AmigaTerrainIndex& index, int objectId, int x, int y,
                            bool initialRoomWall) {
     if (!addContact(index, objectId, x, y, true)) return false;
+    // A spike trap is solid and landable like a wall, without wall art.
     const unsigned flags = objectId == 60
         ? solidCell | landingCell | wallCell | (initialRoomWall ? roomWallCell : 0)
+        : objectId == 102 ? solidCell | landingCell
         : objectId == 92 ? breakableCell : objectId == 93 ? landingCell | platformCell : 0;
     if (!flags) return true;
     unsigned cell;

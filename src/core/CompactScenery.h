@@ -3,6 +3,7 @@
 #include "FixedPoint.h"
 #include "RunnerImageValue.h"
 #include "ScatteredEvents.h"
+#include "CatacombScenery.h"
 #include <cstdint>
 namespace downwell {
 // Compact native records for world one's builder scenery. The builder has
@@ -240,9 +241,15 @@ struct CompactScenery {
     CompactTorchRecord torches[torchCapacity];
     CompactTorchFireRecord fires[fireCapacity];
     CompactGrassRecord grass[grassCapacity];
-    unsigned scatteredEnd=0,gemChunkEnd=0,torchEnd=0,fireEnd=0,grassEnd=0;
-    void clear(){scatteredEnd=gemChunkEnd=torchEnd=fireEnd=grassEnd=0;}
-    bool empty()const{return !scatteredEnd&&!gemChunkEnd&&!torchEnd&&!fireEnd&&!grassEnd;}
+    // C1.2: live spike traps lie between the view's top less 160 (scrOutofview)
+    // and the builder's frontier; decor records leave 320 above the view.
+    static constexpr unsigned trapCapacity=64,decorCapacity=32; // at most 34 and 14 (test-area-two-builder)
+    CompactSpikeTrapRecord traps[trapCapacity];
+    CompactCatacombDecorRecord decor[decorCapacity];
+    unsigned scatteredEnd=0,gemChunkEnd=0,torchEnd=0,fireEnd=0,grassEnd=0,trapEnd=0,decorEnd=0;
+    void clear(){scatteredEnd=gemChunkEnd=torchEnd=fireEnd=grassEnd=trapEnd=decorEnd=0;}
+    bool empty()const{return !scatteredEnd&&!gemChunkEnd&&!torchEnd&&!fireEnd&&!grassEnd&&!trapEnd&&!decorEnd;}
+    bool catacomb()const{return trapEnd||decorEnd;}
     template<class Record,unsigned Capacity> static Record* append(Record (&records)[Capacity],unsigned& end){
         unsigned kept=0; // Stable compaction keeps creation order.
         for(unsigned i=0;i<end;++i)if(records[i].live){if(kept!=i)records[kept]=records[i];++kept;}

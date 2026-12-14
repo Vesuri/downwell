@@ -46,8 +46,9 @@ World 2 is area 2, the catacombs: levels 2-1 to 2-3 with their shops and
 side rooms, reached from the 1-3 clear, then the clear and upgrade screens,
 death, results and Retry in area 2, up to the hand-off to area 3 (the
 aquifer), where the slice now ends. Its builder (`builderCatacomb`) places
-spikes (`objSpike_n`), spike traps, torches, `catacombThings`, cobwebs and
-chains, and snakes, bats, jumpy skulls (126), skeletons (120) and spiders;
+spike traps, torches, `catacombThings`, cobwebs and chains (its `objSpike_n`
+symbol `A` is in no area-2 pattern), and snakes, bats, jumpy skulls (126),
+skeletons (120) and spiders;
 its spawner (`spawnerSet2`) adds `enmObake` (121), `gasWander` (123),
 `enmWanderSkull` (124) and bats by level and hard mode.
 
@@ -89,15 +90,13 @@ its spawner (`spawnerSet2`) adds `enmObake` (121), `gasWander` (123),
 
 Numbered as they are filed; keep the numbers as they close.
 
-Until C1.2 to C1.6 land, the live catacomb builder counts the Creates of
-their families (`AreaOneBuilder::deferredCreates`) instead of creating them,
+Until C1.3 to C1.6 land, the live catacomb builder counts the Creates of
+their families (`AreaOneBuilder::deferredCreates`: jumpy skulls, skeletons,
+spiders and the area-2 spawner) instead of creating them,
 so their Create events draw no RNG and area 2's layouts drift from the
 original after the first one; each item removes its families from that count.
 `START_AREA=2` (debug build flag) begins every new run at 2-1.
 
-2. **C1.2 The catacomb scenery and hazards:** `objSpike_n`, `spikeTrap`,
-   `catacombThings`, `Cobweb`, `Chain` and area 2's torches, with their
-   collisions, damage, animation and destruction.
 3. **C1.3 Jumpy skulls (126),** including the paired right-then-left
    births of the `d` symbol.
 4. **C1.4 Skeletons (120) and their bones:** the throw, bone contacts with

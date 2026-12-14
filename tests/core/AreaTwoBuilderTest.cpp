@@ -1,6 +1,7 @@
 // C1.1: area two's live builder (scrLevelPat2 with the catacomb patterns)
 // generates whole levels 2-1 to 2-3 from the installed DWBP v5 pack.
 #include "core/AreaOneBuilder.h"
+#include "core/CompactScenery.h"
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -62,11 +63,15 @@ int main(int argc, char** argv) {
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(file), {}};
     const BuilderPatternPack pack(bytes.data(), bytes.size());
     require(pack.valid(), "area-two pack");
-    // Create families the area-two builder publishes in C1.1: terrain, boxes,
-    // rewards and shared objects, torches (296) and bats (116, 111). The
-    // rest are counted as deferred until their own items.
-    const std::set<int> allowed{60, 62, 82, 92, 93, 99, 106, 109, 111, 116, 277, 285, 289, 293, 296, 306, 376};
+    // Create families the area-two builder publishes: terrain, boxes,
+    // rewards and shared objects, torches (296) and bats (116, 111) since
+    // C1.1; spike traps (102), catacombThings (297), cobwebs (299) and
+    // chains (300) since C1.2. The rest are counted as deferred until their
+    // own items.
+    const std::set<int> allowed{60, 62, 82, 92, 93, 99, 102, 106, 109, 111, 116, 277, 285, 289, 293, 296,
+                                297, 299, 300, 306, 376};
     std::set<int> seen;
+    unsigned maxTraps = 0, maxDecor = 0;
     for (unsigned level = 1; level <= 3; ++level) {
         for (unsigned seed = 1; seed <= 40; ++seed) {
             const Level a = generate(pack, level, seed, seed & 1);
@@ -83,7 +88,30 @@ int main(int argc, char** argv) {
                     require(false, "only C1.1 families are created");
                 }
                 require(c.x >= 0 && c.x <= 480, "x inside the shaft and its side rooms");
+                // catacombThings Create: irandom(4), one of five frames.
+                if (c.objectId == 297) require(c.integerImageIndex <= 4, "catacombThings frame");
             }
+            // Live records (CompactScenery capacities): traps from 160 above
+            // the view to the builder's frontier, at most a 318-pixel view
+            // bottom plus one whole pattern (under 336 pixels) below its top;
+            // decor from 320 above. Count every 848- and 1008-pixel window.
+            std::vector<int> trapY, decorY;
+            for (const auto& c : a.commands) {
+                if (c.objectId == 102) trapY.push_back(c.y);
+                if (c.objectId == 297 || c.objectId == 299 || c.objectId == 300) decorY.push_back(c.y);
+            }
+            const auto window = [](const std::vector<int>& ys, int span) {
+                unsigned most = 0;
+                for (std::size_t i = 0; i < ys.size(); ++i) {
+                    unsigned n = 0;
+                    for (int y : ys) n += y >= ys[i] && y < ys[i] + span;
+                    if (n > most) most = n;
+                }
+                return most;
+            };
+            const unsigned traps = window(trapY, 160 + 318 + 336 + 34), decor = window(decorY, 320 + 318 + 336 + 34);
+            if (traps > maxTraps) maxTraps = traps;
+            if (decor > maxDecor) maxDecor = decor;
             if (seed == 1)
                 std::cout << "2-" << level << " seed 1: " << a.patterns << " patterns, "
                           << a.sideRooms << " side rooms, " << a.commands.size() << " creates, "
@@ -91,6 +119,11 @@ int main(int argc, char** argv) {
         }
     }
     require(seen.count(60) && seen.count(92) && seen.count(296), "walls, boxes and torches appear");
+    require(seen.count(102) && seen.count(297) && seen.count(299) && seen.count(300),
+            "spike traps, catacombThings, cobwebs and chains appear");
+    std::cout << "most live at once: " << maxTraps << " spike traps, " << maxDecor << " decor\n";
+    require(maxTraps <= CompactScenery::trapCapacity && maxDecor <= CompactScenery::decorCapacity,
+            "live catacomb scenery fits CompactScenery");
     std::cout << "objects:";
     for (int id : seen) std::cout << ' ' << id;
     std::cout << '\n';

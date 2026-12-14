@@ -182,6 +182,15 @@ bool AreaOneBuilder::emitObject(std::int32_t objectId, int x, int y,
     case 82:
         command.setTimeFieldRadiusWord(random.nextU32());
         break;
+    case 297:
+        // catacombThings Create: image_index = irandom(image_number - 1) of
+        // sprCatacombThings' five frames.
+        command.imageSpeed = 0.0F;
+        command.integerImageIndex = random.irandomSmall(4);
+#ifndef DOWNWELL_FREESTANDING
+        command.imageIndex = static_cast<float>(command.integerImageIndex);
+#endif
+        break;
     case 293: {
         command.imageSpeed = 0.0F;
         command.alarms.set(1, 30 + static_cast<int>(random.irandomSmall(30)));
@@ -445,7 +454,8 @@ bool AreaOneBuilder::emitCatacombText(const std::uint8_t* text, std::uint32_t le
         [&](char symbol, int x, int y) {
             return area.cell(symbol, x, y, level, hard_, random, [&](int object, int cx, int cy) {
                 switch (object) {
-                case 111: case 116: case 296:
+                // C1.2: spike traps, catacombThings, cobwebs and chains.
+                case 102: case 111: case 116: case 296: case 297: case 299: case 300:
                     return emitObject(object, cx, cy, random, emit, context);
                 default:
                     ++deferredCreates_;

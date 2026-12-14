@@ -1324,6 +1324,13 @@ bool GameplayWorld::captureEnemyStepOrder(){
 void GameplayWorld::advanceEnemyAlarms()
 {
     DW_PROFILE_PHASE(profileEnemyAlarms);
+    // hardSpikeController (C1.2, hard mode in area 2) is object 38, the
+    // first at alarm index 0. Its Step's alarmStop(0) never holds it: at
+    // x 0 checkTimeStopArea is true, so TimeStopBound is too.
+    if(hardSpikeAlarm_>0&&--hardSpikeAlarm_==0){
+        hardSpikeActivate_=!hardSpikeActivate_;
+        hardSpikeAlarm_=hardSpikeActivate_?1:150;
+    }
     for (unsigned enemyIndex = 0; enemyIndex < enemyCount_; ++enemyIndex) {
         EnemyState& enemy = enemies_[enemyIndex];
         if (!enemy.active)
@@ -1349,7 +1356,7 @@ void GameplayWorld::advanceEnemyAlarms()
         // Compact objDeadBody 263 (Alarms 0-3) likewise draws no RNG.
         if(compactCorpses_.size())
             for(unsigned alarm=0;alarm<4;++alarm)if(!advanceCompactCorpseAlarm(alarm))return;
-        if(scenery_.gemChunkEnd||compactDebris_.size())
+        if(scenery_.gemChunkEnd||scenery_.trapEnd||compactDebris_.size())
             for(unsigned alarm=0;alarm<3;++alarm)if(!advanceCompactSceneryAlarm(alarm))return;
         return;
     }
@@ -2321,6 +2328,8 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
         ++blocksDestroyed_;
     }
 
+    // spikeTrap (102) follows the boxes (C1.2).
+    if(scenery_.trapEnd&&!stepSpikeTraps())return {};
     // GunModule (109) follows the boxes, before the enemies (111-119).
     if(guns_.moduleEnd&&!stepGunModules())return {};
     // Existing native families follow their source object table order. This
@@ -2612,6 +2621,8 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
         destroyedBlockY[destroyedBlockCount++]=sceneryRepaintY_[i];
     }
     sceneryRepaintCount_=0;
+    frame.staleRowsFirst=staleRowsFirst_;frame.staleRowsEnd=staleRowsEnd_;
+    staleRowsFirst_=staleRowsEnd_=0;
     frame.destroyedBlockCount = destroyedBlockCount;
     for (unsigned index = 0; index < destroyedBlockCount; ++index) {
         frame.blockX[index] = destroyedBlockX[index];
@@ -3094,6 +3105,7 @@ downwell::ContactBounds rotatedShotBounds(int sprite,std::uint32_t direction,int
 
 bool GameplayWorld::resetCompactScenery(){
     compactEffects_.clear();scenery_.clear();sceneryRepaintCount_=0;
+    staleRowsFirst_=staleRowsEnd_=0;
     // scrPlayerInit: aimAngle = 0, burstCount = 0; room instances are gone.
     guns_.clear();aimAngle_=0;burstCount_=0;burstAlarm_=-1;
     if(!compactDebris_.clear())return run_.effectsSucceeded=false;
@@ -3324,10 +3336,159 @@ bool GameplayWorld::createCompactScenery(const downwell::DeferredCreateInstance&
         r->x=command.x;r->y=command.y;r->birth=tick_;
         return true;
     }
+    if(command.objectId==102){
+        auto* r=downwell::CompactScenery::append(sc.traps,sc.trapEnd);
+        if(!r)return run_.effectsSucceeded=false;
+        r->x=command.x;r->y=command.y;r->birth=tick_;
+        return true;
+    }
+    if(command.objectId==297||command.objectId==299||command.objectId==300){
+        auto* r=downwell::CompactScenery::append(sc.decor,sc.decorEnd);
+        if(!r)return run_.effectsSucceeded=false;
+        r->objectId=command.objectId;r->x=command.x;r->y=command.y;r->birth=tick_;
+        r->frame=command.objectId==297?command.integerImageIndex:0;
+        return true;
+    }
+    return true;
+}
+
+// ---- C1.2 catacomb scenery -------------------------------------------------
+struct GameplayWorld::CatacombOps {
+    GameplayWorld& world;
+    int x,y;
+    downwell::CompactSpikeTrapRecord* trap=nullptr;
+    downwell::CompactCatacombDecorRecord* decor=nullptr;
+    downwell::ContactBounds player()const{
+        return downwell::contactWorldBounds({240L*256+world.player_.offsetXFixed(),
+            176L*256+world.player_.offsetYFixed(),1,1,31});
+    }
+    bool stopped()const{return world.stopped();}
+    bool boundToField(bool& bound){bound=world.timeStopBound(585,x,y);return true;}
+    bool hardActivate()const{return world.hardSpikeActivate_;}
+    bool hard()const{return world.run_.hardMode;}
+    int level()const{return world.run_.stage.level;}
+    downwell::CompactSpikeTrapRecord* trapAt(int px,int py){return world.spikeTrapAt(px,py);}
+    // place_meeting(x, y-2, objPlayer_n) with mask16, and objPlayer_n.grounded.
+    bool playerOnTop(bool& on){
+        on=!world.gardenRoom_&&world.player_.grounded()&&
+            downwell::contactBoundsOverlap(player(),{x-8,x+8,y-10,y+6});
+        return true;
+    }
+    // collision_rectangle(x-7, y-8, x+7, y-16, objPlayer_n): inclusive edges.
+    bool playerInSpikes(bool& hit){
+        hit=downwell::contactBoundsOverlap(player(),{x-7,x+8,y-16,y-7});
+        return true;
+    }
+    bool damage(){return world.spikeTrapDamage(x,y);}
+    bool sound(int id){world.run_.soundPlay(id,80,false,true);return world.run_.effectsSucceeded;}
+    bool flash(){
+        return world.compactEffects_.spawnMoving(downwell::Fixed16::fromInteger(x),downwell::Fixed16::fromInteger(y-6),
+            96,downwell::RunnerImageValue{0x3f333333u},downwell::Fixed16{},downwell::Fixed16{})||
+            (world.run_.effectsSucceeded=false);
+    }
+    bool art(){return trap?world.publishSpikeTrapArt(*trap):world.publishDecorArt(*decor);}
+    bool artOf(const downwell::CompactSpikeTrapRecord& other){return world.publishSpikeTrapArt(other);}
+    // place_meeting(px, py, parentWall) with the instance's mask: walls, live
+    // boxes and spike traps (indexed as wall contacts), shop furniture.
+    bool wall(int mask,int px,int py,bool& hit){return world.solidMeetingPixel(mask,px,py,false,hit);}
+};
+
+downwell::CompactSpikeTrapRecord* GameplayWorld::spikeTrapAt(int x,int y){
+    for(unsigned i=0;i<scenery_.trapEnd;++i){auto& r=scenery_.traps[i];
+        if(r.live&&r.x==x&&r.y==y)return &r;}
+    return nullptr;
+}
+
+// spikeTrap Step in creation order. A trap made rusty by its left neighbour
+// repeats its first Step this update when it comes later, else next update.
+bool GameplayWorld::stepSpikeTraps(){
+    for(unsigned i=0;i<scenery_.trapEnd;++i){
+        auto& r=scenery_.traps[i];
+        if(!r.live||r.birth==tick_)continue;
+        CatacombOps ops{*this,r.x,r.y,&r};
+        if(!r.step(enemyRandom_,ops)||!run_.effectsSucceeded)return run_.effectsSucceeded=false;
+    }
+    return true;
+}
+
+// catacombThings 297, Cobweb 299, Chain 300, after Torch 296.
+bool GameplayWorld::stepCatacombDecor(){
+    for(unsigned i=0;i<scenery_.decorEnd;++i){
+        auto& r=scenery_.decor[i];
+        if(!r.live||r.birth==tick_)continue;
+        CatacombOps ops{*this,r.x,r.y,nullptr,&r};
+        if(!r.allSet&&!r.firstStep(ops))return run_.effectsSucceeded=false;
+        if(r.objectId==300&&!r.chainStep(ops))return run_.effectsSucceeded=false;
+        if(!run_.effectsSucceeded)return false;
+    }
+    return true;
+}
+
+// spikeTrap End Step: scrOutofview destroys it 160 above the view (and 3000
+// below), taking its wall contact with it. Decor records have no further
+// events; they are released 320 above the view, past any repaint.
+bool GameplayWorld::retireCatacombScenery(){
+    const long top=boneViewTopQ8_/256;
+    for(unsigned i=0;i<scenery_.trapEnd;++i){
+        auto& r=scenery_.traps[i];
+        if(!r.live||(r.y>=top-160&&r.y<=top+3000))continue;
+        r.live=false;
+        if(terrainRemoval_&&!terrainRemoval_(terrainRemovalContext_,102,r.x,r.y))return run_.effectsSucceeded=false;
+    }
+    for(unsigned i=0;i<scenery_.decorEnd;++i){
+        auto& r=scenery_.decor[i];
+        if(r.live&&r.y-r.length<top-320)r.live=false;
+    }
+    return true;
+}
+
+// scrTypicalDamage(global.spikeDmg 1, 3, 2) from the trap's x/y, as the
+// enemies' contact damage applies it (applyEnemyContact).
+bool GameplayWorld::spikeTrapDamage(int x,int y){
+    if(dead()||invulnerability_!=0||health_<=0)return true;
+    --health_;
+    compactDamageSlowdown();
+    if(!run_.contactDamageNumber(player_.frameStartXFixed(),player_.frameStartYFixed(),x-240,y-176,240,176)||
+       !playPlayerHurt()||!compactTimeoutField())return run_.effectsSucceeded=false;
+    // scrPDamage's alarm[1] (90, or 240 with the candle) counts from the next
+    // update's alarms; the contact pass below already counts this one down.
+    invulnerability_=(run_.upgrades.levels[7]?240:90)+1;
+    player_.contactKnockback(x-240,y-176);
+    return true;
+}
+
+bool GameplayWorld::publishDecorArt(const downwell::CompactCatacombDecorRecord& r){
+    return publishCatacombArt(r.x-16,r.y-16-(r.length>16?r.length-16:0),r.x+24,r.y+24);
+}
+
+bool GameplayWorld::publishCatacombArt(int left,int top,int right,int bottom){
+    const int viewTop=int(boneViewTopQ8_/256);
+    if(bottom>viewTop-32&&top<viewTop+284+32){
+        // Every 16x16 cell meeting the rectangle, once per update.
+        for(int cy=((top+8)&~15);cy-8<bottom;cy+=16)
+            for(int cx=((left+8)&~15);cx-8<right;cx+=16){
+                bool known=false;
+                for(unsigned i=0;i<sceneryRepaintCount_&&!known;++i)
+                    known=sceneryRepaintX_[i]==cx-240&&sceneryRepaintY_[i]==cy-176;
+                if(!known&&!publishSceneryRepaint(cx,cy))return false;
+            }
+        return true;
+    }
+    if(staleRowsFirst_>=staleRowsEnd_){staleRowsFirst_=top;staleRowsEnd_=bottom;}
+    else{if(top<staleRowsFirst_)staleRowsFirst_=top;if(bottom>staleRowsEnd_)staleRowsEnd_=bottom;}
     return true;
 }
 
 bool GameplayWorld::advanceCompactSceneryAlarm(unsigned alarm){
+    // spikeTrap (102) Alarms 0 and 1 write only their own trap and draw no
+    // RNG, so their place after the enemies keeps the stream.
+    if(alarm<2)for(unsigned i=0;i<scenery_.trapEnd;++i){
+        auto& r=scenery_.traps[i];
+        if(!r.live||!downwell::AlarmBank::advanceValue(r.alarm[alarm]))continue;
+        const unsigned shown=r.spikesDrawn()?r.spikeFrame():8u;
+        if(alarm==0)r.alarm0();else r.alarm1();
+        if((r.spikesDrawn()?r.spikeFrame():8u)!=shown&&!publishSpikeTrapArt(r))return false;
+    }
     if(alarm<3)for(unsigned i=0;i<scenery_.gemChunkEnd;++i){
         auto& r=scenery_.gemChunks[i];
         if(!r.live||!downwell::AlarmBank::advanceValue(r.alarm[alarm]))continue;
@@ -3399,6 +3560,8 @@ bool GameplayWorld::stepCompactScenery(){
         if(ops.destroyed)r.placement=-1;
         if(ops.changed&&!publishSceneryRepaint(r.x,r.y+1))return false;
     }
+    if(sc.decorEnd&&!stepCatacombDecor())return false;
+    if(sc.catacomb()&&!retireCatacombScenery())return false;
     return !sc.grassEnd||stepGardenGrass();
 }
 
@@ -3628,6 +3791,7 @@ int GameplayWorld::playerFloorMaterial()const{
         if(const int shop=run_.shops.wallMaterialAt(x+240,y+176,true);shop>=0)return shop;
         if(breakableAt(x,y)>=0)return 0;
         if(gemChunkBlocks(x+240,y+176))return 3;
+        if(scenery_.trapEnd&&spikeTrapCellAt(x+240,y+176))return 4; // spikeTrap: metal
         if(solidResolver_&&solidResolver_(solidResolverContext_,x,y))return 2;
     }
     return 1; // Landed with no wall below: a thin platform.
@@ -4849,6 +5013,8 @@ bool GameplayWorld::compactBulletWallHit(const downwell::ProjectileSegment& path
         y.advance(vy);x.advance(vx);
         if(++step>100)break;
     }
+    // thatWall at the stop point: a spike trap is metal (C1.2).
+    if(material==2&&scenery_.trapEnd&&spikeTrapCellAt(x.pixel+240,y.pixel+176))material=4;
     downwell::Fixed16 wx,wy;
     if(!shotQ16(x,240,wx)||!shotQ16(y,176,wy)||!compactWallEffect(wx,wy,101,0))return run_.effectsSucceeded=false;
     // soundBullet(thatWall): objWall_n is foliage, a single-sample table

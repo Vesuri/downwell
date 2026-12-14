@@ -224,7 +224,8 @@ bool AmigaGameplayGeneration::publish(const downwell::DeferredCreateInstance& co
     }
     if (command.objectId == 60 || command.objectId == 92 || command.objectId == 93 ||
         command.objectId == 289 || command.objectId == 293 || command.objectId == 296 ||
-        command.objectId == 109) {
+        command.objectId == 109 || command.objectId == 102 || command.objectId == 297 ||
+        command.objectId == 299 || command.objectId == 300) {
         if (command.y - 24 < dirtyFirst) dirtyFirst = command.y - 24;
         if (command.y + 24 > dirtyEnd) dirtyEnd = command.y + 24;
     }

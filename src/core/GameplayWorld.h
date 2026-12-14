@@ -2356,8 +2356,9 @@ public:
         if (!terrain(command)) return false;
         // Compact world-one scenery. The registered Scattered16 owner adopts
         // only through createGeneratedInstanceWithSourceIds below.
-        if ((command.objectId == 289 || command.objectId == 293 || command.objectId == 296) &&
-            compactRoomEffectsAdmitted)
+        if ((command.objectId == 289 || command.objectId == 293 || command.objectId == 296 ||
+             command.objectId == 102 || command.objectId == 297 || command.objectId == 299 ||
+             command.objectId == 300) && compactRoomEffectsAdmitted)
             return createCompactScenery(command);
         if (command.objectId == 109 && compactGunsAdmitted) return createGunModule(command);
         if (command.objectId == 92) {
@@ -2922,6 +2923,10 @@ public:
         player_.setPlayStyle(int(style));
         setup.member = run_.upgrades.levels[14] != 0;
         builder.resetRoom(x, y, enemyRandom_, setup);
+        // scrBuilderCreation: area 2 in hard mode creates hardSpikeController
+        // (alarm[0] = hardSpikeInterval 150).
+        hardSpikeAlarm_=run_.stage.area==2&&run_.hardMode?150:-1;
+        hardSpikeActivate_=false;
         return true;
     }
     const downwell::LevelClearController& levelClear() const { return run_.levelClear; }
@@ -3411,6 +3416,9 @@ private:
     int sceneryRepaintX_[downwell::gameplaySceneryRepaintCapacity]{};
     int sceneryRepaintY_[downwell::gameplaySceneryRepaintCapacity]{};
     unsigned sceneryRepaintCount_=0;
+    using TerrainRemoval=bool(*)(void*,int objectId,int x,int y);
+    TerrainRemoval terrainRemoval_=nullptr;
+    void* terrainRemovalContext_=nullptr;
     struct SceneryOps;
     // Compact guns (W1.4): the seven bStatInitLevel1 guns, their shots,
     // casings, laser trails, GunModule pickups and their texts.
@@ -3492,6 +3500,22 @@ private:
     bool hitGemChunk(const downwell::ProjectileSegment& path,int damage,bool& hit,bool& consumed);
     bool hitCompactShootable(const downwell::ProjectileSegment& path,const BulletState& bullet,bool& consumed);
     bool publishSceneryRepaint(int x,int y);
+    // C1.2 catacomb scenery (CatacombScenery.h): the spike traps' Step after
+    // the boxes, the decor's after the torches, hard mode's hardSpikeController.
+    struct CatacombOps;
+    bool stepSpikeTraps();
+    bool stepCatacombDecor();
+    bool retireCatacombScenery();
+    bool spikeTrapDamage(int x,int y);
+    downwell::CompactSpikeTrapRecord* spikeTrapAt(int x,int y);
+    // Changed art in whole room pixels: cells in or near the view repaint,
+    // rows elsewhere only become stale (GameplayFrame::staleRows*).
+    bool publishCatacombArt(int left,int top,int right,int bottom);
+    bool publishSpikeTrapArt(const downwell::CompactSpikeTrapRecord& r){return publishCatacombArt(r.x-16,r.y-32,r.x+16,r.y+16);}
+    bool publishDecorArt(const downwell::CompactCatacombDecorRecord& r);
+    int staleRowsFirst_=0,staleRowsEnd_=0;
+    int hardSpikeAlarm_=-1; // hardSpikeController's alarm[0]; -1: none in this room
+    bool hardSpikeActivate_=false; // global.hardSpikeActivate
     int spawnCompactCurrency(int amount,int x,int y,bool attracted);
     int spawnCompactBurstGem(int x,int y,long xRange,long xLow,long yRange,long yLow,int amount,bool large);
     bool attractCompactGem(int slot);
@@ -3576,6 +3600,38 @@ public:
     bool sceneryAppearance(int objectId,int x,int y,int& sprite,int& frame)const;
     // gemChunk is a parentWall until it opens and clears its mask.
     bool gemChunkSolidAt(int x,int y)const;
+    // C1.2: whether any catacomb scenery record is live (the corridor fast
+    // path paints walls only), and its art in draw order: catacombThings,
+    // cobwebs and chains (depth 0), then the spike traps (depth -100).
+    // Draw(sprite, frame, x, y, flip) for each part meeting rows first..end.
+    bool catacombSceneryLive()const{return scenery_.catacomb();}
+    template<class Draw> void drawCatacombScenery(int first,int end,Draw draw)const{
+        const auto& sc=scenery_;
+        for(unsigned i=0;i<sc.decorEnd;++i){
+            const auto& r=sc.decor[i];
+            if(!r.live)continue;
+            if(r.y+24>=first&&r.y-24<end)draw(r.sprite(),r.frame,r.x,r.y,r.flip);
+            // Chain Draw: a link (frame 0) every 16 pixels above, below chainLength.
+            for(int i=16;i<r.length;i+=16)
+                if(r.y-i+24>=first&&r.y-i-24<end)draw(r.sprite(),0,r.x,r.y-i,false);
+        }
+        for(unsigned i=0;i<sc.trapEnd;++i){
+            const auto& r=sc.traps[i];
+            if(!r.live||r.y+24<first||r.y-40>=end)continue;
+            draw(r.sprite(),r.image,r.x,r.y,false);
+            if(r.spikesDrawn())draw(r.sprite(),int(r.spikeFrame()),r.x,r.y-16,false);
+        }
+    }
+    // spikeTrap's material is "metal": bullets and footsteps on it pick metal
+    // samples. Room pixel coordinates.
+    bool spikeTrapCellAt(int x,int y)const{
+        const int cx=((x+8)&~15),cy=((y+8)&~15);
+        for(unsigned i=0;i<scenery_.trapEnd;++i){const auto& r=scenery_.traps[i];
+            if(r.live&&r.x==cx&&r.y==cy)return true;}
+        return false;
+    }
+    // A retired spike trap leaves the platform's collision index (instance_destroy).
+    void configureTerrainRemoval(TerrainRemoval removal,void* context){terrainRemoval_=removal;terrainRemovalContext_=context;}
     // Player terrain queries in room coordinates (mask 569: -9..+9, -7..+8).
     bool gemChunkBlocks(int x,int y)const{
         for(unsigned i=0;i<scenery_.gemChunkEnd;++i){const auto& r=scenery_.gemChunks[i];

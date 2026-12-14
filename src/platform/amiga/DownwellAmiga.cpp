@@ -1533,7 +1533,7 @@ static void drawMainWorldSpan(
         }
         refresh = firstWorldY < finalWorldY && terrainRaster.dirty(column, firstWorldY);
         if(refresh&&column==1&&clipX==downwellTerrainX&&clipWidth==downwellTerrainWidth&&
-           !decorationCount&&runtime&&!runtime->terrainInstances()&&
+           !decorationCount&&runtime&&!runtime->terrainInstances()&&!runtime->catacombSceneryLive()&&
            (!runtime->nativeTerrainInstances()||!runtime->nativeTerrainInstances()->hasWallPresentationState())&&
            !runtime->shops().allocatedCount&&terrainCollision.index&&
            AmigaTerrainPainter::corridorRows(*terrainCollision.index,terrainTiles,firstWorldY,finalWorldY)&&
@@ -2462,6 +2462,8 @@ __attribute__((noinline)) static int runDownwell(void) {
                                     &terrainCollision, amigaResolveTerrainSegment, amigaResolveTerrainPlayerMask,amigaResolveTerrainWallContacts,amigaResolveTerrainPlatformContact,amigaResolveTerrainCorners,
                                     amigaResolveTerrainSolidContact);
         port.configureSolidCells(amigaTerrainSolidCells(terrainCollision));
+        // C1.2: a spike trap's scrOutofview destroy removes its wall contact.
+        port.configureTerrainRemoval([](void*,int,int x,int y){return amigaRemoveTerrainWall(terrainIndex,x,y);},nullptr);
         enemyRandom=port.randomState();
 #if defined(DOWNWELL_NATURAL_VERIFY) || defined(DOWNWELL_PROFILE_SHOP)
         AmigaNaturalRouteVerification::entry(liveBuilder, enemyRandom);
@@ -3314,6 +3316,7 @@ __attribute__((noinline)) static int runDownwell(void) {
         int scrollDelta = 0;
         bool cameraXChanged = false;
         unsigned destroyedBlockCount = 0;
+        int staleRowsFirst = 0, staleRowsEnd = 0; // C1.2 scenery art away from the view
         int destroyedBlockX[AmigaPortRuntime::destroyedCapacity] = {0};
         int destroyedBlockY[AmigaPortRuntime::destroyedCapacity] = {0};
         DW_PROFILE_PHASE(profileWait);
@@ -4551,6 +4554,7 @@ __attribute__((noinline)) static int runDownwell(void) {
             gDownwellProfileScroll = scrollDelta;
             gDownwellProfileCameraChange = result.cameraXDelta;
 #endif
+            staleRowsFirst = result.staleRowsFirst; staleRowsEnd = result.staleRowsEnd;
             destroyedBlockCount = result.destroyedBlockCount;
             for (unsigned block = 0; block < destroyedBlockCount; ++block) {
                 destroyedBlockX[block] = result.blockX[block];
@@ -4879,6 +4883,27 @@ __attribute__((noinline)) static int runDownwell(void) {
                     fragments, liveBuilder.fragmentCount(), generatedDecorations,
                     liveBuilder.decorationCount(), &port, worldViewX, worldViewY,
                     top, bottom - top, downwellTerrainX, downwellTerrainWidth, true, 2);
+            }
+            if (staleRowsFirst < staleRowsEnd) {
+                // Retained rows must be repainted before the camera exposes
+                // them; a part already in view (the camera moved past the
+                // core's margin) repaints now.
+                terrainRaster.invalidate(staleRowsFirst, staleRowsEnd);
+                gameplayScene.invalidateBackingOutside(staleRowsFirst, staleRowsEnd, worldViewY, downwellDisplayHeight);
+                int top = staleRowsFirst - worldViewY, bottom = staleRowsEnd - worldViewY;
+                if (top < 0) top = 0;
+                if (bottom > downwellDisplayHeight) bottom = downwellDisplayHeight;
+                if (top < bottom) {
+                    if (backingCopyPending) AmigaHardware::blitterDrain();
+                    gameplayScene.invalidateStage();
+                    amigaRendererSetGameOrigin(&renderer, port.ringOrigin());
+                    amigaRendererClearGameRows(&renderer, top, bottom - top, 0);
+                    drawMainWorldSpan(&renderer, rooms, mainRoom, builders,
+                        fragments, liveBuilder.fragmentCount(), generatedDecorations,
+                        liveBuilder.decorationCount(), &port, worldViewX, worldViewY,
+                        top, bottom - top, downwellTerrainX, downwellTerrainWidth, true, 2);
+                }
+                staleRowsFirst = staleRowsEnd = 0;
             }
             if (destroyedBlockCount != 0) {
                 if (backingCopyPending) AmigaHardware::blitterDrain();

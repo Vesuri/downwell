@@ -203,6 +203,11 @@ SELECTIONS = {
         551: None,   # broken scenery, retaining the selected intact frame
         568: None,   # sprDungTorch
         569: None,   # sprGemChunk
+        573: None,   # sprSpikeTrap: four bases, four spike heights (C1.2)
+        574: None,   # sprSpikeTrapRusty (C1.2)
+        575: None,   # sprCatacombThings (C1.2)
+        580: None,   # sprCobweb32 (C1.2)
+        581: None,   # sprChain: hung and hanging free (C1.2)
         570: None,   # sprGemChunkBreak: flashing and opened chunk
         571: None,   # sprChunkSparkle1 (gem chunk Alarm 1)
         572: None,   # sprChunkSparkle2
@@ -936,7 +941,7 @@ def build_records(manifest, extracted, profile, language_path=None):
                                 originX=canvas.height - sprite["originY"],
                                 originY=sprite["originX"])
                 encoded.append((metadata, 768 + frame_index, stride, data))
-            if (profile == "hud" and sprite_id == 408) or (profile == "game" and sprite_id in (127, 139, 550, 551, 568, 569,
+            if (profile == "hud" and sprite_id == 408) or (profile == "game" and sprite_id in (127, 139, 550, 551, 568, 569, 575, 580,
                     0, 1, 3, 12, 15, 20, 27, 31, 37, 25, 26, 28, 29, 32, 33, 34, 35, 38, 40, 42,
                     153, 154, 163, 164, 166, 168, 170, 172, 173, 177, 186, 187, 188, 206, 278,
                     158, 165, 179, 281, 337, 291)):
