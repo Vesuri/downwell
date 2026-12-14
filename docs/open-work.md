@@ -90,15 +90,13 @@ its spawner (`spawnerSet2`) adds `enmObake` (121), `gasWander` (123),
 
 Numbered as they are filed; keep the numbers as they close.
 
-Until C1.3 to C1.6 land, the live catacomb builder counts the Creates of
-their families (`AreaOneBuilder::deferredCreates`: jumpy skulls, skeletons,
-spiders and the area-2 spawner) instead of creating them,
+Until C1.4 to C1.6 land, the live catacomb builder counts the Creates of
+their families (`AreaOneBuilder::deferredCreates`: skeletons, spiders and
+the area-2 spawner) instead of creating them,
 so their Create events draw no RNG and area 2's layouts drift from the
 original after the first one; each item removes its families from that count.
 `START_AREA=2` (debug build flag) begins every new run at 2-1.
 
-3. **C1.3 Jumpy skulls (126),** including the paired right-then-left
-   births of the `d` symbol.
 4. **C1.4 Skeletons (120) and their bones:** the throw, bone contacts with
    walls and the player, shooting, stomping, time-stop, death effects,
    rewards and out-of-view retirement. The core already holds the skeleton

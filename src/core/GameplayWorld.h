@@ -91,6 +91,7 @@
 #include "core/FrogHitState.h"
 #include "core/FrogPresentation.h"
 #include "core/FrogBehavior.h"
+#include "core/JumpySkull.h"
 #include "core/CrawlerMotion.h"
 #include "core/SnailMotion.h"
 #include "core/SnailHitState.h"
@@ -278,6 +279,14 @@ public:
         // Step left image_speed at 0 under pTimeStop: the next animation
         // phase holds the frame.
         bool frozen=false;
+        // enmJumpySkull 126 (C1.3): hitStun, cleared by its Alarm 0.
+        bool hitStun=false;
+        // The runner's animation advance. The jumpy skull's rate is in
+        // fortieths (imgSp 0.175 = 7/40); the other families' in twentieths.
+        void advanceImage(){
+            if(objectId==126)downwell::advanceEnemyImageFortiethsQ8(imagePhase,imageRemainder,imageSpeed);
+            else downwell::advanceEnemyImageQ8(imagePhase,imageRemainder,imageSpeed);
+        }
         // Latest scrBulletImpact bdmg; takenImpact is bdmg/5 (subparentEnemy
         // Create clears it), read by scrDeadBody.
         int takenImpactDamage=0;
@@ -1766,8 +1775,7 @@ public:
             auto* enemy=const_cast<EnemyState*>(resolveEnemyLifetime({slot-first,identity(slot)}));
             if(!enemy||!run_.effectsSucceeded)return false;
             // Step under pTimeStop set image_speed 0: this advance holds.
-            if(!enemy->frozen)
-                downwell::advanceEnemyImageQ8(enemy->imagePhase,enemy->imageRemainder,enemy->imageSpeed);
+            if(!enemy->frozen)enemy->advanceImage();
             // phaseIndex rejects this before the native no-op publisher too.
             if(enemy->imagePhase>0x7fffffffu)return run_.effectsSucceeded=false;
         }while(cursor.within(first,last));
@@ -1781,7 +1789,7 @@ public:
             if(enemy.identitySlot>=enemyCapacity||!active(enemy.identitySlot))continue;
             // Step under pTimeStop set image_speed 0: this advance holds.
             if(enemy.frozen)continue;
-            downwell::advanceEnemyImageQ8(enemy.imagePhase,enemy.imageRemainder,enemy.imageSpeed);
+            enemy.advanceImage();
             if(enemy.imagePhase>0x7fffffffu)return run_.effectsSucceeded=false;
         }
         return run_.effectsSucceeded;
@@ -3115,6 +3123,8 @@ private:
     void applyFrogAlarm(EnemyState& enemy, const downwell::FrogAlarmEffect& effect);
     // W2.6: enmFrog's Collision with enmFrog after the enemy Steps.
     void bumpCompactFrogs();
+    // C1.3: enmJumpySkull 126's Collision with enmJumpySkull after the Steps.
+    bool bumpCompactSkulls();
     void advanceEnemyAlarms();
     void updateCrawler(EnemyState& enemy, bool alarm, int cameraX, long cameraYQ8);
     GenerationStep generationStep_ = nullptr;
@@ -3282,6 +3292,14 @@ private:
     bool stepSteeringEnemy(EnemyState& enemy);
     bool createEyefish(int x,int y);
     bool stepEyefish(EnemyState& enemy);
+    // C1.3: enmJumpySkull 126's Step, its alarms and its leap.
+    bool stepJumpySkull(EnemyState& enemy,int publishedCameraX,long generationCameraY);
+    bool jumpySkullAlarm(EnemyState& enemy,bool alarm0Fired,bool alarm1Fired);
+    bool jumpySkullMeeting(int object,std::int32_t x,std::int32_t y,bool& hit);
+    struct JumpySkullOps;
+    downwell::JumpySkullMotion jumpySkullMotion(const EnemyState& enemy)const;
+    void storeJumpySkullMotion(EnemyState& enemy,const downwell::JumpySkullMotion& motion);
+    bool publishJumpySkull(EnemyState& enemy,const downwell::JumpySkullMotion& motion);
     bool advanceSteeringAlarm(EnemyState& enemy,unsigned alarm);
     bool hitSteeringEnemy(EnemyState& enemy,std::uint32_t directionTurns,int damage);
     bool collideSteeringEnemies();

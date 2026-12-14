@@ -66,12 +66,12 @@ int main(int argc, char** argv) {
     // Create families the area-two builder publishes: terrain, boxes,
     // rewards and shared objects, torches (296) and bats (116, 111) since
     // C1.1; spike traps (102), catacombThings (297), cobwebs (299) and
-    // chains (300) since C1.2. The rest are counted as deferred until their
-    // own items.
-    const std::set<int> allowed{60, 62, 82, 92, 93, 99, 102, 106, 109, 111, 116, 277, 285, 289, 293, 296,
-                                297, 299, 300, 306, 376};
+    // chains (300) since C1.2; jumpy skulls (126) since C1.3. The rest are
+    // counted as deferred until their own items.
+    const std::set<int> allowed{60, 62, 82, 92, 93, 99, 102, 106, 109, 111, 116, 126, 277, 285, 289, 293,
+                                296, 297, 299, 300, 306, 376};
     std::set<int> seen;
-    unsigned maxTraps = 0, maxDecor = 0;
+    unsigned maxTraps = 0, maxDecor = 0, maxEnemies = 0, skulls = 0, sharedCells = 0;
     for (unsigned level = 1; level <= 3; ++level) {
         for (unsigned seed = 1; seed <= 40; ++seed) {
             const Level a = generate(pack, level, seed, seed & 1);
@@ -90,6 +90,21 @@ int main(int argc, char** argv) {
                 require(c.x >= 0 && c.x <= 480, "x inside the shaft and its side rooms");
                 // catacombThings Create: irandom(4), one of five frames.
                 if (c.objectId == 297) require(c.integerImageIndex <= 4, "catacombThings frame");
+                // enmJumpySkull Create: move_snap(16, 16), choose(137..141),
+                // xsp 0.5, alarm[1] = leapTimer 30.
+                if (c.objectId == 126) {
+                    ++skulls;
+                    require(c.x % 16 == 0 && c.y % 16 == 0, "jumpy skull snapped to the grid");
+                    require(c.motionState >= 137 && c.motionState <= 141, "jumpy skull sound");
+                    require(c.integerVelocityX == 128 && c.alarms.get(1) == 30 && c.alarms.get(0) < 0,
+                            "jumpy skull Create fields");
+                }
+            }
+            // 'd' births at x+8 then x-8: a pair whose snapped columns meet.
+            for (std::size_t i = 1; i < a.commands.size(); ++i) {
+                const auto& p = a.commands[i - 1];
+                const auto& c = a.commands[i];
+                if (p.objectId == 126 && c.objectId == 126 && p.x == c.x && p.y == c.y) ++sharedCells;
             }
             // Live records (CompactScenery capacities): traps from 160 above
             // the view to the builder's frontier, at most a 318-pixel view
@@ -100,6 +115,9 @@ int main(int argc, char** argv) {
                 if (c.objectId == 102) trapY.push_back(c.y);
                 if (c.objectId == 297 || c.objectId == 299 || c.objectId == 300) decorY.push_back(c.y);
             }
+            std::vector<int> enemyY;
+            for (const auto& c : a.commands)
+                if (c.objectId == 111 || c.objectId == 116 || c.objectId == 126) enemyY.push_back(c.y);
             const auto window = [](const std::vector<int>& ys, int span) {
                 unsigned most = 0;
                 for (std::size_t i = 0; i < ys.size(); ++i) {
@@ -112,6 +130,9 @@ int main(int argc, char** argv) {
             const unsigned traps = window(trapY, 160 + 318 + 336 + 34), decor = window(decorY, 320 + 318 + 336 + 34);
             if (traps > maxTraps) maxTraps = traps;
             if (decor > maxDecor) maxDecor = decor;
+            // Enemies retire by scrOutofview like the traps: the same window.
+            const unsigned enemies = window(enemyY, 160 + 318 + 336 + 34);
+            if (enemies > maxEnemies) maxEnemies = enemies;
             if (seed == 1)
                 std::cout << "2-" << level << " seed 1: " << a.patterns << " patterns, "
                           << a.sideRooms << " side rooms, " << a.commands.size() << " creates, "
@@ -121,7 +142,10 @@ int main(int argc, char** argv) {
     require(seen.count(60) && seen.count(92) && seen.count(296), "walls, boxes and torches appear");
     require(seen.count(102) && seen.count(297) && seen.count(299) && seen.count(300),
             "spike traps, catacombThings, cobwebs and chains appear");
-    std::cout << "most live at once: " << maxTraps << " spike traps, " << maxDecor << " decor\n";
+    require(seen.count(126) && sharedCells, "jumpy skulls appear, including a pair sharing its cell");
+    std::cout << "most live at once: " << maxTraps << " spike traps, " << maxDecor << " decor, "
+              << maxEnemies << " enemies (" << skulls << " skulls, " << sharedCells << " paired in one cell)\n";
+    require(maxEnemies <= 64, "live area-two enemies fit GameplayWorld's 64 records");
     require(maxTraps <= CompactScenery::trapCapacity && maxDecor <= CompactScenery::decorCapacity,
             "live catacomb scenery fits CompactScenery");
     std::cout << "objects:";

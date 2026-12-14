@@ -27,7 +27,7 @@ BulletImpact applyBulletDamage(Enemy& enemy, Count& defeated, Random& random, Re
         // soundPlay. Sound playback itself does not draw random values.
         return {BulletImpactKind::immune, 30 + static_cast<int>(random.chooseIndexSmall(2))};
     }
-    if (enemy.objectId == 113) enemy.frogHit.pending = true;
+    if (enemy.objectId == 113 || enemy.objectId == 126) enemy.frogHit.pending = true;
     if (enemy.objectId == 117) enemy.snailHit.pending = true;
     if (enemy.objectId == 116) enemy.batHit.queueTurns(directionTurns);
     enemy.health -= damage;

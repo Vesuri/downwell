@@ -70,7 +70,7 @@ bool stepEnemyContacts(unsigned count, Player& player, int& health,
         const int object = enemy.objectId;
         if (!enemy.active || enemy.health <= 0 ||
             (object != 111 && object != 112 && object != 113 && object != 114 &&
-             object != 116 && object != 117 && object != 119)) continue;
+             object != 116 && object != 117 && object != 119 && object != 126)) continue;
         const auto location = locate(enemy);
         bool succeeded = true;
         const auto contact = applyEnemyContact(object, location.actor,

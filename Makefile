@@ -2139,6 +2139,15 @@ test-catacomb-scenery: build/catacomb-scenery-test
 	./build/catacomb-scenery-test
 test: test-catacomb-scenery
 
+build/jumpy-skull-test: tests/core/JumpySkullTest.cpp $(HOST_CHECK_HEADERS)
+	@mkdir -p build
+	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
+
+.PHONY: test-jumpy-skull
+test-jumpy-skull: build/jumpy-skull-test
+	./build/jumpy-skull-test
+test: test-jumpy-skull
+
 .PHONY: verify-natural-exit verify-route-sweep verify-gameplay-death-state
 test: verify-gameplay-death-state
 verify-route-sweep: generate-room-pack generate-object-pack generate-builder-pattern-pack $(AMIGA_SCENE_TEST_TARGET)

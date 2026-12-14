@@ -1276,6 +1276,153 @@ void GameplayWorld::bumpCompactFrogs()
         }
 }
 
+// ---- enmJumpySkull 126 (C1.3) ----------------------------------------------
+// Record fields: frogHorizontal holds xx/xsp (Q16), preciseY/speedY with
+// their fifth remainders hold yy/ysp (fifths of Q8), auxiliaryState is
+// leapState (0 until the first Step), motionState the jump sound chosen at
+// Create, hitStun the Alarm-0-cleared stun, frogHit the queued bullet hit.
+downwell::JumpySkullMotion GameplayWorld::jumpySkullMotion(const EnemyState& enemy)const{
+    downwell::JumpySkullMotion m{};
+    m.x=std::int32_t(enemy.frogHorizontal.position);m.xsp=std::int32_t(enemy.frogHorizontal.velocity);
+    m.y=std::int32_t(enemy.preciseY*5+enemy.gravityPositionRemainder);
+    m.ysp=std::int32_t(enemy.speedY*5+enemy.gravityRemainder);
+    m.grounded=enemy.grounded;m.active=enemy.auxiliaryState!=0;m.hitStun=enemy.hitStun;
+    m.leapState=enemy.auxiliaryState;m.alarm0=enemy.alarm0;m.alarm1=enemy.alarm1;m.facing=enemy.facing;
+    return m;
+}
+
+void GameplayWorld::storeJumpySkullMotion(EnemyState& enemy,const downwell::JumpySkullMotion& m){
+    enemy.frogHorizontal.position=m.x;enemy.frogHorizontal.velocity=m.xsp;
+    enemy.preciseX=downwell::FrogHorizontalMotion::toQ8(m.x);
+    enemy.speedX=downwell::FrogHorizontalMotion::toQ8(m.xsp);
+    enemy.preciseY=downwell::FrogVerticalMotion::floorDivide(m.y,5);
+    enemy.gravityPositionRemainder=static_cast<unsigned char>(m.y-enemy.preciseY*5);
+    enemy.speedY=downwell::FrogVerticalMotion::floorDivide(m.ysp,5);
+    enemy.gravityRemainder=static_cast<unsigned char>(m.ysp-enemy.speedY*5);
+    enemy.grounded=m.grounded;enemy.hitStun=m.hitStun;enemy.auxiliaryState=m.leapState;
+    enemy.alarm0=m.alarm0;enemy.alarm1=m.alarm1;
+}
+
+// Mask 243 at room offsets: x in Q16, y in fifths of Q8 (as the frog's).
+bool GameplayWorld::jumpySkullMeeting(int object,std::int32_t x,std::int32_t y,bool& hit){
+    std::int32_t whole=y/1280,fraction=y%1280;
+    if(fraction<0){fraction+=1280;--whole;}
+    downwell::ContactBounds bounds;
+    if(!downwell::CurrencyCollisionBounds::calculateMaskQ16(243,x+240*65536,
+           (whole+176)*65536+fraction*256/5,bounds))
+        return run_.effectsSucceeded=false;
+    if(object==57)return steeringWallContact(bounds,hit);
+    if(object==56)return solidContact(bounds,true,hit);
+    if(object!=87||!currencyOnlyPlatforms_)return run_.effectsSucceeded=false;
+    hit=false;
+    return !platformContactResolver_||platformContactResolver_(solidResolverContext_,bounds,hit)||
+        (run_.effectsSucceeded=false);
+}
+
+struct GameplayWorld::JumpySkullOps {
+    GameplayWorld& world;downwell::GameMakerRandom& random;
+    bool meeting(int object,std::int32_t x,std::int32_t y,bool& hit){return world.jumpySkullMeeting(object,x,y,hit);}
+    std::uint32_t randomWord(){return random.nextU32();}
+    std::uint32_t irandom(unsigned upper){return random.irandomSmall(upper);}
+    std::uint32_t chooseIndex(unsigned count){return random.chooseIndexSmall(count);}
+};
+
+// The Step's last part, stopped or not: x = round(xx), y = round(yy), the
+// facing, then the pose (hit stun, idle or the jump's held frames).
+bool GameplayWorld::publishJumpySkull(EnemyState& enemy,const downwell::JumpySkullMotion& m){
+    const int publishedX=int(downwell::frogPublishedPixel(m.x,65536));
+    const int publishedY=int(downwell::frogPublishedPixel(m.y,1280));
+    if(!enemyLifecycle_.recordOwnsAppearance()&&
+       !enemyLifecycle_.integerPosition({enemy.identitySlot,enemy.lifetimeId},enemy,publishedX+240,publishedY+176))
+        return run_.effectsSucceeded=false;
+    enemy.x=publishedX;enemy.y=publishedY;
+    if(m.facing!=enemy.facing){
+        if(!publishEnemyTransform(enemy,downwell::RunnerTransformField::scaleX,m.facing))return false;
+        enemy.facing=m.facing;
+    }
+    const auto pose=m.pose(enemy.imagePhase);
+    if(pose.holdImage)enemy.imageSpeed=0;
+    if(!publishEnemySprite(enemy,pose.sprite))return false;
+    enemy.spriteId=pose.sprite;
+    const unsigned cycle=downwell::enemySpriteFrameCount(pose.sprite)*256u;
+    while(enemy.imagePhase>=cycle)enemy.imagePhase-=cycle;
+    if(!publishEnemyImage(enemy,enemy.imagePhase))return false;
+    enemy.imageFrame=enemy.imagePhase>>8;
+    return true;
+}
+
+bool GameplayWorld::stepJumpySkull(EnemyState& enemy,int publishedCameraX,long generationCameraY){
+    const bool frozen=compactTimeStop()&&stopped();
+    enemy.frozen=frozen;
+    auto m=jumpySkullMotion(enemy);
+    if(frozen){
+        // image_speed = 0 (frozen), alarms held, the hit flag kept.
+        if(m.alarm0>0)++m.alarm0;
+        if(m.alarm1>0)++m.alarm1;
+        if(enemy.frogHit.ready)enemy.frogHit.pending=true;
+    }else{
+        enemy.imageSpeed=7; // image_speed = imgSp
+        const bool inView=downwell::frogMotionVisible(enemy.x*256L,enemy.y*256L,
+            (publishedCameraX-80)*256L,generationCameraY-142*256L,
+            (publishedCameraX+80)*256L,generationCameraY+142*256L);
+        const bool hit=enemy.frogHit.consume();
+        enemy.frogHit.remaining=0;
+        JumpySkullOps ops{*this,enemyRandom_};
+        const auto effects=m.step(hit,inView,ops);
+        if(!effects.succeeded||!run_.effectsSucceeded)return run_.effectsSucceeded=false;
+        if(effects.hitSound){
+            playEnemySound(136,enemy.y+176); // soundPlayOL(136, ..., "enemymove")
+            enemy.imagePhase=0;enemy.imageRemainder=0;
+        }
+    }
+    storeJumpySkullMotion(enemy,m);
+    return publishJumpySkull(enemy,m);
+}
+
+bool GameplayWorld::jumpySkullAlarm(EnemyState& enemy,bool alarm0Fired,bool alarm1Fired){
+    if(alarm0Fired)enemy.hitStun=false;
+    if(!alarm1Fired)return true;
+    auto m=jumpySkullMotion(enemy);
+    JumpySkullOps ops{*this,enemyRandom_};
+    const bool leapt=m.alarmLeap(ops);
+    storeJumpySkullMotion(enemy,m);
+    if(leapt){
+        enemy.imagePhase=0;enemy.imageRemainder=0;
+        if(!publishEnemyImage(enemy,0))return false;
+        playEnemySound(enemy.motionState,enemy.y+176); // jumpySound
+    }
+    return run_.effectsSucceeded;
+}
+
+// Each skull's Collision with every other overlapping skull, in step order:
+// with the other grounded, a grounded skull leaps (no sound) and an airborne
+// one waits leapTimer. Positions do not change in the pass.
+bool GameplayWorld::bumpCompactSkulls(){
+    static EnemyState* skull[enemyCapacity];
+    static downwell::ContactBounds box[enemyCapacity];
+    unsigned skulls=0;
+    for(unsigned i=0;i<enemyStepOrder_.size();++i){
+        auto* enemy=const_cast<EnemyState*>(resolveEnemyLifetime(enemyStepOrder_.handle(i)));
+        if(!enemy||enemy->objectId!=126||!enemy->active||enemy->destroyRequested)continue;
+        skull[skulls]=enemy;
+        box[skulls++]=downwell::contactWorldBounds({enemy->x*256L,enemy->y*256L,enemy->facing,1,243});
+    }
+    if(skulls<2)return true;
+    JumpySkullOps ops{*this,enemyRandom_};
+    for(unsigned i=0;i<skulls;++i)
+        for(unsigned j=0;j<skulls;++j){
+            if(i==j||!skull[j]->grounded||!downwell::contactBoundsOverlap(box[i],box[j]))continue;
+            auto m=jumpySkullMotion(*skull[i]);
+            const bool leapt=m.bumpLeap(ops);
+            storeJumpySkullMotion(*skull[i],m);
+            if(leapt){
+                skull[i]->imagePhase=0;skull[i]->imageRemainder=0;
+                if(!publishEnemyImage(*skull[i],0))return false;
+            }
+        }
+    return run_.effectsSucceeded;
+}
+
 bool GameplayWorld::captureEnemyStepOrder(){
     // The unbound order is a function of the active records' slot, lifetime,
     // activation tick and object, in array order: if none changed, the
@@ -1338,6 +1485,7 @@ void GameplayWorld::advanceEnemyAlarms()
         if (enemy.objectId == 113) enemy.frogHit.advanceFrame();
         if (enemy.objectId == 117) enemy.snailHit.advanceFrame();
         if (enemy.objectId == 116) enemy.batHit.advanceFrame();
+        if (enemy.objectId == 126) enemy.frogHit.advanceFrame();
     }
     // objControlerN 37 is the first object at alarm index 0.
     advanceCompactControllerAlarm();
@@ -1465,6 +1613,8 @@ bool GameplayWorld::advanceEnemyAlarm(EnemyState& enemy,unsigned alarm){
                     viewCameraYQ8() + 142 * 256L);
                 applyFrogAlarm(enemy, downwell::frogPreparationAlarm(direction));
             }
+        } else if (enemy.objectId == 126) {
+            if ((alarm0Fired || alarm1Fired) && !jumpySkullAlarm(enemy, alarm0Fired, alarm1Fired)) return false;
         } else if (enemy.objectId == 116 && alarm0Fired) {
             enemy.batHit.alarm();
         } else if (enemy.objectId == 119 && alarm0Fired) {
@@ -1507,8 +1657,7 @@ bool GameplayWorld::advanceEnemyRoomAnimation(downwell::InstanceHandle key){
     auto* enemy=const_cast<EnemyState*>(resolveEnemyLifetime(key));
     if(!run_.effectsSucceeded||!enemy)return run_.effectsSucceeded=false;
     // Step under pTimeStop set image_speed 0: this advance holds.
-    if(!enemy->frozen)
-        downwell::advanceEnemyImageQ8(enemy->imagePhase,enemy->imageRemainder,enemy->imageSpeed);
+    if(!enemy->frozen)enemy->advanceImage();
     return publishEnemyImage(*enemy,enemy->imagePhase);
 }
 bool GameplayWorld::advanceBulletRoomAnimation(downwell::InstanceHandle key){
@@ -1563,6 +1712,8 @@ bool GameplayWorld::stepEnemyRoomEffect(downwell::InstanceHandle key,int publish
         return stepSteeringEnemy(enemy);
     if (enemy.objectId == 114)
         return stepEyefish(enemy);
+    if (enemy.objectId == 126)
+        return stepJumpySkull(enemy, publishedCameraX, generationCameraY);
     // Each family's Step body is inside if (!global.pTimeStop); the
     // presentation after it still runs, on the unchanged motion state.
     const bool frozen=compactTimeStop()&&stopped();
@@ -1917,8 +2068,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     // Runner advances existing instances' animation before Begin Step/alarms.
     // In particular, an Alarm/Step frame reset must not then be advanced again.
     for (unsigned i=0;i<enemyCount_;++i) if (enemies_[i].active&&!enemies_[i].frozen) {
-        downwell::advanceEnemyImageQ8(enemies_[i].imagePhase,enemies_[i].imageRemainder,
-                                     enemies_[i].imageSpeed);
+        enemies_[i].advanceImage();
         if(!publishEnemyImage(enemies_[i],enemies_[i].imagePhase))return {};
     }
     }
@@ -2343,6 +2493,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
         if(!stepEnemyRoomEffect(enemyStepOrder_.handle(i),publishedCameraX,generationCameraY))return {};
     }
     bumpCompactFrogs();
+    if(!bumpCompactSkulls())return {};
     // parentMovingFx (220) follows the enemies, before damage numbers (221).
     if(compactEffects_.movingCount()&&!compactEffects_.stepMoving(compactEffectStepPhase,
         [this](const CompactEffects::Effect& fx,bool& moving){
@@ -4849,6 +5000,7 @@ bool GameplayWorld::compactEnemyDeath(EnemyState& enemy,bool stomped){
         case 111:sprite=165;break;case 112:sprite=337;break;case 113:sprite=172;break;
         case 116:sprite=158;break;case 117:sprite=179;break;case 119:sprite=281;break;
         case 114:sprite=291;break;
+        case 126:sprite=-1;break; // no corpse: two breakablesDebris instead
         default:return run_.effectsSucceeded=false;
     }
     // scrEnemyDeath: gunshotStop (toggleGuncut is on) before momentDelay.
@@ -4858,11 +5010,19 @@ bool GameplayWorld::compactEnemyDeath(EnemyState& enemy,bool stomped){
     const auto px=downwell::Fixed16::fromInteger(enemy.x+240),py=downwell::Fixed16::fromInteger(enemy.y+176);
     // The eyefish's smoke and flash take its private xx/yy; it has no sound.
     const bool eyefish=enemy.objectId==114;
-    const auto fx=eyefish?downwell::Fixed16::raw(enemy.eyefish.xx):px,fy=eyefish?downwell::Fixed16::raw(enemy.eyefish.yy):py;
+    auto fx=eyefish?downwell::Fixed16::raw(enemy.eyefish.xx):px,fy=eyefish?downwell::Fixed16::raw(enemy.eyefish.yy):py;
+    // The jumpy skull's likewise take its xx/yy (Q16 and fifths of Q8).
+    if(enemy.objectId==126){
+        const long fifths=enemy.preciseY*5+enemy.gravityPositionRemainder;
+        const long whole=downwell::FrogVerticalMotion::floorDivide(fifths,1280);
+        fx=downwell::Fixed16::raw(std::int32_t(enemy.frogHorizontal.position+240L*65536));
+        fy=downwell::Fixed16::raw(std::int32_t((whole+176)*65536+(fifths-whole*1280)*256/5));
+    }
     int deathSound;
     switch(enemy.objectId){
         case 111:deathSound=121;break;case 112:deathSound=123;break;case 113:deathSound=114;break;
         case 116:deathSound=111;break;case 117:deathSound=119;break;case 114:deathSound=-1;break;
+        case 126:deathSound=135;break;
         default:deathSound=124;break;
     }
     // The family's last act before instance_destroy.
@@ -4878,6 +5038,14 @@ bool GameplayWorld::compactEnemyDeath(EnemyState& enemy,bool stomped){
     if(!compactBloodfx(px,py)||!emitBoxSmoke(fx,fy)||!run_.emitFlash<1,0,0>(fx,fy,enemyRandom_))return false;
     spawnReward(enemy,stomped);
     if(!run_.effectsSucceeded)return false;
+    if(sprite<0){
+        // enmJumpySkull: sound 135, then repeat(2) breakablesDebris at (x, y-5).
+        for(unsigned n=0;n<2;++n){
+            std::uint32_t debris;
+            if(!spawnCompactDebris(px,downwell::Fixed16::fromInteger(enemy.y+176-5),debris))return false;
+        }
+        return true;
+    }
     struct Queries {
         GameplayWorld& world;
         // place_meeting(parentWall) with maskDead 599 at the birth position.

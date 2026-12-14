@@ -165,6 +165,26 @@ bool AreaOneBuilder::emitObject(std::int32_t objectId, int x, int y,
         command.alarms.set(0, 2);
     }
     break;
+    case 126: {
+        // enmJumpySkull (C1.3). subparentEnemy Create's move_snap(16, 16)
+        // rounds halves to even: 'd' births at x+8 and x-8 land on the
+        // even 16-pixel column of each pair, so both can share a cell.
+        const auto snap = [](int value) {
+            int grid = value >= 0 ? value / 16 : -((-value + 15) / 16);
+            const int rest = value - grid * 16;
+            if (rest > 8 || (rest == 8 && (grid & 1))) ++grid;
+            return grid * 16;
+        };
+        command.x = snap(command.x);
+        command.y = snap(command.y);
+        command.imageSpeed = 0.175F;
+        command.motionState = 137 + static_cast<int>(random.chooseIndexSmall(5)); // jumpySound
+        command.integerVelocityX = 128; // xsp 0.5
+        command.velocityX = 0.5F;
+        command.motionInitialized = true;
+        command.alarms.set(1, 30); // leapTimer
+    }
+    break;
     case 289: {
         command.imageSpeed = 0.0F;
         command.integerScaleX = random.chooseIndexSmall(2) == 0 ? 1 : -1;
@@ -454,8 +474,9 @@ bool AreaOneBuilder::emitCatacombText(const std::uint8_t* text, std::uint32_t le
         [&](char symbol, int x, int y) {
             return area.cell(symbol, x, y, level, hard_, random, [&](int object, int cx, int cy) {
                 switch (object) {
-                // C1.2: spike traps, catacombThings, cobwebs and chains.
-                case 102: case 111: case 116: case 296: case 297: case 299: case 300:
+                // C1.2: spike traps, catacombThings, cobwebs and chains;
+                // C1.3: jumpy skulls.
+                case 102: case 111: case 116: case 126: case 296: case 297: case 299: case 300:
                     return emitObject(object, cx, cy, random, emit, context);
                 default:
                     ++deferredCreates_;

@@ -15,6 +15,7 @@ inline unsigned enemyAlarmEvents(int objectId) {
         case 117: return 4; // snail: Alarm 2 only
         case 118: case 173: return 3; // red balls: Alarms 0, 1
         case 119: return 3; // crawler: Alarms 0, 1
+        case 126: return 3; // jumpy skull: Alarms 0, 1 (C1.3)
         default: return 0;
     }
 }

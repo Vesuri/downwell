@@ -16,6 +16,8 @@ constexpr EnemyCreateProfile enemyCreateProfile(int object) {
         case 116: return {15, 12, 4};
         case 117: return {20, 24, 2};
         case 119: return {3, 6, 2};
+        // enmJumpySkull (C1.3): its 0.175 rate is in fortieths, set by its Step.
+        case 126: return {10, 4, 7};
         default: return {0, 0, 0};
     }
 }
@@ -25,7 +27,7 @@ constexpr EnemyCreateProfile enemyCreateProfile(int object) {
 constexpr int enemyDrawDepth(int object) {
     switch (object) {
         case 111: case 119: return -20000;
-        case 116: return -19000;
+        case 116: case 126: return -19000;
         case 115: return -18000;
         case 113: return -15000;
         case 118: return -11000;
