@@ -68,7 +68,7 @@ int main(int argc, char** argv) {
     // C1.1; spike traps (102), catacombThings (297), cobwebs (299) and
     // chains (300) since C1.2; jumpy skulls (126) since C1.3; skeletons
     // (120) since C1.4. The rest are counted as deferred until their own items.
-    const std::set<int> allowed{60, 62, 82, 92, 93, 99, 102, 106, 109, 111, 116, 120, 126, 277, 285, 289, 293,
+    const std::set<int> allowed{60, 62, 78, 82, 92, 93, 99, 102, 106, 109, 111, 116, 120, 126, 277, 285, 289, 293,
                                 296, 297, 299, 300, 306, 376};
     std::set<int> seen;
     unsigned maxTraps = 0, maxDecor = 0, maxEnemies = 0, skulls = 0, sharedCells = 0, skeletons = 0;
@@ -81,8 +81,10 @@ int main(int argc, char** argv) {
             // levelLength 13+level main patterns, a start and an end.
             require(a.patterns >= 13 + level + 2, "at least levelLength patterns");
             require(a.lastY > 704 + 16 * 10 * int(13 + level), "level reaches below its patterns");
+            unsigned spawners=0;
             for (const auto& c : a.commands) {
                 seen.insert(c.objectId);
+                if(c.objectId==78){++spawners;require(c.x==140,"spawner is 100 pixels left of the builder");}
                 if (!allowed.count(c.objectId)) {
                     std::cerr << "object " << c.objectId << " at " << c.x << ',' << c.y << '\n';
                     require(false, "only C1.1 families are created");
@@ -106,6 +108,7 @@ int main(int argc, char** argv) {
                     require(c.grounded && c.alarms.get(0) < 0 && c.alarms.get(1) < 0, "skeleton Create fields");
                 }
             }
+            require(spawners==1&&a.deferred==0,"each catacomb level creates one spawner and has no deferred cells");
             // 'd' births at x+8 then x-8: a pair whose snapped columns meet.
             for (std::size_t i = 1; i < a.commands.size(); ++i) {
                 const auto& p = a.commands[i - 1];

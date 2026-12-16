@@ -62,8 +62,11 @@ public:
         return ready_ && frame<frames && image(sprite,frame,out);
     }
     bool corpse(unsigned sprite,bool mirrored,Asset& out)const{
+        const unsigned id=sprite+(mirrored?62000:0);
+        // Catacomb corpses use their planar views without a second copy in
+        // the combined stamp bank, as the explosion pages do.
         return ready_&&corpseSpriteAdmitted(int(sprite))&&
-            image(sprite+(mirrored?62000:0),0,out);
+            (image(id,0,out)||resolve(pack_,size_,count_,id,0,out));
     }
     // W1.9 objDrone's sprDrone (two frames) and the explosions' quarter-turn
     // pages (turn * 256 + frame; mirrored pages at 62000 + sprite).

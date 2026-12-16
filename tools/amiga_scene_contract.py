@@ -22,6 +22,9 @@ GAME_IDS = frozenset({
     # C1.3 the jumpy skull (idle, jump and hit), both facings, with its
     # hardware-sprite streams.
     *(base + ident for base in (0, 62000, 63000) for ident in (242, 244, 245)),
+    # C1.6 catacomb spawner poses, corpses and the skull's two effects.
+    *(base + ident for base in (0, 62000) for ident in (192, 194, 195, 203, 229, 230, 231, 232, 233, 236)),
+    119, 705,
     0, 1, 3, 12, 15, 27, 31, 37, 51, 76, 84, 85, 91, 92, 96, 101, 102,
     115, 116, 117, 127, 133, 134, 139, 143, 147, 149, 150, 151, 152,
     153, 154, 157, 162, 163, 164, 166, 168, 170, 172, 173, 175, 176,
@@ -220,7 +223,7 @@ BANK_BUDGETS.update({'game': 518 * 1024, 'game-planes': 205 * 1024})
 # breakablesDebris' sprDebrisWood 116 for sprDebrisRock 115. Area two's own
 # families add their art with their items (C1.2-C1.6).
 CATACOMB_ROOTS = (CAVERN_ROOTS - {51, 115}) | {74, 116} | {573, 574, 575, 580, 581} | {242, 244, 245} | \
-    {205, 206, 207, 208, 460}  # C1.4 the skeleton (hit, corpse, throw, idle) and its bone
+    {205, 206, 207, 208, 460} | {119, 192, 194, 195, 203, 229, 230, 231, 232, 233, 236, 705}
 CATACOMB_IDS = frozenset(
     {root + offset for root in CATACOMB_ROOTS for offset in (0, 62000, 63000)} |
     {65006, 65100, 65101, 65102, 65103, 65104, 65105, 65106, 65107,
@@ -247,6 +250,8 @@ BANK_BUDGETS.update({'catacomb': 516 * 1024, 'game': 530 * 1024,
 # 516 KiB, and its planes (Chip) 209,760 -> 214,710, past 206 KiB. The
 # reference game banks already held this art.
 BANK_BUDGETS.update({'catacomb': 528 * 1024, 'catacomb-planes': 212 * 1024})
+BANK_BUDGETS.update({'catacomb': 550 * 1024, 'catacomb-planes': 228 * 1024,
+                     'game': 554 * 1024, 'game-planes': 231 * 1024})
 
 
 def require_budget(bank, size):

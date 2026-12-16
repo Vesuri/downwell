@@ -180,8 +180,8 @@ public:
         if (area_ == 1 && levelLength_ == 16) shopMade_ = style_ != 4;
     }
     unsigned area() const { return area_; }
-    // Unimplemented Creates requested by the area-2 builder. The shipped
-    // catacomb patterns contain no spider cells; the spawner is still deferred.
+    // Unimplemented Creates requested by the area-2 builder. None of the
+    // shipped catacomb patterns or their spawner Create is deferred.
     std::uint32_t deferredCreates() const { return deferredCreates_; }
     void restoreInitialCheckpoint(int x, int y, int generationCount,
                                   int firstRightRoom, int secondRightRoom);

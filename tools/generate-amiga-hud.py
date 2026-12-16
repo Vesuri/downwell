@@ -211,6 +211,18 @@ SELECTIONS = {
         242: None,   # sprJumpySkullIdle (C1.3)
         244: None,   # sprJumpySkullJump (C1.3)
         245: None,   # sprJumpySkullDmg (C1.3)
+        119: None,   # sprSuperFlashRed (Wander Skull's first hit)
+        192: None,   # sprObake
+        194: None,   # sprObakeDmg
+        195: None,   # sprObakeDead
+        203: None,   # sprObakeAscend
+        229: None,   # sprDskullDead
+        230: None,   # sprSkullCalm
+        231: None,   # sprSkullHit
+        232: None,   # sprSkullAngry
+        233: None,   # sprDarksoulEyes1
+        236: None,   # sprDarksoulEyesAngry
+        705: None,   # sprFxWhiteSplash
         570: None,   # sprGemChunkBreak: flashing and opened chunk
         571: None,   # sprChunkSparkle1 (gem chunk Alarm 1)
         572: None,   # sprChunkSparkle2
@@ -837,11 +849,15 @@ def build_records(manifest, extracted, profile, language_path=None):
                 canvas = flash_palette_canvas(canvas)
             if profile == "game" and sprite_id == 704:
                 canvas = red_splash_canvas(canvas)
+            if profile == "game" and sprite_id == 705:
+                # The white variant's authored RGB is (254, 255, 255).
+                canvas.putdata([(255, 255, 255, a) if (r, g, b) == (254, 255, 255) else (r, g, b, a)
+                                for r, g, b, a in canvas.get_flattened_data()])
             if profile == "game" and sprite_id in (84, 85, 96, 101, 153, 154, 157, 162, 163, 164,
                     166, 168, 170, 173, 175, 176, 177, 178, 181, 182, 183, 184, 185, 186, 187, 188, 205, 207, 208, 278, 702, 703, 289, 352,
                     458, 459, 460, 461, 463, 470, 471, 485, 486, 487, 496, 497, 602, 603, 605,
                     83, 118, 571, 572, 704, 711, 712, 472, 473, 601, 111, 457, 467, 112, 94, 95, 655, 656,
-                    242, 244, 245) or \
+                    242, 244, 245, 192, 194, 195, 203, 229, 230, 231, 232, 233, 236, 705) or \
                     (profile == "clear" and sprite_id == 113):
                 # Prepare snail Y flips and crawler quarter turns on the host.
                 # Crop transparent padding to keep variants Chip-RAM cheap.
@@ -859,7 +875,7 @@ def build_records(manifest, extracted, profile, language_path=None):
                 # degrees, and its 605 hit splash takes the shot's angle.
                 # W1.31: page 4 (1024 + frame) is sprFxAmmoCharge at
                 # scrRecharge's image_xscale/yscale 0.75.
-                turns = (0, 4) if sprite_id == 111 else (3,) if sprite_id == 601 else (0, 1, 3) if sprite_id in (459, 605) else (0, 3) if gun_spread or w14_turned else range(2 if snail else 4 if sprite_id in (278, 463, 470, 704) else 1)
+                turns = (0, 4) if sprite_id == 111 else (3,) if sprite_id == 601 else (0, 1, 3) if sprite_id in (459, 605) else (0, 3) if gun_spread or w14_turned else range(2 if snail else 4 if sprite_id in (278, 463, 470, 704, 705) else 1)
                 for turn in turns:
                     if turn == 0:
                         variant = canvas
@@ -883,12 +899,12 @@ def build_records(manifest, extracted, profile, language_path=None):
                         for _ in range(turn):
                             ox, oy = oy, canvas.width - ox
                     bounds = variant.getbbox()
-                    if bounds is None and sprite_id in (83, 94, 95, 112, 113, 118, 571, 572, 704, 711, 712, 472, 473, 601, 111):
+                    if bounds is None and sprite_id in (83, 94, 95, 112, 113, 118, 571, 572, 704, 705, 711, 712, 472, 473, 601, 111):
                         # Fading room effects end on blank frames: keep a
                         # one-pixel transparent frame at the anchor.
                         bounds = (ox, oy, ox + 1, oy + 1)
                     require(bounds is not None, "empty oriented actor frame")
-                    if gun_spread or w14_turned or sprite_id in (111, 83, 84, 85, 101, 118, 181, 182, 183, 184, 185, 571, 572, 702, 703, 352, 704, 711, 712):
+                    if gun_spread or w14_turned or sprite_id in (111, 83, 84, 85, 101, 118, 181, 182, 183, 184, 185, 571, 572, 702, 703, 352, 704, 705, 711, 712):
                         # Projectile art and smoke's final single-pixel frame
                         # can sit beyond their origin. Keep that anchor inside
                         # the DMA frame when cropping, without moving pixels.
@@ -916,7 +932,7 @@ def build_records(manifest, extracted, profile, language_path=None):
                     # Room effects (sparkles, flash, splash, fire, small
                     # smoke) never set image_xscale either.
                     facings = (False,) if gun_spread or w14_turned or sprite_id in (111, 112, 113, 95, 457, 467, 83, 84, 85, 101, 118, 485, 486, 487, 496, 497, 571, 572,
-                                                                       605, 704, 711, 712, 655, 656) else (False, True)
+                                                                       605, 704, 705, 711, 712, 655, 656) else (False, True)
                     for flip_x in facings:
                         image = variant.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if flip_x else variant
                         pixels = [pixel_to_pen(pixel) for pixel in image.get_flattened_data()]

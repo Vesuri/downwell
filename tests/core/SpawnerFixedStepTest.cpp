@@ -10,11 +10,31 @@ static void checkAt(bool ok,int line){if(!ok){std::fprintf(stderr,"Spawner fixed
 #define check(ok) checkAt((ok),__LINE__)
 using N=downwell::MotionBinary64;
 namespace {
+// spawnerSet2 and hardSet2 VM table stores, in channel order, including
+// duplicates and the 0–1 spawn channel. Feed the binary64 Step independently.
+void catacombReference(downwell::SpawnerStep& spawner,int level,bool hard){
+    struct Row {int start,interval,jitter,min,max;std::initializer_list<int> enemies;};
+    const std::initializer_list<Row> tables[][3]={
+        {{ {800,240,120,1,1,{121}},{1000,400,80,1,1,{123,116}},{2000,1200,300,0,1,{121}} },
+         { {1500,320,100,1,1,{124,121,121,121}},{600,400,80,1,1,{121,123,123}} },
+         { {1000,640,300,1,1,{124}},{600,400,80,1,2,{123}},{800,1200,300,1,2,{121}} }},
+        {{ {0,480,80,1,1,{116,121}},{600,320,48,1,1,{123}},{1600,600,120,1,1,{121}} },
+         { {0,480,80,1,1,{124,121}},{600,320,48,1,1,{122,123}},{1600,600,120,1,1,{121}} },
+         { {0,320,80,1,1,{124,121}},{600,320,48,1,2,{122,123}},{1600,600,120,1,1,{121}} }}
+    };
+    spawner.enemyMaxCount=20;
+    for(const auto& row:tables[hard][level-1]){
+        auto& c=spawner.channels[spawner.channelCount++];
+        c.countdown=N::fromInteger(row.start);c.interval=row.interval;c.amplitude=row.jitter;
+        c.minimum=row.min;c.maximum=row.max;
+        for(int enemy:row.enemies)c.enemies[c.enemyCount++]=enemy;
+    }
+}
 N q8(std::int32_t v){N r=N::fromInteger(v);if(!r.zero())r.high-=8u<<20;return r;}
 int pixel(N v){std::int32_t n;checkAt(v.roundPixel(n),__LINE__);return int(n);}
 struct World {
     std::int32_t playerYQ8=0,fallDepthQ8=0,viewYQ8=0;
-    int enemies=0;bool dead=false,end=false;unsigned salt=0;
+    int area=1,enemies=0;bool dead=false,end=false;unsigned salt=0;
     // Walls and enemies at a few grid cells, varying with the salt.
     bool hit(int x,int y,int object)const{
         const unsigned h=unsigned(x*73856093)^unsigned(y*19349663)^unsigned(object*83492791)^salt;
@@ -25,7 +45,7 @@ struct Log {int creates=0,masks=0;int last[3]{};};
 struct ReferenceOps {
     const World& world;Log& log;
     bool playerY(N& v){v=q8(world.playerYQ8);return true;}
-    bool area(int& v){v=1;return true;}
+    bool area(int& v){v=world.area;return true;}
     bool fallDepth(N& v){v=q8(world.fallDepthQ8);return true;}
     bool death(bool& v){v=world.dead;return true;}
     bool endReached(bool& v){v=world.end;return true;}
@@ -44,7 +64,7 @@ struct ReferenceOps {
 struct FixedOps {
     const World& world;Log& log;
     bool playerYQ8(std::int32_t& v){v=world.playerYQ8;return true;}
-    bool area(int& v){v=1;return true;}
+    bool area(int& v){v=world.area;return true;}
     bool fallDepthQ8(std::int32_t& v){v=world.fallDepthQ8;return true;}
     bool death(bool& v){v=world.dead;return true;}
     bool endReached(bool& v){v=world.end;return true;}
@@ -69,11 +89,13 @@ int main(){
         check(downwell::SpawnerFixedStep::viewGrid(y,284,above,fixed)&&pixel(reference)==fixed);
     }
     unsigned steps=0,creates=0;
-    for(bool hard:{false,true})for(int level=1;level<=3;++level)for(unsigned seed=0;seed<24;++seed){
+    for(int area=1;area<=2;++area)for(bool hard:{false,true})for(int level=1;level<=3;++level)for(unsigned seed=0;seed<24;++seed){
         downwell::SpawnerStep reference;downwell::SpawnerFixedStep fixed;
-        check(reference.createCaverns(level,hard)&&fixed.createCaverns(level,hard));
+        if(area==1)check(reference.createCaverns(level,hard));else catacombReference(reference,level,hard);
+        check(fixed.create(area,level,hard)&&reference.channelCount==fixed.channelCount);
         downwell::GameMakerRandom referenceRandom(seed),fixedRandom(seed),path(seed+500);
-        World world;Log referenceLog,fixedLog;
+        World world;world.area=area;
+        Log referenceLog,fixedLog;
         ReferenceOps referenceOps{world,referenceLog};FixedOps fixedOps{world,fixedLog};
         const int spawnerY=200+16*int(path.irandomSmall(10));
         for(unsigned tick=0;tick<3000;++tick){

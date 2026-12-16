@@ -989,12 +989,19 @@ build/compact-balloon-test: tests/core/CompactBalloonTest.cpp $(wildcard src/cor
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/CompactBalloonTest.cpp src/core/GameMakerRandom.cpp
 
 .PHONY: verify-spawner-fixed
-test: verify-spawner-fixed
+test: verify-spawner-fixed test-catacomb-fliers
 verify-spawner-fixed: build/spawner-fixed-test
 	./build/spawner-fixed-test
 build/spawner-fixed-test: tests/core/SpawnerFixedStepTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/SpawnerFixedStepTest.cpp src/core/GameMakerRandom.cpp
+
+.PHONY: test-catacomb-fliers
+test-catacomb-fliers: build/catacomb-flier-test
+	./build/catacomb-flier-test
+build/catacomb-flier-test: tests/core/CatacombFlierTest.cpp src/core/GameMakerRandom.cpp $(HOST_CHECK_HEADERS)
+	@mkdir -p build
+	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ $(filter %.cpp,$^)
 
 .PHONY: verify-red-ball-fixed
 test: verify-red-ball-fixed

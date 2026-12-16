@@ -77,6 +77,26 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
             rows.damage(origin,bob.y,bob.flip,(UBYTE)(1u<<buffer));
             continue;
         }
+        if(bob.sprite==gameplayCircleMarker){
+            AmigaHardware::blitterDrain();
+            const int radius=bob.frame>>4, limit=int(bob.frame)*bob.frame;
+            int span=radius;
+            const auto row=[&](int y){
+                amigaRendererFillRect(&renderer,bob.x-span,y,2*span+1,1,bob.flip);
+#ifdef DOWNWELL_SCENE_VERIFY
+                amigaRendererFillRect(&oracle,bob.x-span,y,2*span+1,1,bob.flip);
+#endif
+            };
+            row(bob.y);
+            for(int dy=1;dy<=radius;++dy){
+                while(256*(span*span+dy*dy)>limit)--span;
+                row(bob.y-dy);row(bob.y+dy);
+            }
+            const int top=bob.y-radius<0?0:bob.y-radius;
+            const int bottom=bob.y+radius>=downwellDisplayHeight?downwellDisplayHeight:bob.y+radius+1;
+            if(bottom>top)rows.damage(origin,top,bottom-top,(UBYTE)(1u<<buffer));
+            continue;
+        }
         if(bob.sprite==gameplayGlyphMarker){
             AmigaHardware::blitterDrain();
             AmigaRenderer textRenderer=renderer;textRenderer.blitterEnabled=0;

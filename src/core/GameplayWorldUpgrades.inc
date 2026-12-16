@@ -179,7 +179,7 @@ bool GameplayWorld::blastEnemy(downwell::CompactBlastRecord& blast,EnemyState& e
     if(!blast.remember(blastHitEnemy|(enemy.lifetimeId&0x0fffffffu)))return true;
     const std::uint32_t down=0xc0000000u; // 270 degrees
     const int damage=50;
-    if(enemy.objectId==115||enemy.objectId==118||enemy.objectId==173){
+    if(steeringObject(enemy.objectId)){
         if(!hitSteeringEnemy(enemy,down,damage))return false;
         run_.soundPlay(29,90,false,true);
     }else{

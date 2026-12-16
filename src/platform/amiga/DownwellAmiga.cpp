@@ -2969,7 +2969,7 @@ __attribute__((noinline)) static int runDownwell(void) {
             },[&](auto emit){
                 for(unsigned i=0;i<port.enemyCount();++i){
                     const auto& enemy=port.enemyAt(i);
-                    if(enemy.active&&enemy.awake)
+                    if(enemy.active&&enemy.awake&&enemy.castsShade())
                         emit(std::int32_t(240+enemy.x),std::int32_t(176+enemy.y));
                 }
                 // bulletEnmBone's drawShade (C1.4).
@@ -5159,6 +5159,9 @@ __attribute__((noinline)) static int runDownwell(void) {
                         bool bounded;
                         if(actor.sprite==gameplayBlackRectMarker||actor.sprite==gameplayWhiteRectMarker){
                             x=actor.x;y=actor.y;w=actor.frame;h=actor.flip;bounded=true;
+                        }else if(actor.sprite==gameplayCircleMarker){
+                            const int r=actor.frame>>4;
+                            x=actor.x-r;y=actor.y-r;w=h=2*r+1;bounded=true;
                         }else bounded=amigaRendererAssetBounds(activeGamePack, activeGamePackEnd,
                             actor.sprite, actor.frame, actor.x, actor.y, actor.flip, &x,&y,&w,&h);
                         if (bounded &&

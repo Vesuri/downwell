@@ -13,7 +13,8 @@ public:
         downwell::CompactGuns::casingCapacity + downwell::CompactGuns::trailCapacity + 2 * downwell::CompactGuns::moduleCapacity +
         downwell::CompactGuns::textCapacity * downwell::CompactModuleTextRecord::maximumLength +
         downwell::CompactGuns::noticeCapacity * 4 +
-        GameplayWorld::enemyCapacity + GameplayWorld::gemCapacity + GameplayWorld::boneCapacity + downwell::scriptSpawnEffectCapacity +
+        GameplayWorld::enemyCapacity + GameplayWorld::gemCapacity + GameplayWorld::boneCapacity +
+        GameplayWorld::gasCircleCapacity + downwell::scriptSpawnEffectCapacity +
         2 * downwell::ShopWorld::capacity + downwell::GameplayScattered::capacity + downwell::GameplayWhiteJellies::capacity +
         downwell::gameplayCompactNoLoopCapacity + downwell::gameplayCompactMovingCapacity + compactFireLayerCapacity +
         // W1.7: combo counter (10 digits, 3 icons), each reward text (12

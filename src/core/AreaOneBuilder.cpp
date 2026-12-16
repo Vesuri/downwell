@@ -591,8 +591,10 @@ bool AreaOneBuilder::stepCatacomb(const BuilderPatternPack& patterns,
         selected = static_cast<std::uint16_t>(random.irandomSmall(endMax));
         family = BuilderPatternFamily::areaTwoEnd;
     } else {
-        // The area-2 Spawner (spawnerSet2) belongs to C1.6: not created yet.
-        if (!spawnerMade_) { spawnerMade_ = true; ++deferredCreates_; }
+        if (!spawnerMade_) {
+            if (!emitObject(78, x_ - 100, y_, random, emit, context)) return false;
+            spawnerMade_ = true;
+        }
         unsigned sideIndex = 0;
         for (unsigned i = 0; i < rightRoomCount_; ++i)
             if (generationCount_ == rightRooms_[i]) { sideRoom = true; sideIndex = i; }

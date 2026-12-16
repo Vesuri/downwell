@@ -39,6 +39,7 @@
 #include "core/WhiteJellyFixedStep.h"
 #include "core/RedBallFixedStep.h"
 #include "core/SpawnerFixedStep.h"
+#include "core/CatacombFlier.h"
 #include "core/GameplayShopInstances.h"
 #include "core/CompactShopSpeech.h"
 #include "core/MovingFxInstances.h"
@@ -295,6 +296,7 @@ public:
         // Create clears it), read by scrDeadBody.
         int takenImpactDamage=0;
         int imageScaleY() const { return objectId == 117 ? snail.verticalFlip : 1; }
+        bool castsShade()const{return health>0||(objectId!=122&&objectId!=123);}
         unsigned drawFrame() const {
             if (objectId == 119)
                 return imageFrame + (crawler.imageDirection % 4u) * 256u;
@@ -2312,7 +2314,7 @@ public:
                         int alarm0 = -1, int alarm1 = -1,
                         int direction = 0, int moveSpeed = 0,
                         bool active = true, bool grounded = false,
-                        bool awake = false,std::uint32_t sourceId=0);
+                        bool awake = false,std::uint32_t sourceId=0,int maskId=-1);
     void configureEnemyRandom(const downwell::GameMakerRandom& random) {
         enemyRandom_ = random;
         enemyRandom_.prepareLookahead(randomLookahead_);
@@ -2620,8 +2622,8 @@ public:
         health_ = hp; run_.combo.healthReserve.maximum = hp;
         // The first boot's 1-1 was generated before style select: its
         // spawner (not yet stepped) takes the chosen mode's channels.
-        if (run_.stage.area == 1 && compactSpawnerLive_ && !compactSpawner_.scriptActive &&
-            !compactSpawner_.createCaverns(run_.stage.level, hard)) return false;
+        if (compactSpawnerLive_ && !compactSpawner_.scriptActive &&
+            !compactSpawner_.create(run_.stage.area,run_.stage.level,hard)) return false;
         return true;
     }
     bool hardMode() const { return run_.hardMode; }
@@ -3278,6 +3280,7 @@ private:
     union SteeringActor {
         downwell::WhiteJellyFixedStep jelly;
         downwell::RedBallFixedStep ball;
+        downwell::CatacombFlier flier;
         SteeringActor():jelly(){}
     };
     static constexpr unsigned steeringCapacity=24;
@@ -3294,6 +3297,10 @@ private:
     struct SpawnerOps;
     void resetCompactSpawning();
     downwell::SteeringFixedState* steeringActor(const EnemyState& enemy);
+public:
+    static constexpr unsigned gasCircleCapacity=steeringCapacity*2*(downwell::CatacombFlier::puffCount+1);
+    const downwell::CatacombFlier* catacombFlier(const EnemyState& enemy)const;
+private:
     void releaseSteering(const EnemyState& enemy);
     bool createCompactSpawner(int y);
     bool stepCompactSpawner(long generationCameraY);
@@ -3301,6 +3308,7 @@ private:
     bool stepSteeringEnemy(EnemyState& enemy);
     bool createEyefish(int x,int y);
     bool stepEyefish(EnemyState& enemy);
+    bool spawnEnemyCorpse(int x,int y,int facing,int sprite,int damage,long vxQ16);
     // C1.3: enmJumpySkull 126's Step, its alarms and its leap.
     bool stepJumpySkull(EnemyState& enemy,int publishedCameraX,long generationCameraY);
     bool jumpySkullAlarm(EnemyState& enemy,bool alarm0Fired,bool alarm1Fired);
@@ -3464,6 +3472,9 @@ private:
     int sceneryRepaintX_[downwell::gameplaySceneryRepaintCapacity]{};
     int sceneryRepaintY_[downwell::gameplaySceneryRepaintCapacity]{};
     unsigned sceneryRepaintCount_=0;
+    struct CatacombRepaintCell { int x, y; };
+    CatacombRepaintCell catacombRepaints_[downwell::gameplaySceneryRepaintCapacity]{};
+    unsigned catacombRepaintCount_=0;
     using TerrainRemoval=bool(*)(void*,int objectId,int x,int y);
     TerrainRemoval terrainRemoval_=nullptr;
     void* terrainRemovalContext_=nullptr;
@@ -3556,11 +3567,12 @@ private:
     bool retireCatacombScenery();
     bool spikeTrapDamage(int x,int y);
     downwell::CompactSpikeTrapRecord* spikeTrapAt(int x,int y);
-    // Changed art in whole room pixels: cells in or near the view repaint,
-    // rows elsewhere only become stale (GameplayFrame::staleRows*).
-    bool publishCatacombArt(int left,int top,int right,int bottom);
-    bool publishSpikeTrapArt(const downwell::CompactSpikeTrapRecord& r){return publishCatacombArt(r.x-16,r.y-32,r.x+16,r.y+16);}
-    bool publishDecorArt(const downwell::CompactCatacombDecorRecord& r);
+    // Changed art in whole room pixels. Use cell repairs near the view and
+    // stale rows for offscreen changes and overflow.
+    void publishCatacombArt(int left,int top,int right,int bottom);
+    void publishSpikeTrapArt(const downwell::CompactSpikeTrapRecord& r){publishCatacombArt(r.x-16,r.y-32,r.x+16,r.y+16);}
+    void publishDecorArt(const downwell::CompactCatacombDecorRecord& r);
+    void invalidateCatacombRows(int top,int bottom);
     int staleRowsFirst_=0,staleRowsEnd_=0;
     int hardSpikeAlarm_=-1; // hardSpikeController's alarm[0]; -1: none in this room
     bool hardSpikeActivate_=false; // global.hardSpikeActivate

@@ -81,7 +81,7 @@ bool AmigaGameplayDrawList::promoteCurrencyComplete(const GameplayWorld& world,i
         const int gx=x-viewX-art->originX,gy=y-viewY-art->originY;
         if(!world.shops().noControl)for(unsigned n=0;n<world.enemyCount();++n){
             const auto& enemy=world.enemyAt(n);
-            if(!enemy.active||!enemy.awake)continue;
+            if(!enemy.active||!enemy.awake||!enemy.castsShade())continue;
             const int ex=240+enemy.x,ey=176+enemy.y;
             if(!Placement::smallPixel(ex)||!Placement::smallPixel(ey))return false;
             if(!Placement::pixelInView(ex,ey,view))continue;
@@ -169,7 +169,7 @@ bool AmigaGameplayDrawList::promoteCurrency(const GameplayWorld& world,int viewX
             const int gx=x-viewX-art->originX,gy=y-viewY-art->originY;
             for(unsigned n=0;n<world.enemyCount();++n){
                 const auto& enemy=world.enemyAt(n);
-                if(!enemy.active||!enemy.awake)continue;
+                if(!enemy.active||!enemy.awake||!enemy.castsShade())continue;
                 const int ex=240+enemy.x,ey=176+enemy.y;
                 if(!Placement::smallPixel(ex)||!Placement::smallPixel(ey)){
                     invalidShade=true;return false;
@@ -252,7 +252,7 @@ bool AmigaGameplayDrawList::entryCoverHardwareEligible(const GameplayWorld& worl
         Real::fromInteger(160),Real::fromInteger(284)};
     if(!world.shops().noControl)for(unsigned i=0;i<world.enemyCount();++i){
         const auto& enemy=world.enemyAt(i);
-        if(!enemy.active||!enemy.awake)continue;
+        if(!enemy.active||!enemy.awake||!enemy.castsShade())continue;
         downwell::EffectSurfacePlacement::Draw shade;
         if(!downwell::EffectSurfacePlacement::enemyShade(Real::fromInteger(240+enemy.x),
             Real::fromInteger(176+enemy.y),view,false,false,true,shade))return false;
@@ -290,9 +290,9 @@ template<class Append> bool AmigaGameplayDrawList::drawCompactRoomEffects(const 
     }
     for(unsigned i=0;i<fx.movingCount();++i){
         const auto& e=fx.moving(i).effect;
-        // Only the red splash rotates in the bank; smoke puffs, sparkles and
+        // Both splash sprites rotate in the bank; smoke puffs, sparkles and
         // the opening flash are drawn upright.
-        const unsigned turn=e.spriteId==704?e.turn:0;
+        const unsigned turn=e.spriteId==704||e.spriteId==705?e.turn:0;
         if(!place(e.x,e.y,e.spriteId,turn*256+e.drawFrame()))return false;
     }
     const auto& sc=port.compactScenery();
@@ -437,7 +437,8 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
     auto append = [&](UWORD sprite, UWORD frame, int x, int y, int flip) {
         // Offline gameplay actors have <=64-pixel canvases and origins inside
         // them. Avoid Chip-directory reads for actors far outside the viewport.
-        if (x < downwellPlayfieldX - 64 || x > downwellPlayfieldX + downwellPlayfieldWidth + 64 ||
+        const int margin=sprite==119?80:64;
+        if (x < downwellPlayfieldX - margin || x > downwellPlayfieldX + downwellPlayfieldWidth + margin ||
             y < -64 || y > downwellDisplayHeight + 64) return true;
         int left, top, width, height;
         const auto* binding=prepared?prepared->find(sprite,frame):nullptr;
@@ -456,6 +457,39 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
         }
         return true;
     };
+#ifndef DOWNWELL_REPLAY_VERIFY
+    const auto appendEnemy=[&](const GameplayWorld::EnemyState& enemy){
+        const int x=downwellPlayfieldX+80+enemy.x-port.cameraSteadyOffsetX();
+        const int y=playerStartY+enemy.y-port.cameraOffsetY();
+        if(enemy.objectId==122||enemy.objectId==123){
+            const auto* gas=port.catacombFlier(enemy);
+            if(!gas)return false;
+            const auto circle=[&](int sx,int sy,int radius,unsigned pen){
+                const int r=radius>>4;
+                if(sx+r<downwellPlayfieldX||sx-r>=downwellPlayfieldX+downwellPlayfieldWidth||
+                   sy+r<0||sy-r>=downwellDisplayHeight)return true;
+                if(count==capacity){failedSprite=gameplayCircleMarker;return false;}
+                actors[count++]={gameplayCircleMarker,UWORD(radius),sx,sy,int(pen)};
+                return true;
+            };
+            for(unsigned pass=0;pass<2;++pass){
+                const unsigned pen=pass?(gas->hitStun?2:3):(gas->hitStun?1:2);
+                const auto radius=[pass](int q16){return pass?(q16/6144):(q16>>12);};
+                for(const auto& p:gas->puffs){
+                    if(p.age>=gas->puffEnd)continue;
+                    if(!circle(downwellPlayfieldX+downwell::Fixed16::roundQ16(p.x)-worldViewX,
+                        downwell::Fixed16::roundQ16(p.y)-worldViewY,radius(gas->puffEnd-p.age),pen))return false;
+                }
+                if(gas->scriptActive&&!circle(x,y,radius(gas->puffEnd),pen))return false;
+            }
+            if(!gas->scriptActive)return true;
+        }
+        if(!append(enemy.spriteId,enemy.drawFrame(),x,y,enemy.objectId!=119&&enemy.facing<0))return false;
+        int eye,mirror;
+        return (enemy.objectId!=118&&enemy.objectId!=173)||!port.redBallEye(enemy,eye,mirror)||
+            append(eye,enemy.drawFrame(),x,y-5,mirror<0);
+    };
+#endif
     downwell::drawShopKeepers(port.shops(), [&](int sprite, unsigned frame, int x, int y) {
         if (!append( sprite, frame,
             downwellPlayfieldX + x - worldViewX, y - worldViewY, 0)) ready = false;
@@ -768,15 +802,7 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
                 const auto* enemy=port.resolveEnemyLifetime(key);
                 if(!enemy)return false;
                 if(!enemy->active||!enemy->awake)return true;
-                const int x=downwellPlayfieldX+80+enemy->x-port.cameraSteadyOffsetX();
-                const int y=playerStartY+enemy->y-port.cameraOffsetY();
-                if(!append(enemy->spriteId,enemy->drawFrame(),x,y,enemy->objectId!=119&&enemy->facing<0))return false;
-                // enmRedBall (and neonRedBall) Draw: the eye follows
-                // draw_self at (x,y-5), with the body's image index and the
-                // sector's own mirror.
-                int eye,mirror;
-                return (enemy->objectId!=118&&enemy->objectId!=173)||!port.redBallEye(*enemy,eye,mirror)||
-                    append(eye,enemy->drawFrame(),x,y-5,mirror<0);
+                return appendEnemy(*enemy);
 #else
                 return true;
 #endif
@@ -977,26 +1003,18 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
         // Hard mode's eyefish and neon red ball (depth -100000) draw in
         // front of the player (-50000) and the blasts.
         unsigned front=drawn;
-        const auto drawEnemy=[&](const GameplayWorld::EnemyState& enemy){
-            const int x=downwellPlayfieldX+80+enemy.x-port.cameraSteadyOffsetX();
-            const int y=playerStartY+enemy.y-port.cameraOffsetY();
-            if(!append(enemy.spriteId,enemy.drawFrame(),x,y,enemy.objectId!=119&&enemy.facing<0))ready=false;
-            int eye,mirror;
-            if((enemy.objectId==118||enemy.objectId==173)&&port.redBallEye(enemy,eye,mirror)&&
-               !append(eye,enemy.drawFrame(),x,y-5,mirror<0))ready=false;
-        };
         for (unsigned i = 0; i < drawn; ++i) {
             const auto& enemy = port.enemyAt(order[i]);
             if(downwell::enemyDrawDepth(enemy.objectId)<=-50000){if(front==drawn)front=i;continue;}
             if(downwell::enemyDrawDepth(enemy.objectId)<-1000&&!drawForeground())ready=false;
-            drawEnemy(enemy);
+            if(!appendEnemy(enemy))ready=false;
         }
 #endif
         if(!drawForeground()||!drawPlayer()||!drawBlasts())ready=false;
 #ifndef DOWNWELL_REPLAY_VERIFY
         for (unsigned i = front; i < drawn; ++i) {
             const auto& enemy = port.enemyAt(order[i]);
-            if(downwell::enemyDrawDepth(enemy.objectId)<=-50000)drawEnemy(enemy);
+            if(downwell::enemyDrawDepth(enemy.objectId)<=-50000&&!appendEnemy(enemy))ready=false;
         }
 #endif
         if(const auto* above=port.ditherAbove()){

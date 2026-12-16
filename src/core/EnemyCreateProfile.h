@@ -31,6 +31,9 @@ constexpr int enemyDrawDepth(int object) {
         case 111: case 119: return -20000;
         case 116: case 126: return -19000;
         case 120: return 14000; // enmSkeleton: behind gems (10000) and shots
+        case 121: return -10500;
+        case 122: case 123: return -11000;
+        case 124: return -10000;
         case 115: return -18000;
         case 113: return -15000;
         case 118: return -11000;

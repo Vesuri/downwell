@@ -90,14 +90,8 @@ The spawner tables add `enmObake` (121), `gasChaser` (122, hard mode),
 
 Numbered as they are filed; keep the numbers as they close.
 
-Until C1.6 lands, the live catacomb builder counts the area's spawner Create
-in `AreaOneBuilder::deferredCreates`. The missing spawn events leave the
-area-2 RNG stream incomplete.
 `START_AREA=2` (debug build flag) begins every new run at 2-1.
 
-6. **C1.6 Area 2's spawner:** `enmObake` (121), `gasChaser` (122, hard mode),
-   `gasWander` (123), `enmWanderSkull` (124) and bats, including their effects
-   and any child Creates, per level and in hard mode.
 7. **C1.7 Area 2's shops and side rooms:** the `partShopR` patterns, the
    area's stock and prices, the keeper's presentation and the side rooms
    reached from the catacombs.

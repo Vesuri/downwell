@@ -14,8 +14,8 @@ struct GameplayFrame {
     unsigned destroyedBlockCount;
     int blockX[downwell::gameplayRepaintCapacity];
     int blockY[downwell::gameplayRepaintCapacity];
-    // C1.2: room rows [staleRowsFirst, staleRowsEnd) whose scenery art changed
-    // away from the view: retained copies must be repainted before exposure.
+    // Room rows [staleRowsFirst, staleRowsEnd) to repaint for scenery art
+    // changes outside the view or beyond the cell repair capacity.
     int staleRowsFirst,staleRowsEnd;
 };
 #endif

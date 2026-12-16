@@ -822,7 +822,7 @@ bool GameplayWorld::configureEnemy(unsigned index, int objectId,
                                       int motionState, int auxiliaryState,
                                       int alarm0, int alarm1,
                                       int direction, int moveSpeed,
-                                      bool active, bool grounded, bool awake,std::uint32_t sourceId)
+                                      bool active, bool grounded, bool awake,std::uint32_t sourceId,int maskId)
 {
     if (index >= enemyCapacity || !run_.effectsSucceeded)
         return false;
@@ -847,7 +847,7 @@ bool GameplayWorld::configureEnemy(unsigned index, int objectId,
     enemy.sourceId = sourceId;
     enemy.objectId = objectId;
     enemy.spriteId = spriteId;
-    enemy.maskId=-1;
+    enemy.maskId=maskId;
     enemy.x = x;
     enemy.y = y;
     enemy.health = health;
@@ -1677,12 +1677,13 @@ void GameplayWorld::advanceEnemyAlarms()
     const auto changePhase=timeStop_.changes.beginPhase();
     const auto shardPhase=timeStop_.shards.beginPhase();
     unsigned alarms=compactCorpses_.size()?4:scenery_.gemChunkEnd||compactDebris_.size()||timeStop_.shards.size()?3:2;
-    // enmSkeleton 120 (C1.4) is the only enemy with Alarms 2 and 3.
-    bool skeletons=false;
+    bool lateEnemyAlarms=false;
     if(run_.stage.area==2)
-        for(unsigned i=0;i<enemyCount_&&!skeletons;++i)
-            skeletons=enemies_[i].active&&enemies_[i].objectId==120;
-    if(skeletons)alarms=4;
+        for(unsigned i=0;i<enemyCount_&&!lateEnemyAlarms;++i){
+            const auto& enemy=enemies_[i];
+            lateEnemyAlarms=enemy.active&&(enemy.objectId==120||enemy.objectId==123||enemy.objectId==124);
+        }
+    if(lateEnemyAlarms)alarms=4;
     // Every enemy alarm event acts on its own enemy (its state, alarms, RNG
     // draws, sounds and spawned effects). The unbound step order (activation
     // tick, then object) therefore decides only the order of events due at
@@ -1704,7 +1705,7 @@ void GameplayWorld::advanceEnemyAlarms()
             }
         }
       }
-      if(alarm<2||skeletons){
+      if(alarm<2||lateEnemyAlarms){
         unsigned due=0;
         if(unorderedAlarms&&!ordered)
             for(unsigned i=0;i<enemyEnd&&due<2;++i){
@@ -1791,6 +1792,11 @@ bool GameplayWorld::advanceEnemyAlarm(EnemyState& enemy,unsigned alarm){
         } else if (enemy.objectId == 119 && alarm0Fired) {
             updateCrawler(enemy, true, cameraPixelX_, viewCameraYQ8());
             enemy.alarm0 = 2;
+        } else if (downwell::catacombFlier(enemy.objectId)) {
+            const bool fired=alarm0Fired||alarm1Fired||
+                (alarm==2&&downwell::AlarmBank::advanceValue(enemy.alarm2,(events&4)!=0))||
+                (alarm==3&&downwell::AlarmBank::advanceValue(enemy.alarm3,(events&8)!=0));
+            return !fired||advanceSteeringAlarm(enemy,alarm);
         } else if ((enemy.objectId == 115 || enemy.objectId == 118 || enemy.objectId == 173) && (alarm0Fired || alarm1Fired)) {
             return advanceSteeringAlarm(enemy, alarm0Fired ? 0 : 1);
         }
@@ -1879,7 +1885,7 @@ bool GameplayWorld::stepEnemyRoomEffect(downwell::InstanceHandle key,int publish
         return true;
     // Steering families and the eyefish step whenever active; they have no
     // awake gate.
-    if (enemy.objectId == 115 || enemy.objectId == 118 || enemy.objectId == 173)
+    if (enemy.objectId == 115 || enemy.objectId == 118 || enemy.objectId == 173 || downwell::catacombFlier(enemy.objectId))
         return stepSteeringEnemy(enemy);
     if (enemy.objectId == 114)
         return stepEyefish(enemy);
@@ -2214,7 +2220,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     run_.advanceFlashAnimation();
     run_.advanceSmokeAnimation();
     run_.advanceCorpseExpiryAnimation();
-    sceneryRepaintCount_=0;
+    sceneryRepaintCount_=catacombRepaintCount_=0;
     (void)advanceCompactSceneryAnimation();
     if(!guns_.empty())(void)advanceCompactGunAnimation();
     // fxTimeShard 238 has no Animation End event.
@@ -2954,7 +2960,15 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
         destroyedBlockX[destroyedBlockCount]=sceneryRepaintX_[i];
         destroyedBlockY[destroyedBlockCount++]=sceneryRepaintY_[i];
     }
-    sceneryRepaintCount_=0;
+    for(unsigned i=0;i<catacombRepaintCount_;++i){
+        const auto& cell=catacombRepaints_[i];
+        if(destroyedBlockCount==destroyedCapacity)invalidateCatacombRows(cell.y-8,cell.y+8);
+        else{
+            destroyedBlockX[destroyedBlockCount]=cell.x-240;
+            destroyedBlockY[destroyedBlockCount++]=cell.y-176;
+        }
+    }
+    sceneryRepaintCount_=catacombRepaintCount_=0;
     frame.staleRowsFirst=staleRowsFirst_;frame.staleRowsEnd=staleRowsEnd_;
     staleRowsFirst_=staleRowsEnd_=0;
     frame.destroyedBlockCount = destroyedBlockCount;
@@ -2975,7 +2989,7 @@ SteeringReal exactQ8(long q8){
     if(!value.zero())value.high-=8u<<20; // Exact division by 256.
     return value;
 }
-bool steeringObject(int object){return object==115||object==118||object==173;}
+bool steeringObject(int object){return object==115||object==118||object==173||downwell::catacombFlier(object);}
 }
 
 struct GameplayWorld::SteeringOps {
@@ -2983,7 +2997,7 @@ struct GameplayWorld::SteeringOps {
     GameplayWorld& world;
     EnemyState* enemy; // Null during Create: the record is configured after it.
     downwell::SteeringFixedState& actor;
-    int alarm0=-1,alarm1=-1;
+    int alarm0=-1,alarm1=-1,alarm2=-1;
     // plx/ply in Q16: the frame-start Q8 position plus the room offset.
     bool playerQ16(bool vertical,std::int32_t& value){
         const long q8=vertical?world.player_.frameStartYFixed():world.player_.frameStartXFixed();
@@ -3008,9 +3022,10 @@ struct GameplayWorld::SteeringOps {
         accepted=value;return true;
     }
     bool alarm(int number,int ticks){
-        if(number==2)return true; // Neither family has an Alarm 2 event.
         if(number==0)(enemy?enemy->alarm0:alarm0)=ticks;
         else if(number==1)(enemy?enemy->alarm1:alarm1)=ticks;
+        else if(number==2)(enemy?enemy->alarm2:alarm2)=ticks;
+        else if(number==3&&enemy)enemy->alarm3=ticks;
         else return false;
         return true;
     }
@@ -3027,12 +3042,13 @@ struct GameplayWorld::SteeringOps {
     bool meetingQ16(std::int32_t x,std::int32_t y,int object,bool& hit){
         downwell::ContactBounds bounds;
         if(!enemy||object!=57||!downwell::CurrencyCollisionBounds::calculateMaskQ16(
-            downwell::enemyContactMask(enemy->objectId,enemy->spriteId),x,y,bounds))
+            downwell::enemyContactMask(enemy->objectId,enemy->spriteId,enemy->maskId),x,y,bounds))
             return world.run_.effectsSucceeded=false;
         return world.steeringWallContact(bounds,hit);
     }
     bool enemyDeath(){ // scrEnemyDeath, gunshotStop included
         world.run_.combo.state.enemyDefeated();world.run_.stopSound(world.run_.overlapSounds[1]);
+        if(downwell::catacombFlier(enemy->objectId))world.compactMomentDelay();
         ++world.run_.kills;world.compactLevelBeginCue();return true;
     }
     // scrSmoke(x,y,1,0) and scrFlashballfx(x,y,1,0,0) create objects with
@@ -3044,8 +3060,30 @@ struct GameplayWorld::SteeringOps {
     }
     bool currency(int money){ // scrCurrencySpawn: atrState follows stomped.
         if(!enemy)return false;
+        if(downwell::catacombFlier(enemy->objectId)){enemy->x=actor.pixelX-240;enemy->y=actor.pixelY-176;}
         enemy->reward=money;world.spawnReward(*enemy,actor.stomped);
         return world.run_.effectsSucceeded;
+    }
+    bool corpse(int sprite){
+        return world.spawnEnemyCorpse(actor.pixelX,actor.pixelY,enemy->facing,sprite,
+            enemy->takenImpactDamage,actor.xsp16);
+    }
+    bool debris(){
+        std::uint32_t child;
+        return world.spawnCompactDebris(downwell::Fixed16::fromInteger(actor.pixelX),
+            downwell::Fixed16::fromInteger(actor.pixelY-5),child);
+    }
+    bool directedSmoke(int x,int y,int direction){
+        using Q=downwell::Fixed16;
+        return world.run_.smokeEffects.emitDirected(Q::fromInteger(x),Q::fromInteger(y),
+            Q::fromInteger(direction),Q::fromInteger(4),world.enemyRandom_)||(world.run_.effectsSucceeded=false);
+    }
+    bool mask(int value){
+        if(enemy->maskId==value)return true;
+        if(!world.enemyLifecycle_.mask({enemy->identitySlot,enemy->lifetimeId},*enemy,value))
+            return world.run_.effectsSucceeded=false;
+        enemy->maskId=value;
+        return true;
     }
     // Step-time instance_destroy: like the other compact families' deaths,
     // retire the record from every room pass by deactivating it. The owner
@@ -3081,7 +3119,13 @@ downwell::SteeringFixedState* GameplayWorld::steeringActor(const EnemyState& ene
     if(!steeringObject(enemy.objectId)||slot<0||unsigned(slot)>=steeringCapacity||
        !enemy.lifetimeId||steeringOwner_[slot]!=enemy.lifetimeId)return nullptr;
     if(enemy.objectId==115)return &steering_[slot].jelly;
+    if(downwell::catacombFlier(enemy.objectId))return &steering_[slot].flier;
     return &steering_[slot].ball;
+}
+
+const downwell::CatacombFlier* GameplayWorld::catacombFlier(const EnemyState& enemy)const{
+    if(!downwell::catacombFlier(enemy.objectId))return nullptr;
+    return static_cast<const downwell::CatacombFlier*>(const_cast<GameplayWorld*>(this)->steeringActor(enemy));
 }
 
 void GameplayWorld::releaseSteering(const EnemyState& enemy){
@@ -3097,9 +3141,8 @@ bool GameplayWorld::redBallEye(const EnemyState& enemy,int& sprite,int& mirror)c
 }
 
 bool GameplayWorld::createCompactSpawner(int y){
-    // scrBuilder's spawner: spawnerSet1, or hardSet1 in hard mode.
-    if(compactSpawnerLive_||run_.stage.area!=1||
-       !compactSpawner_.createCaverns(run_.stage.level,run_.hardMode))return run_.effectsSucceeded=false;
+    if(compactSpawnerLive_||!compactSpawner_.create(run_.stage.area,run_.stage.level,run_.hardMode))
+        return run_.effectsSucceeded=false;
     compactSpawnerY_=y;
     compactSpawnerMask_=-1;compactSpawnerLive_=true;
     return true;
@@ -3187,6 +3230,9 @@ struct GameplayWorld::SpawnerOps {
             case 115:value=174;return true;
             case 118:case 173:value=153;return true;
             case 116:value=-1;return true; // enmBat has no explicit mask.
+            case 121:value=-1;return true; // enmObake also starts with its sprite as mask.
+            case 122:value=625;return true;
+            case 123:case 124:value=226;return true;
             default:return false;
         }
     }
@@ -3234,6 +3280,20 @@ bool GameplayWorld::createSpawnedEnemy(int object,int px,int py){
     unsigned slot=0;
     while(slot<steeringCapacity&&steeringOwner_[slot])++slot;
     if(slot==steeringCapacity)return run_.effectsSucceeded=false;
+    if(downwell::catacombFlier(object)){
+        auto* flier=new(&steering_[slot].flier) downwell::CatacombFlier{};
+        SteeringOps ops{*this,nullptr,*flier};
+        if(!flier->create(object,px,py,enemyRandom_,ops))return run_.effectsSucceeded=false;
+        const int sprite=object==121?192:flier->sprite();
+        if(!configureEnemy(enemyCount_,object,sprite,flier->pixelX-240,flier->pixelY-176,0,0,
+             flier->health,flier->money,0,int(slot),ops.alarm0,ops.alarm1,0,0,false,false,true,0,
+             downwell::enemyContactMask(object,sprite)))return false;
+        auto& enemy=enemies_[enemyCount_-1];
+        enemy.alarm2=ops.alarm2;
+        enemy.imageSpeed=4;enemy.imageFrame=flier->initialFrame;enemy.imagePhase=enemy.imageFrame*256;
+        steeringOwner_[slot]=enemy.lifetimeId;++steeringPopulation_;
+        return !enemy.imagePhase||publishEnemyImage(enemy,enemy.imagePhase);
+    }
     downwell::SteeringFixedState* actor;
     if(object==115)actor=new(&steering_[slot].jelly) downwell::WhiteJellyFixedStep{};
     else{actor=new(&steering_[slot].ball) downwell::RedBallFixedStep{};steering_[slot].ball.neon=object==173;}
@@ -3300,8 +3360,12 @@ bool GameplayWorld::stepSteeringEnemy(EnemyState& enemy){
     // Under pTimeStop their Step only sets image_speed = 0 and checks ehp.
     const bool frozen=compactTimeStop()&&stopped();
     enemy.frozen=frozen;
-    const bool stepped=enemy.objectId==115?steering_[enemy.auxiliaryState].jelly.step(frozen,enemyRandom_,ops):
-        steering_[enemy.auxiliaryState].ball.step(frozen,enemyRandom_,ops);
+    auto& slot=steering_[enemy.auxiliaryState];
+    bool stepped;
+    if(downwell::catacombFlier(enemy.objectId)){
+        if(!frozen)enemy.imageSpeed=slot.flier.rate;
+        stepped=slot.flier.step(frozen,enemyRandom_,ops);
+    }else stepped=enemy.objectId==115?slot.jelly.step(frozen,enemyRandom_,ops):slot.ball.step(frozen,enemyRandom_,ops);
     if(!stepped||!run_.effectsSucceeded)return run_.effectsSucceeded=false;
     enemy.health=actor->health;
     if(!enemy.active){releaseSteering(enemy);enemy.auxiliaryState=-1;return true;}
@@ -3312,7 +3376,8 @@ bool GameplayWorld::stepSteeringEnemy(EnemyState& enemy){
     enemy.x=px-240;enemy.y=py-176;
     enemy.preciseX=enemy.x*256L;enemy.preciseY=enemy.y*256L;
     // image_index wraps at the current sprite's frame count.
-    const unsigned frames=enemy.spriteId==175||enemy.spriteId==703?1u:4u;
+    const unsigned frames=downwell::catacombFlier(enemy.objectId)?downwell::enemySpriteFrameCount(enemy.spriteId):
+        enemy.spriteId==175||enemy.spriteId==703?1u:4u;
     while((enemy.imagePhase>>8)>=frames)enemy.imagePhase-=frames<<8;
     if(!publishEnemyImage(enemy,enemy.imagePhase))return false;
     enemy.imageFrame=enemy.imagePhase>>8;
@@ -3325,6 +3390,11 @@ bool GameplayWorld::stepSteeringEnemy(EnemyState& enemy){
 bool GameplayWorld::advanceSteeringAlarm(EnemyState& enemy,unsigned alarm){
     auto* actor=steeringActor(enemy);
     if(!actor)return run_.effectsSucceeded=false;
+    if(downwell::catacombFlier(enemy.objectId)){
+        SteeringOps ops{*this,&enemy,*actor};
+        return run_.effectsSucceeded=steering_[enemy.auxiliaryState].flier.alarm(alarm,stopped(),enemyRandom_,ops)&&
+            run_.effectsSucceeded;
+    }
     if(alarm==1){actor->hitStun=false;return true;}
     if(enemy.objectId==115)return run_.effectsSucceeded=false; // Never armed.
     SteeringOps ops{*this,&enemy,*actor};
@@ -3340,6 +3410,7 @@ bool GameplayWorld::hitSteeringEnemy(EnemyState& enemy,std::uint32_t directionTu
     actor->hitDirection16=downwell::SteeringFixedState::turnsDegrees(directionTurns);
     actor->hit=true;actor->hitDamage+=damage;actor->health-=damage;
     enemy.health=actor->health;
+    if(downwell::catacombFlier(enemy.objectId))enemy.takenImpactDamage=damage;
     compactMomentDelay(); // scrDamageEnemy
     return true;
 }
@@ -3353,16 +3424,21 @@ bool GameplayWorld::collideSteeringEnemies(){
         if(!actor)return run_.effectsSucceeded=false;
         const long stompY=actor->stompCeilQ8()-176L*256;
         const downwell::ContactActor contact{enemy.x*256L,enemy.y*256L,enemy.facing,1,
-            downwell::enemyContactMask(enemy.objectId,enemy.spriteId)};
+            downwell::enemyContactMask(enemy.objectId,enemy.spriteId,enemy.maskId)};
         bool active=true;int health=enemy.health;decltype(run_.kills) defeated=0;
         bool succeeded=true;
+        const auto damage=[&](int x,int y){
+            compactDamageSlowdown();
+            return succeeded=run_.contactDamageNumber(player_.frameStartXFixed(),player_.frameStartYFixed(),
+                x,y,240,176)&&playPlayerHurt()&&compactTimeoutField();
+        };
+        const bool catacomb=downwell::catacombFlier(enemy.objectId);
+        const bool candle=run_.upgrades.levels[7]!=0;
         const auto result=downwell::applyEnemyContact(enemy.objectId,contact,enemy.x,enemy.y,active,health,
-            player_,health_,invulnerability_,defeated,[]{return true;},run_.upgrades.levels[7]!=0,
-            [&](int x,int y){
-                compactDamageSlowdown();
-                return succeeded=run_.contactDamageNumber(player_.frameStartXFixed(),player_.frameStartYFixed(),
-                    x,y,240,176)&&playPlayerHurt()&&compactTimeoutField();
-            },downwell::NoContactRetirement{},stompY);
+            player_,health_,invulnerability_,defeated,[&]{
+                return succeeded=!catacomb||!compactDamageEffectsAdmitted||compactBloodfx(
+                    downwell::Fixed16::fromInteger(enemy.x+240),downwell::Fixed16::fromInteger(enemy.y+176));
+            },candle,damage,downwell::NoContactRetirement{},stompY);
         if(!succeeded||!run_.effectsSucceeded)return run_.effectsSucceeded=false;
         if(result==downwell::EnemyContact::stomp){
             run_.soundPlayOL(122,50,false,true,"footsteps");
@@ -3373,6 +3449,10 @@ bool GameplayWorld::collideSteeringEnemies(){
             if(run_.upgrades.levels[0]&&!compactExplodingKnees(enemy.x+240,enemy.y+176,
                 240+int(downwell::roundGameMakerQ8(player_.frameStartXFixed())),
                 176+int(downwell::roundGameMakerQ8(player_.frameStartYFixed())),true))return false;
+            if(enemy.objectId==124&&steering_[enemy.auxiliaryState].flier.angry){
+                downwell::applyEnemyDamage(enemy.x,enemy.y,player_,health_,invulnerability_,candle,damage);
+                if(!succeeded)return false;
+            }
         }
     }
     // Collision events with other enemies: jelly and neon red ball vs
@@ -3396,7 +3476,7 @@ bool GameplayWorld::collideSteeringEnemies(){
         auto& self=enemies_[i];
         if(!steeringObject(self.objectId)||!self.active||self.destroyRequested)continue;
         const auto selfBounds=downwell::contactWorldBounds({self.x*256L,self.y*256L,self.facing,1,
-            downwell::enemyContactMask(self.objectId,self.spriteId)});
+            downwell::enemyContactMask(self.objectId,self.spriteId,self.maskId)});
         known[i]=false;
         for(unsigned j=0;j<enemyCount_&&j<enemyCapacity;++j){
             const auto& other=enemies_[j];
@@ -3408,6 +3488,9 @@ bool GameplayWorld::collideSteeringEnemies(){
                 const EnemyState& other;
                 bool otherPixel(bool vertical,std::int32_t& value){value=vertical?other.y+176:other.x+240;return true;}
             } ops{{*this,&self,*actor},other};
+            if(downwell::catacombFlier(self.objectId)){
+                steering_[self.auxiliaryState].flier.enemyContact(enemyRandom_);continue;
+            }
             const bool collided=self.objectId==115?steering_[self.auxiliaryState].jelly.enemyContact(enemyRandom_,ops):
                 steering_[self.auxiliaryState].ball.enemyContact(enemyRandom_,ops);
             if(!collided||!run_.effectsSucceeded)return run_.effectsSucceeded=false;
@@ -3438,7 +3521,7 @@ downwell::ContactBounds rotatedShotBounds(int sprite,std::uint32_t direction,int
 }
 
 bool GameplayWorld::resetCompactScenery(){
-    compactEffects_.clear();scenery_.clear();sceneryRepaintCount_=0;
+    compactEffects_.clear();scenery_.clear();sceneryRepaintCount_=catacombRepaintCount_=0;
     staleRowsFirst_=staleRowsEnd_=0;
     // scrPlayerInit: aimAngle = 0, burstCount = 0; room instances are gone.
     guns_.clear();aimAngle_=0;burstCount_=0;burstAlarm_=-1;
@@ -3722,8 +3805,12 @@ struct GameplayWorld::CatacombOps {
             96,downwell::RunnerImageValue{0x3f333333u},downwell::Fixed16{},downwell::Fixed16{})||
             (world.run_.effectsSucceeded=false);
     }
-    bool art(){return trap?world.publishSpikeTrapArt(*trap):world.publishDecorArt(*decor);}
-    bool artOf(const downwell::CompactSpikeTrapRecord& other){return world.publishSpikeTrapArt(other);}
+    bool art(){
+        if(trap)world.publishSpikeTrapArt(*trap);
+        else world.publishDecorArt(*decor);
+        return true;
+    }
+    bool artOf(const downwell::CompactSpikeTrapRecord& other){world.publishSpikeTrapArt(other);return true;}
     // place_meeting(px, py, parentWall) with the instance's mask: walls, live
     // boxes and spike traps (indexed as wall contacts), shop furniture.
     bool wall(int mask,int px,int py,bool& hit){return world.solidMeetingPixel(mask,px,py,false,hit);}
@@ -3793,26 +3880,32 @@ bool GameplayWorld::spikeTrapDamage(int x,int y){
     return true;
 }
 
-bool GameplayWorld::publishDecorArt(const downwell::CompactCatacombDecorRecord& r){
-    return publishCatacombArt(r.x-16,r.y-16-(r.length>16?r.length-16:0),r.x+24,r.y+24);
+void GameplayWorld::publishDecorArt(const downwell::CompactCatacombDecorRecord& r){
+    publishCatacombArt(r.x-16,r.y-16-(r.length>16?r.length-16:0),r.x+24,r.y+24);
 }
 
-bool GameplayWorld::publishCatacombArt(int left,int top,int right,int bottom){
+void GameplayWorld::publishCatacombArt(int left,int top,int right,int bottom){
     const int viewTop=int(boneViewTopQ8_/256);
-    if(bottom>viewTop-32&&top<viewTop+284+32){
-        // Every 16x16 cell meeting the rectangle, once per update.
-        for(int cy=((top+8)&~15);cy-8<bottom;cy+=16)
-            for(int cx=((left+8)&~15);cx-8<right;cx+=16){
-                bool known=false;
-                for(unsigned i=0;i<sceneryRepaintCount_&&!known;++i)
-                    known=sceneryRepaintX_[i]==cx-240&&sceneryRepaintY_[i]==cy-176;
-                if(!known&&!publishSceneryRepaint(cx,cy))return false;
+    if(bottom<=viewTop-32||top>=viewTop+284+32){invalidateCatacombRows(top,bottom);return;}
+    // Spike traps can change together in hard mode. Keep their repaint
+    // traffic from exhausting the cell list used by torch and box updates.
+    for(int cy=((top+8)&~15);cy-8<bottom;cy+=16)
+        for(int cx=((left+8)&~15);cx-8<right;cx+=16){
+            bool known=false;
+            for(unsigned i=0;i<catacombRepaintCount_&&!known;++i)
+                known=catacombRepaints_[i].x==cx&&catacombRepaints_[i].y==cy;
+            if(known)continue;
+            if(catacombRepaintCount_==downwell::gameplaySceneryRepaintCapacity){
+                invalidateCatacombRows(top,bottom);
+                return;
             }
-        return true;
-    }
+            catacombRepaints_[catacombRepaintCount_++]={cx,cy};
+        }
+}
+
+void GameplayWorld::invalidateCatacombRows(int top,int bottom){
     if(staleRowsFirst_>=staleRowsEnd_){staleRowsFirst_=top;staleRowsEnd_=bottom;}
     else{if(top<staleRowsFirst_)staleRowsFirst_=top;if(bottom>staleRowsEnd_)staleRowsEnd_=bottom;}
-    return true;
 }
 
 bool GameplayWorld::advanceCompactSceneryAlarm(unsigned alarm){
@@ -3823,7 +3916,7 @@ bool GameplayWorld::advanceCompactSceneryAlarm(unsigned alarm){
         if(!r.live||!downwell::AlarmBank::advanceValue(r.alarm[alarm]))continue;
         const unsigned shown=r.spikesDrawn()?r.spikeFrame():8u;
         if(alarm==0)r.alarm0();else r.alarm1();
-        if((r.spikesDrawn()?r.spikeFrame():8u)!=shown&&!publishSpikeTrapArt(r))return false;
+        if((r.spikesDrawn()?r.spikeFrame():8u)!=shown)publishSpikeTrapArt(r);
     }
     if(alarm<3)for(unsigned i=0;i<scenery_.gemChunkEnd;++i){
         auto& r=scenery_.gemChunks[i];
@@ -4387,8 +4480,10 @@ bool GameplayWorld::typicalBulletDamage(EnemyState& enemy,int damage,std::uint32
     // the damage below, so it plays first).
     const bool immune=enemy.objectId==112||enemy.objectId==114; // bulletImmune
     if(!immune)run_.soundPlay(29,90,false,true);
-    if(steeringObject(enemy.objectId))
-        return hitSteeringEnemy(enemy,direction,damage)||(run_.effectsSucceeded=false);
+    if(steeringObject(enemy.objectId)){
+        if(!hitSteeringEnemy(enemy,direction,damage))return run_.effectsSucceeded=false;
+        return !downwell::catacombFlier(enemy.objectId)||compactBulletImpact(enemy,x,y,direction,damage,false);
+    }
     // scrBulletImpact precedes the (here immediate) death's scrDeadBody.
     if(!immune)enemy.takenImpactDamage=damage;
     const auto impact=downwell::applyBulletDamage(
@@ -4610,8 +4705,10 @@ bool GameplayWorld::stepLaserBullet(BulletState& bullet,long generationCameraY){
         if(bullet.laserHitCount<4)bullet.laserHits[bullet.laserHitCount++]=enemy.lifetimeId;
         if(enemy.health>bullet.damage)destroy=true;
         if(steeringObject(enemy.objectId)){
-            run_.soundPlay(16,50,false,true); // sndEnemyhurt
+            const bool catacomb=downwell::catacombFlier(enemy.objectId);
+            if(!catacomb)run_.soundPlay(16,50,false,true); // sndEnemyhurt
             if(!hitSteeringEnemy(enemy,shot.direction,bullet.damage))return false;
+            if(catacomb&&!compactBulletImpact(enemy,lx,ly,shot.direction,bullet.damage,true))return false;
             continue;
         }
         // scrBloodfx, scrDamageEnemy, scrFlashballfx(x,y,1,0,2), soundPlay(16),
@@ -5237,6 +5334,17 @@ bool GameplayWorld::compactEnemyDeath(EnemyState& enemy,bool stomped){
         }
         return true;
     }
+    if(!spawnEnemyCorpse(enemy.x+240,enemy.y+176,enemy.objectId==117?enemy.motionState:enemy.facing,
+        sprite,enemy.takenImpactDamage,enemy.speedX*256))return false;
+    // enmSkeleton: repeat(2) breakablesDebris at (x, y - 5) after its body.
+    if(skeleton)for(unsigned n=0;n<2;++n){
+        std::uint32_t debris;
+        if(!spawnCompactDebris(px,downwell::Fixed16::fromInteger(enemy.y+176-5),debris))return false;
+    }
+    return true;
+}
+
+bool GameplayWorld::spawnEnemyCorpse(int x,int y,int facing,int sprite,int damage,long vxQ16){
     struct Queries {
         GameplayWorld& world;
         // place_meeting(parentWall) with maskDead 599 at the birth position.
@@ -5256,16 +5364,9 @@ bool GameplayWorld::compactEnemyDeath(EnemyState& enemy,bool stomped){
     } hooks{*this};
     // global.pugRip (Rest in Pieces): the corpse takes objHp 1 once active.
     // scrDeadBody(dead sprite, takenImpact / 5, 102) with the enemy's xsp
-    // (Q8 speedX) and image_xscale.
-    if(!compactCorpses_.createDeathQ16(enemy.x+240,enemy.y+176,sprite,enemy.takenImpactDamage,enemy.speedX*256,
-        enemy.objectId==117?enemy.motionState:enemy.facing,102,run_.upgrades.levels[3]!=0,enemyRandom_,hooks))
-        return run_.effectsSucceeded=false;
-    // enmSkeleton: repeat(2) breakablesDebris at (x, y - 5) after its body.
-    if(skeleton)for(unsigned n=0;n<2;++n){
-        std::uint32_t debris;
-        if(!spawnCompactDebris(px,downwell::Fixed16::fromInteger(enemy.y+176-5),debris))return false;
-    }
-    return true;
+    // and image_xscale.
+    return compactCorpses_.createDeathQ16(x,y,sprite,damage,vxQ16,facing,102,
+        run_.upgrades.levels[3]!=0,enemyRandom_,hooks)||(run_.effectsSucceeded=false);
 }
 
 // maskDead 599 against walls (and, for sParentSolid, platforms). The mask

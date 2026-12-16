@@ -13,7 +13,7 @@ enum class MainRoomLifetimePhase { step, endStep };
 // performs autotiling, so admitting this event must not admit the box body.
 inline bool hasSimpleOutOfViewEndStep(int objectId) {
     switch (objectId) {
-    case 93: case 111: case 112: case 113: case 116: case 117: case 119: case 120: case 126:
+    case 93: case 111: case 112: case 113: case 116: case 117: case 119: case 120: case 122: case 126:
         return true;
     default: return false;
     }
@@ -24,7 +24,7 @@ inline bool usesMainRoomOutOfView(int objectId, int area) {
     switch (objectId) {
     case 60: return area == 5;
     case 92: case 93: case 111: case 112: case 113: case 116:
-    case 117: case 119: case 120: case 126: case 289: return true;
+    case 117: case 119: case 120: case 121: case 122: case 123: case 124: case 126: case 289: return true;
     default: return false;
     }
 }
@@ -52,7 +52,8 @@ bool retireMainRoomObjectsChecked(unsigned count, int roomId, int area, long vie
         if (!instance.active || (!steered && !eyefish && !usesMainRoomOutOfView(instance.objectId, area))) continue;
         if((instance.objectId==289)!=(phase==MainRoomLifetimePhase::step))continue;
         const long y = instance.y * 4096L;
-        const long above = eyefish ? 64L : red && steered ? 124L : 160L;
+        const long above = eyefish ? 64L : instance.objectId==121 ? 320L :
+            ((red&&steered)||instance.objectId==123||instance.objectId==124) ? 124L : 160L;
         const long below = eyefish ? 640L : 3000L;
         if (y < viewTopQ12 - above * 4096 || y > viewTopQ12 + below * 4096)
             if (!retire(i)) return false;

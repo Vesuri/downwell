@@ -232,6 +232,34 @@ and shorten its web. `make verify-area-two-patterns` checks the symbol branch,
 all VM literals, the room instances and both spawner tables against the pinned
 export.
 
+## Catacomb spawner and children
+
+`scrBuilder` creates object 78 on the first main pattern at `(x - 100, y)`.
+`spawnerInit` selects `spawnerSet2` or `hardSet2`. Both initialize channels
+from constants. `SpawnerFixedStep` subtracts the player's change in fall depth
+from each channel countdown, retaining list order, duplicate targets and the
+2-1 normal channel whose spawn count is 0–1. A successful placement executes
+the child's Create before it is deactivated. Player Begin Step activates it
+as the activation frontier catches up. The same Q8 Step and placement queries
+serve both worlds.
+
+The compact steering pool runs objects 121–124. Obake's Create clears both
+`myBaby` slots, and the catacomb spawn path never fills them. `enmObake`
+therefore uses its ascent, smoke, pursuit, hit and death branches without a
+baby spawn. The two gas enemies are children of `subparentEnemy` (83). Their
+Draw events paint nine circles that shrink as they age, a circle at the
+enemy's position, and the eyes. Death clears their mask and lets the existing
+particles expire.
+Wander Skull switches from its wandering turn alarm and white trail to
+pursuit and a faster red trail when hit. Its angry-voice handle starts at -1
+and the admitted events never assign a live voice to it. Sound requests use
+the source IDs. Paula bank admission belongs to C2.
+
+The live port uses Q16 steering and particle coordinates, thousandth-pixel
+speed increments and the existing compact collision bounds. Amiga gas circles
+quantize radii to sixteenths of a pixel. Moving splash effects use the same
+four planar angle pages as the cavern's red splash.
+
 ## Actor integration findings
 
 The next actor is not just another entry in `EnemyCreateProfile`: that table's

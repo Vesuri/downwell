@@ -33,6 +33,7 @@ MainRoomActivationResult advanceMainRoomActivationChecked(int& activationY, long
         const bool enemy = instance.objectId == 111 || instance.objectId == 112 ||
             instance.objectId == 113 || instance.objectId == 116 ||
             instance.objectId == 117 || instance.objectId == 119 || instance.objectId == 120 || instance.objectId == 126 ||
+            (instance.objectId>=121&&instance.objectId<=124) ||
             (steering && (instance.objectId == 114 || instance.objectId == 115 ||
                           instance.objectId == 118 || instance.objectId == 173));
         if (enemy && !instance.active && instance.pending &&

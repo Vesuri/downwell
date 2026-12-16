@@ -36,6 +36,11 @@ AmigaGameplayActors::Assignment AmigaGameplayActors::assign(GameplayBob* actors,
             if(!retain({actor.x,actor.y,actor.x+actor.frame,actor.y+actor.flip}))break;
             continue;
         }
+        if(actor.sprite==gameplayCircleMarker){
+            const int r=actor.frame>>4;
+            if(!retain({actor.x-r,actor.y-r,actor.x+r+1,actor.y+r+1}))break;
+            continue;
+        }
         if(actor.sprite==gameplayDitherEdge){
             if(!retain({actor.x-160,actor.y,actor.x+160,actor.y+80}))break;
             continue;

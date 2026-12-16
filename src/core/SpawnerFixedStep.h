@@ -27,9 +27,8 @@ struct SpawnerFixedStep {
     int chan=0,i=0,spawnAmt=0,spawningEnemy=0,maskIndex=-1,wl=0;
     bool scriptActive=false;
 
-    // Synchronous initialization of a NEW area-one spawner (SpawnerStep's).
-    bool createCaverns(int level,bool hard){
-        if(level<1||level>3)return false;
+    bool create(int area,int level,bool hard){
+        if((area!=1&&area!=2)||level<1||level>3)return false;
         *this={};enemyMaxCount=20;
         auto channel=[&](int start,int interval,int amplitude,int minimum,int maximum,bool above,
             unsigned count,int a,int b=0,int c=0,int d=0,int e=0,int f=0){
@@ -39,7 +38,36 @@ struct SpawnerFixedStep {
             const int enemies[]={a,b,c,d,e,f};
             for(unsigned j=0;j<count;++j)out.enemies[j]=enemies[j];
         };
-        if(!hard){
+        if(area==2){
+            // spawnerSet2 and hardSet2, including the 0–1 spawn channel in 2-1
+            // and duplicate targets, which both participate in the RNG stream.
+            if(!hard){
+                if(level==1){
+                    channel(800,240,120,1,1,false,1,121);
+                    channel(1000,400,80,1,1,false,2,123,116);
+                    channel(2000,1200,300,0,1,false,1,121);
+                }else if(level==2){
+                    channel(1500,320,100,1,1,false,4,124,121,121,121);
+                    channel(600,400,80,1,1,false,3,121,123,123);
+                }else{
+                    channel(1000,640,300,1,1,false,1,124);
+                    channel(600,400,80,1,2,false,1,123);
+                    channel(800,1200,300,1,2,false,1,121);
+                }
+            }else{
+                if(level==1){
+                    channel(0,480,80,1,1,false,2,116,121);
+                    channel(600,320,48,1,1,false,1,123);
+                }else if(level==2){
+                    channel(0,480,80,1,1,false,2,124,121);
+                    channel(600,320,48,1,1,false,2,122,123);
+                }else{
+                    channel(0,320,80,1,1,false,2,124,121);
+                    channel(600,320,48,1,2,false,2,122,123);
+                }
+                channel(1600,600,120,1,1,false,1,121);
+            }
+        }else if(!hard){
             if(level==1)channel(160,160,32,1,1,false,1,115);
             if(level==2){
                 channel(160,240,120,1,1,false,1,115);
@@ -66,6 +94,7 @@ struct SpawnerFixedStep {
         }
         return true;
     }
+    bool createCaverns(int level,bool hard){return create(1,level,hard);}
 
     // SpawnerStep::viewGrid on Q8: round(viewy / 16) * 16 above (halves to
     // even), (ceil((viewy + viewh) / 16) + 1) * 16 below.

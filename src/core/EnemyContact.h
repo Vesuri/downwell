@@ -29,7 +29,11 @@ constexpr ContactBounds contactSpriteBoundsReference(int sprite) {
         case 174: return {-9, 9, -6, 4};
         case 177: return {-7, 7, -6, 7};
         case 186: return {-8, 8, -4, 8};
+        case 192: return {-8, 8, -8, 8};
+        case 194: return {-8, 8, -8, 8};
+        case 203: return {-4, 4, -8, 11};
         case 208: return {-10, 10, -7, 8};
+        case 226: return {-7, 7, -8, 6};
         case 243: return {-8, 8, -6, 8}; // sprJumpySkull: enmJumpySkull's mask (C1.3)
         case 278: return {-5, 5, -5, 5};
         case 289: return {-9, 9, -4, 4};
@@ -55,6 +59,7 @@ constexpr ContactBounds contactSpriteBoundsReference(int sprite) {
         case 586: return {-6, 6, -6, 6}; // mask12: Chain (C1.2)
         case 598: return {-5, 5, -5, 5};
         case 599: return {-7, 7, -8, 0};
+        case 625: return {-5, 5, -5, 5};
         case 635: return {-8, 9, 2, 8};
         case 636: return {-12, 12, -3, 8};
         case 637: return {-7, 8, 2, 8};
@@ -70,7 +75,7 @@ namespace detail {
 struct ContactSpriteTable {
     static constexpr int sprites = 712;
     unsigned char entry[sprites];
-    signed char edges[55][4];
+    signed char edges[60][4];
 };
 constexpr ContactSpriteTable makeContactSpriteTable() {
     ContactSpriteTable table{};
@@ -107,6 +112,9 @@ inline int enemyContactMask(int object, int sprite,int explicitMask=-1) {
         case 117: return 177;
         case 119: return 278;
         case 120: return 208; // Explicit mask: unchanged by throw/hit artwork.
+        case 121: return sprite;
+        case 122: return explicitMask>=0?explicitMask:625;
+        case 123: case 124: return explicitMask>=0?explicitMask:226;
         case 126: return 243; // Create: mask_index = sprJumpySkull
         default: return -1;
     }
@@ -168,7 +176,7 @@ inline EnemyContact classifyEnemyContact(const ContactActor& player,
         a.left >= b.right || b.left >= a.right ||
         a.top >= b.bottom || b.top >= a.bottom) return EnemyContact::none;
     const bool stompable = object == 111 || object == 112 || object == 113 ||
-        object == 114 || object == 115 || object == 116 || object == 126;
+        object == 114 || object == 115 || object == 116 || object == 121 || object == 124 || object == 126;
     // typStompable compares enemy yy, not rounded y, to global.ply published
     // by scrPlMovement BEFORE the player's integration in this frame.
     return stompable && stompY > playerStartY + 2 * 256

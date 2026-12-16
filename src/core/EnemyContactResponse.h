@@ -7,6 +7,18 @@ namespace downwell {
 struct NoContactRetirement {
     template<class... Args> bool operator()(Args&&...) const { return true; }
 };
+
+template<class Player,class Immunity,class Damage>
+EnemyContact applyEnemyDamage(int x,int y,Player& player,int& health,Immunity& immunity,bool candle,Damage damage){
+    if(immunity!=0||health<=0)return EnemyContact::none;
+    --health;
+    // scrPDamage creates the number after subtraction, before Alarm 1 and
+    // scrTypicalDamage's forced jump from the enemy's published position.
+    if(!damage(x,y))return EnemyContact::none;
+    immunity=candle?240:90;
+    player.contactKnockback(x,y);
+    return EnemyContact::damage;
+}
 // External owners remove membership after reward creation and before the
 // current immediate-retirement writes. False is terminal; the caller must
 // latch failure, not retry a partially rewarded contact. This boundary does
@@ -39,17 +51,8 @@ EnemyContact applyEnemyContact(int object, const ContactActor& enemy,
         player.stompBounce();
         return contact;
     }
-    if (contact == EnemyContact::damage && invulnerability == 0 && playerHealth > 0) {
-        --playerHealth;
-        // scrPDamage creates the number after subtraction, before the later
-        // Alarm 1 assignment and scrTypicalDamage's forced jump.
-        if (!damage(publishedX, publishedY)) return EnemyContact::none;
-        // scrPDamage VM blocks 1–3: owned ug[7][1] selects Alarm 1.
-        invulnerability = candle ? 240 : 90;
-        // scrTypicalDamage uses instance x/y, not the precise xx/yy state.
-        player.contactKnockback(publishedX, publishedY);
-        return contact;
-    }
+    if (contact == EnemyContact::damage)
+        return applyEnemyDamage(publishedX,publishedY,player,playerHealth,invulnerability,candle,damage);
     return EnemyContact::none;
 }
 struct EnemyContactLocation {

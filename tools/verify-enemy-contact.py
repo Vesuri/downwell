@@ -25,7 +25,7 @@ assert [line for line in field_body.splitlines() if line and not line.startswith
     "pushi.e 0", "pop.v.i self.ehp"]
 header = (root / "src/core/EnemyContact.h").read_text()
 records = re.findall(r"case (\d+): return \{(-?\d+), (-?\d+), (-?\d+), (-?\d+)\};", header)
-assert {int(row[0]) for row in records} == {31, 84, 91, 133, 134, 139, 140, 153, 154, 157, 162, 163, 164, 166, 174, 177, 186, 208, 243, 278, 289, 457, 458, 459, 460, 465, 461, 463, 466, 467, 470, 471, 472, 473, 526, 550, 568, 569, 575, 585, 586, 598, 599, 635, 636, 637, 638, 702, 710}
+assert {int(row[0]) for row in records} == {31, 84, 91, 133, 134, 139, 140, 153, 154, 157, 162, 163, 164, 166, 174, 177, 186, 192, 194, 203, 208, 226, 243, 278, 289, 457, 458, 459, 460, 465, 461, 463, 466, 467, 470, 471, 472, 473, 526, 550, 568, 569, 575, 585, 586, 598, 599, 625, 635, 636, 637, 638, 702, 710}
 for row in records:
     sprite = manifest["resources"]["sprites"][int(row[0])]
     assert sprite["id"] == int(row[0])
@@ -62,7 +62,8 @@ for object_id, sprite, mask in ((238, 91, -1), (289, 550, -1), (296, 568, -1), (
                                 # C1.2 catacomb scenery: spikeTrap, catacombThings, Cobweb, Chain.
                                 (102, 573, 585), (297, 575, -1), (299, 580, 585), (300, 581, 586),
                                 # C1.3 enmJumpySkull: sprJumpySkull is its explicit mask.
-                                (126, 243, 243)):
+                                (126, 243, 243), (121, 192, -1), (122, 236, 625),
+                                (123, 233, 226), (124, 230, 226)):
     assert manifest["resources"]["objects"][object_id]["spriteId"] == sprite
     assert manifest["resources"]["objects"][object_id]["textureMaskId"] == mask
 for object_id in (98, 278, 279):

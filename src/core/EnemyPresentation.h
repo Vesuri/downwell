@@ -44,7 +44,8 @@ inline int enemyPresentationSprite(int object, bool grounded, int auxiliary) {
 
 inline unsigned enemySpriteFrameCount(int sprite) {
     switch (sprite) {
-        case 153: case 157: case 162: case 163: case 166: case 170: case 173: case 177: case 186: case 242: return 4;
+        case 153: case 157: case 162: case 163: case 166: case 170: case 173: case 177: case 186:
+        case 192: case 203: case 230: case 232: case 233: case 236: case 242: return 4;
         case 168: case 278: return 2;
         case 207: return 8;
         case 244: return 5;
