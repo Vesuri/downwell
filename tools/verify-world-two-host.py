@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -44,12 +45,15 @@ def make_inputs(route, prefix):
 
 def replay(base, mode, route):
     env = os.environ.copy()
-    for flag in ('DOWNWELL_REPLAY_RECORD', 'DOWNWELL_REPLAY_UNOWNED', 'DOWNWELL_SLICE_HARD'):
+    for flag in ('DOWNWELL_REPLAY_RECORD', 'DOWNWELL_REPLAY_UNOWNED', 'DOWNWELL_SLICE_HARD',
+                 'DOWNWELL_REPLAY_SOUND_ROUTE'):
         env.pop(flag, None)
     if mode == 'unowned':
         env.update(DOWNWELL_REPLAY_RECORD='1', DOWNWELL_REPLAY_UNOWNED='1')
     if route['endpoint'][-1]:
         env['DOWNWELL_SLICE_HARD'] = '1'
+    if route['endpoint'][:2] == [3, 1]:
+        env['DOWNWELL_REPLAY_SOUND_ROUTE'] = base.name
     env.update(DOWNWELL_REPLAY_PROMOTION='1',
                DOWNWELL_REPLAY_DRAWS=f'{base}.{mode}.draws',
                DOWNWELL_REPLAY_SOUNDS=f'{base}.{mode}.sounds')
@@ -86,7 +90,10 @@ def main():
     OUTPUT.mkdir(parents=True, exist_ok=True)
     routes = json.loads((FIXTURES / 'routes.json').read_text())
     for name, route in routes.items():
-        base = OUTPUT / name
+        # Native replays may still be reading the last verified fixtures.
+        # Publish whole files only after both host owners pass.
+        work = Path(tempfile.mkdtemp(prefix=f'.{name}.', dir=OUTPUT))
+        base = work / name
         inputs = Path(f'{base}.inputs')
         inputs.write_bytes(make_inputs(name, route['prefix']))
         check_digest(inputs, route['input_sha256'])
@@ -97,6 +104,9 @@ def main():
             raise ValueError(f'{base}: endpoint {endpoint} differs from {route["endpoint"]}')
         result = replay(base, 'owned', route)
         compare_output(base)
+        for artifact in work.iterdir():
+            artifact.replace(OUTPUT / artifact.name)
+        work.rmdir()
         print(f'{name}: {result} with identical sounds and draws', flush=True)
 
 

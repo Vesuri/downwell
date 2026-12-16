@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""W2.1: static inventory of the sound effects world 1 reaches.
+"""Static inventory of the sound effects worlds 1 and 2 reach.
 
 Reads the UTMT export (extracted/utmt-0.9.2.0: manifest.json, CodeEntries),
 the audio manifest (extracted/audio/manifest.json) and, for sizes, the Paula
@@ -8,12 +8,12 @@ tools/convert-amiga-sfx.py). Writes docs/sound-inventory.md: names, IDs,
 sizes and verdicts only, no audio payload. --check fails if the committed
 document differs.
 
-Reachability is a closure from the world-1 rooms over object events (with
+Reachability is a closure from the shipped rooms over object events (with
 parent events where the child has none or calls event_inherited), script
 calls and object creation (names, and the numeric object IDs stored in
 chunkOrCrate, pBulObject, bStatObject and spEnemy). The level builders'
-symbol cases are limited to the symbols in the area-1 patterns. CUTS lists
-the code that world 1 cannot run, with the reason; entries guarded entirely
+symbol cases are limited to the symbols in each area's patterns. CUTS lists
+the code that the slice cannot run, with the reason; entries guarded entirely
 by global.debugMode are skipped. Sound IDs are taken from the sound calls'
 first arguments, sound-holding variables and the material/gun tables.
 """
@@ -23,9 +23,10 @@ import hashlib
 import json
 import pathlib
 import re
+import runpy
 import sys
 
-VERSION = '1.3.0'
+VERSION = '1.4.0'
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 UTMT = ROOT / 'extracted/utmt-0.9.2.0'
 CE = UTMT / 'CodeEntries'
@@ -36,28 +37,23 @@ OUTPUT = ROOT / 'docs/sound-inventory.md'
 ROOMS = ['rmInit', 'rmMenu', 'rmPlayMenu', 'rmMain', 'rmResult',
          'rmGroundRuin', 'rmGroundGrave', 'rmGroundMeteor', 'rmGroundDouble']
 
-# Code or objects world 1 cannot run, and why. A cut stops the closure there.
+# Code or objects the slice cannot run. A cut stops the closure there.
 CUTS = {
-    'gml_GlobalScript_builderCatacomb': 'area 2 builder',
     'gml_GlobalScript_builderAquifer': 'area 3 builder',
     'gml_GlobalScript_builderLimbo': 'area 4 builder',
     'gml_GlobalScript_builderLimbo_new': 'area 4 builder',
     'gml_GlobalScript_builderBoss': 'area 5 builder',
     'gml_GlobalScript_builderSpacey': 'unused builder',
-    'gml_GlobalScript_scrLevelPat2': 'area 2 patterns',
     'gml_GlobalScript_scrLevelPat3': 'area 4 patterns',
     'gml_GlobalScript_scrLevelPat4': 'area 3 patterns',
     'gml_GlobalScript_scrLevelPat6': 'area 5+ patterns',
     'gml_GlobalScript_scrLevelPatLimboHard': 'area 4 hard patterns',
-    'gml_GlobalScript_spawnerSet2': 'area 2 spawners',
     'gml_GlobalScript_spawnerSet3': 'area 3 spawners',
     'gml_GlobalScript_spawnerSet4': 'area 4 spawners',
     'gml_GlobalScript_spawnerSet5': 'area 5 spawners',
-    'gml_GlobalScript_hardSet2': 'area 2 hard spawners',
     'gml_GlobalScript_hardSet3': 'area 3 hard spawners',
     'gml_GlobalScript_hardSet4': 'area 4 hard spawners',
     'gml_GlobalScript_hardSet5': 'area 5 hard spawners',
-    'hardSpikeController': 'area 2 hard mode (scrBuilderCreation)',
     'WaterLine': 'area 3 (scrBuilderCreation)',
     'WaterLineBottom': 'area 4 (scrBuilderCreation)',
     'limboShard': 'area 5 (objWall_n Step 2)',
@@ -68,14 +64,13 @@ CUTS = {
     'shopKeeperEnemy': 'the criminal route: nothing sets global.criminal in this build',
     'pooferBullet': 'enmEyefish never arms Alarm 1',
 }
-# Sounds a reachable script plays only outside world 1.
+# Sounds a reachable script plays only outside the slice.
 SOUND_CUTS = {
     1: 'water only (scrCheckInWater, area 3)',
     306: 'oxygen, area 3 only', 307: 'water only', 308: 'area 3 bubbles',
     310: 'oxygen, area 3 only', 313: 'water footsteps (scrJump in water)',
     314: 'water footsteps (scrJump in water)', 309: 'area 3 clam',
     6: 'sndPlip: enemies outside world 1 only',
-    **{i: 'objBox_n: wood boxes are area 2' for i in range(175, 179)},
     **{i: 'objBox_n: metal boxes are area 4' for i in range(179, 183)},
     # W2.6: requested by world-1 code that never runs in the pinned build.
     4: 'unreachable: objObtainableUg sits inside a shopCase that nothing opens',
@@ -106,7 +101,8 @@ RNG_STATUS = {
     'gml_Object_bulletExplosion1_Create_0': 'W1.9: only the decoy balloon creates it (every bStatExplode is 0)',
     'gml_Object_bulletLaser_Collision_subparentEnemy': 'consumed (GameplayWorld laser immune branch)',
     'gml_Object_goalTimeField_Collision_objPlayer_n': 'consumed, audio-gated: while global.voidWind is not playing (RunSession::collideGoalFieldWind)',
-    'gml_Object_objBox_n_Create_0': 'consumed for area 1 (AreaOneBuilder); the other cases are other areas',
+    'gml_Object_objBox_n_Create_0': 'consumed for areas 1 and 2 (AreaOneBuilder)',
+    'gml_Object_enmJumpySkull_Create_0': 'consumed (JumpySkull Create picks one of 137–141)',
     'gml_Object_objCurrency_Step_0': 'consumed (CurrencyStepSound)',
 }
 # Owners whose sounds the Amiga port does not reach (PC, mobile or Steam menus).
@@ -185,9 +181,6 @@ QUERY = re.compile(r'\b(?:with|instance_exists|instance_number|place_meeting|ins
 COMPARE = re.compile(r'(?:object_index|parent)\s*[!=]=\s*\w+|\w+\s*[!=]=\s*object_index|case\s+\w+\s*:')
 CASE = re.compile(r'case "(.)":((?:(?!case "|default:).)*)', re.S)
 IDENT = re.compile(r'\b[A-Za-z_]\w*\b')
-BUILDERS = ('gml_GlobalScript_scrBuilder', 'gml_GlobalScript_builderCavern')
-
-
 ROUTES = ROOT / 'tests' / 'data' / 'sound-routes'
 
 
@@ -230,6 +223,12 @@ def main():
     for f in list(CE.glob('gml_GlobalScript_scr*Pat1.gml')) + [CE / 'gml_GlobalScript_groundRoom.gml']:
         for q in re.findall(r'"([^"]*)"', f.read_text()):
             symbols |= set(q.replace('\\r', '').replace('\\n', '').replace('\\t', ''))
+    catacombs = runpy.run_path(str(ROOT / 'tools/export-area-two-patterns.py'))['build'](ROOT)
+    catacomb_symbols = {c for family in catacombs['families'] for pattern in family['patterns']
+                       for row in pattern['rows'] for c in row}
+    builder_symbols = {'gml_GlobalScript_builderCavern': symbols,
+                       'gml_GlobalScript_builderCatacomb': catacomb_symbols,
+                       'gml_GlobalScript_scrBuilder': symbols | catacomb_symbols}
 
     def debug_only(text):
         return re.match(r'\s*if \(global\.debugMode\)\s*\{', text) is not None and \
@@ -239,8 +238,8 @@ def main():
 
     def refs(stem):
         text = code.get(stem, '')
-        if stem in BUILDERS:
-            text = CASE.sub(lambda m: m[0] if m[1] in symbols else ' ', text)
+        if stem in builder_symbols:
+            text = CASE.sub(lambda m: m[0] if m[1] in builder_symbols[stem] else ' ', text)
         scripts = {functions[t] for t in set(IDENT.findall(text)) if t in functions and functions[t] != stem}
         bare = COMPARE.sub(' ', QUERY.sub(' ', text))
         created = {t for t in set(IDENT.findall(bare)) if t in byname}
@@ -378,7 +377,7 @@ def main():
         rows.append({'id': i, 'name': a['name'], 'bytes': size, 'seconds': seconds, 'loop': s['loop'],
                      'scenes': scenes, 'owners': owners_shown, 'verdict': verdict,
                      'volume': a['volume']})
-    text = render(rows, reached_objects, rng_sites, paula, load_routes())
+    text = render(rows, reached_objects, rng_sites, paula, load_routes(), catacombs)
     if args.check:
         if OUTPUT.read_text() != text:
             sys.exit(f'{OUTPUT} is stale: run tools/sound-inventory.py')
@@ -399,12 +398,13 @@ def _balanced_tail(text):
     return False
 
 
-def render(rows, reached_objects, rng_sites, paula, routes):
+def render(rows, reached_objects, rng_sites, paula, routes, catacombs):
     def kib(n):
         return f'{n / 1024:.1f}'
     kept = [r for r in rows if not r['verdict'].startswith('drop')]
-    out = ['# World 1 sound inventory', '',
-           'Generated by `tools/sound-inventory.py` (W2.1); do not edit by hand.',
+    pattern_hash = hashlib.sha256(json.dumps(catacombs['inputs'], sort_keys=True).encode()).hexdigest()
+    out = ['# World 1 and 2 sound inventory', '',
+           'Generated by `tools/sound-inventory.py`. It records names, IDs, sizes and verdicts.',
            'It lists names, IDs, sizes and verdicts only: no audio payload.',
            'Sizes are signed 8-bit mono at 8,363 Hz after the -30 dB tail crop',
            '(`tools/convert-amiga-sfx.py`), before any per-sound rate or cut',
@@ -412,7 +412,8 @@ def render(rows, reached_objects, rng_sites, paula, routes):
            f'- Tool {VERSION}; UTMT manifest sha256 `{sha(UTMT / "manifest.json")[:16]}`;',
            f'  audio manifest sha256 `{sha(AUDIO)[:16]}`' +
            (f'; Paula conversion sha256 `{sha(PAULA)[:16]}`.' if PAULA.exists() else '.'),
-           f'- {len(reached_objects)} objects are reachable from the world-1 rooms; '
+           f'- Catacomb pattern input hashes sha256 `{pattern_hash[:16]}` (UTMT {catacombs["extractor"]["version"]}).',
+           f'- {len(reached_objects)} objects are reachable from the shipped rooms; '
            f'{len(rows)} sounds are referenced by their code, '
            f'{len(kept)} of them kept or cut ({kib(sum(r["bytes"] or 0 for r in kept))} KiB '
            f'before cuts).',

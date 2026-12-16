@@ -946,10 +946,13 @@ out/Downwell.sfx: $(REPO)/generated/amiga-sfx.bin
 	@mkdir -p $(@D)
 	cp $< $@
 
-$(REPO)/generated/amiga-sfx.bin $(REPO)/generated/amiga-sfx.h: $(REPO)/tools/pack-amiga-sfx.py
+$(REPO)/generated/amiga-sfx.bin: $(REPO)/tools/pack-amiga-sfx.py $(REPO)/docs/sound-inventory.md \
+		$(REPO)/tools/sfx-bank-policy.json $(REPO)/tools/install-data/gen_audio.py $(REPO)/tools/sfx-bank.py
 	$(MAKE) -C $(REPO) generated/amiga-sfx.bin
 
 # W2.5 scene sound banks (AmigaSoundBanks), from the same pack run.
+$(REPO)/generated/amiga-sfx.h: $(REPO)/generated/amiga-sfx.bin
+	@test -f $@ || $(MAKE) -C $(REPO) generated/amiga-sfx.bin
 $(REPO)/generated/amiga-sfx-%.bin: $(REPO)/generated/amiga-sfx.bin
 	@test -f $@
 $(OUT).snd%: $(REPO)/generated/amiga-sfx-%.bin
@@ -959,7 +962,7 @@ $(OUT).snd%: $(REPO)/generated/amiga-sfx-%.bin
 obj/AmigaSoundBanks.o: $(AMIGA_SRC)/AmigaSoundBanks.cpp $(AMIGA_SRC)/AmigaSoundBanks.h $(AMIGA_SRC)/AmigaPaulaAudio.h $(AMIGA_SRC)/PaulaMixer.h $(REPO)/generated/amiga-sfx.h
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) -I$(REPO)/generated -c -o $@ $<
-obj/DownwellAmiga.o: $(AMIGA_SRC)/AmigaSoundBanks.h $(AMIGA_SRC)/AmigaPaulaAudio.h $(AMIGA_SRC)/PaulaMixer.h
+obj/DownwellAmiga.o: $(AMIGA_SRC)/AmigaSoundBanks.h $(AMIGA_SRC)/AmigaPaulaAudio.h $(AMIGA_SRC)/PaulaMixer.h $(REPO)/generated/amiga-sfx.h
 
 obj/AmigaPaulaAudio.o: $(AMIGA_SRC)/AmigaPaulaAudio.cpp $(AMIGA_SRC)/AmigaPaulaAudio.h $(AMIGA_SRC)/PaulaMixer.h $(REPO)/src/core/SoundRequests.h
 	@mkdir -p $(@D)

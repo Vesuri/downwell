@@ -10,7 +10,7 @@ esac
 if (( $# > 1 )); then echo "usage: $0 [world-two|world-two-hard]" >&2; exit 2; fi
 
 export DOWNWELL_ROUTE_TAPE="$root/tmp/world-two-routes/$route"
-for extension in inputs states end; do
+for extension in inputs states end unowned.sounds; do
   if [[ ! -s $DOWNWELL_ROUTE_TAPE.$extension ]]; then
     echo "Run make test-world-two-ownership to prepare $route." >&2
     exit 1

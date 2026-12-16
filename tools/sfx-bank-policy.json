@@ -1,7 +1,7 @@
 {
  "comment": "W2.2 sound bank policy, read by tools/sfx-bank.py. Hand-authored. Each kept sound of docs/sound-inventory.md falls in the first class whose pattern matches its name. rate and crop are the class's current choice; the listening page (extracted/amiga-sfx/preview/index.html) exports an updated copy of this file. Long sounds take their cut from 'long'.",
  "rates": [8363, 11025, 13979, 16726],
- "crops": [-24, -30, -36],
+ "crops": [-18, -24, -30, -36],
  "chipReserveKiB": 465,
  "classes": [
   {"key": "thuds", "label": "Footsteps, landings, jump, turn",
@@ -19,6 +19,9 @@
    "match": ["^sfx(Bat|Frog|Jelly|Slug|Snake|Turtle|Crawler|RedEye)", "^sndEnemyhurt$", "^sndPlayerHurt$",
              "^sfxPlayerEat$", "^sfxDeath$"],
    "rate": 8363, "crop": -24},
+  {"key": "catacombs", "label": "Catacomb enemies, spike traps and wooden boxes",
+   "match": ["^sfx(Ghost|Darksoul|Skeleton|Jumpy|WanderSkull|SpikeTrap|BreakWood)"],
+   "rate": 8363, "crop": -18},
   {"key": "gems", "label": "Gems, coins, pickups, combos",
    "match": ["^sndGem$", "^sndCoinbounce1$", "^sfxGem(Bounce|Disappear|Get)", "^sndHpGain$",
              "^sfxPickupWeapon$", "^sfxUpgradeGem_pickup_shoot$", "^sfxCombo"],

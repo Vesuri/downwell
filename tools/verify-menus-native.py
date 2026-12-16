@@ -41,7 +41,7 @@ class Debugger(Gdb):
         self.p = subprocess.Popen(['m68k-amiga-elf-gdb', '-q', '-nx', elf],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=0)
         for command in ('set pagination off', 'set confirm off', 'set height 0',
-                        'set width 0', 'set remotetimeout 30'):
+                        'set width 0', 'set remotetimeout 30', 'set language c++'):
             self.cmd(command)
         self.cmd(f'target remote 127.0.0.1:{port}', timeout=60)
 

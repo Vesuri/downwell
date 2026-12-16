@@ -93,7 +93,8 @@ Build the normal Amiga executable with `START_AREA=1` and `COLLISION_OWNER=0`,
 then run `tools/verify-world-two-native.sh` or
 `tools/verify-world-two-native.sh world-two-hard`. The launcher uses the
 host tapes and witnesses under `tmp/world-two-routes`. It boots from the
-menus, drives joystick inputs and checks the handoff on `MACHINE=a1200-4m`.
+menus, drives joystick inputs and checks the Paula banks, voice starts and
+handoff on `MACHINE=a1200-4m`.
 The hard replay seeds only the hard-mode unlock and option in its save.
 The launcher prints its private evidence directory with the debugger log
 and the final screenshot. `DOWNWELL_AMIGA_OUT` selects the build to replay

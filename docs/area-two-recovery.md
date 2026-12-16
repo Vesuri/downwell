@@ -253,7 +253,7 @@ particles expire.
 Wander Skull switches from its wandering turn alarm and white trail to
 pursuit and a faster red trail when hit. Its angry-voice handle starts at -1
 and the admitted events never assign a live voice to it. Sound requests use
-the source IDs. Paula bank admission belongs to C2.
+the source IDs. [Catacomb sound bank](amiga-audio.md#catacomb-sound-bank)
 
 The live port uses Q16 steering and particle coordinates, thousandth-pixel
 speed increments and the existing compact collision bounds. Amiga gas circles

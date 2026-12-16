@@ -336,7 +336,17 @@ static void replaySlice(const char* roomPath, const char* objectPath, const char
             require(bool(std::getline(end,expected))&&expected==endpoint.str(),"world-two endpoint matches");
         }
     }
-    if(sounds)sounds->flush();
+    if(sounds){
+        sounds->flush();
+        if(const char* route=std::getenv("DOWNWELL_REPLAY_SOUND_ROUTE")){
+            std::string reason;
+            if(!sounds->matchesExpectation(route,reason)){
+                std::cerr<<reason<<'\n';
+                std::exit(1);
+            }
+            require(!sounds->dropped(),"replay sound request ring has no drops");
+        }
+    }
     if(promotionCheck){
         std::cout<<"PROMOTION "<<promotionFrames<<" exact frames ("<<partialFrames<<" over retained raster currency); "
             <<titleFrames<<" title frames skipped"<<std::endl;

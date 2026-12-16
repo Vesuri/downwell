@@ -51,12 +51,13 @@ import sys
 import tempfile
 from pathlib import Path
 
-VERSION = "2.0.0"
+VERSION = "2.1.0"
 ROOT = Path(__file__).resolve().parents[1]
 CONVERTER = ROOT / "build/install-data/DownwellInstallData"
 OUT_BIN = ROOT / "generated/amiga-sfx.bin"
 OUT_H = ROOT / "generated/amiga-sfx.h"
 OUT_JSON = ROOT / "generated/amiga-sfx.json"
+POLICY = ROOT / "tools/sfx-bank-policy.json"
 SCENE_BANKS = ("run", "front", "results", "clear")
 
 
@@ -103,6 +104,9 @@ def convert():
 
 def build():
     banks = convert()
+    run_budget = json.loads(POLICY.read_text())["chipReserveKiB"] * 1024
+    if len(banks["run"]) > run_budget:
+        sys.exit(f"resident Paula bank is {len(banks['run']):,} bytes, budget {run_budget:,}")
     sounds = {}
     for name in SCENE_BANKS:
         for e in parse(banks[name]):
@@ -119,6 +123,9 @@ def build():
         offset += len(e["data"])
     meta = {"schemaVersion": 2, "tool": {"name": "pack-amiga-sfx.py", "version": VERSION},
             "converter": "build/install-data/DownwellInstallData (audio stage)",
+            "inputs": {name: sha((ROOT / name).read_bytes()) for name in (
+                "data/data.win", "data/sfxfalling.ogg", "docs/sound-inventory.md", "tools/sfx-bank-policy.json")},
+            "runBudgetBytes": run_budget,
             "output": {"path": "generated/amiga-sfx.bin", "bytes": len(blob), "sha256": sha(blob)},
             "banks": {name: {"path": f"generated/amiga-sfx-{name}.bin", "bytes": len(b), "sha256": sha(b),
                              "sounds": sum(1 for t in table if name in t["banks"])}

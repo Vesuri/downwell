@@ -3844,6 +3844,12 @@ test-paula-mixer: build/paula-mixer-test generated/amiga-sfx.bin test-sound-rout
 	./build/paula-mixer-test generated/amiga-sfx.bin tmp/paula-probe-expected.wav
 	./build/paula-mixer-test generated/amiga-sfx.bin --route tmp/menus-route.sounds tmp/sound-route-world-one.sounds tmp/sound-route-hard-mode-death.sounds $(SOUND_COVERAGE_ROUTES:%=tmp/sound-route-%.sounds)
 test: test-paula-mixer
+
+.PHONY: test-world-two-sound-bank
+test-world-two-sound-bank: build/paula-mixer-test generated/amiga-sfx.bin test-world-two-ownership
+	./build/paula-mixer-test generated/amiga-sfx.bin --route \
+		tmp/world-two-routes/world-two.unowned.sounds tmp/world-two-routes/world-two-hard.unowned.sounds
+test: test-world-two-sound-bank
 verify-amiga-paula-mixer: build/paula-mixer-test generated/amiga-sfx.bin
 	$(AMIGA_SERIAL) { mkdir -p tmp captures ; } && \
 	{ ./build/paula-mixer-test generated/amiga-sfx.bin tmp/paula-probe-expected.wav ; } && \

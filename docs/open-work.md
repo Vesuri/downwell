@@ -92,8 +92,6 @@ Numbered as they are filed; keep the numbers as they close.
 
 `START_AREA=2` (debug build flag) begins every new run at 2-1.
 
-10. **C2 Sound effects** for every new family, within the Paula bank's
-    budget ([Amiga sound effects](amiga-audio.md)).
 11. **C3 Performance:** the world-two census on the target under section
     5's rules, judged like world 1; world 1 must not get slower.
 

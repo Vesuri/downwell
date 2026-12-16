@@ -8,10 +8,10 @@ The host route file is indexed by simulation tick (Draw-only frames repeat).
 W2.6 sound: at every input sample GDB also reads the Paula mixer's voice
 table (each channel's active flag, asset and play serial). A new serial is a
 sound the mixer started for the hardware. At the end the native starts are
-compared with the host route's sound log (<tape>.sounds): no request may be
-missing from the loaded banks, no pack load may fail, and every sound the
-host plays must have started natively at least once (a play stolen or
-expired before the next sample is not seen, so counts may differ).
+compared with the host route's sound log (<tape>.sounds, or
+<tape>.unowned.sounds for the catacombs). The checks require zero missing
+effects and failed bank loads. They also require a native start for every
+effect played by the host, even when voice stealing makes the counts differ.
 """
 import os
 from pathlib import Path
@@ -90,10 +90,19 @@ def main():
     traceOutput=os.environ.get('DOWNWELL_ROUTE_TRACE_OUTPUT','')
     if traceFrame and (traceFrame<3 or not traceOutput):
         raise RuntimeError('DOWNWELL_ROUTE_TRACE needs a gameplay update >= 3 and DOWNWELL_ROUTE_TRACE_OUTPUT')
+    shotTick=int(os.environ.get('DOWNWELL_CAPTURE_TICK','-1'))
     gardenShot=os.environ.get('DOWNWELL_GARDEN_SHOT')=='1'
     tape=Path(base+'.inputs').read_bytes()
     witnesses={row[0]:row[1:] for row in
         (list(map(int,line.split())) for line in Path(base+'.states').read_text().splitlines())}
+    if worldTwo and len(witnesses)!=len(tape):
+        raise RuntimeError('incomplete world-two witnesses, run make test-world-two-ownership')
+    soundLog=base+('.unowned.sounds' if worldTwo else '.sounds')
+    verifySound=not traceFrame and shotTick<0
+    soundPlays=[]
+    if verifySound:
+        soundPlays=[f for line in Path(soundLog).read_text().splitlines()
+                    if len(f:=line.split())>7 and f[1]=='play' and f[7]!='5']
     deathSamples=0
     g=Debugger(port,sys.argv[-1])
     log=Path('../tmp/'+('world-two' if worldTwo else 'world-one')+'-native-inputs.log').open('w')
@@ -104,11 +113,19 @@ def main():
             if any(word in out for word in ('No symbol','There is no member','not defined','Cannot','Error','error:','syntax error')):
                 raise RuntimeError(command+'\n'+out)
             return out
+        def readSample(command):
+            # The stub can return a non-hex reply to an individual read.
+            # Retry at the same breakpoint before consuming any input.
+            for _ in range(3):
+                out=checked(command)
+                if 'Invalid hex digit' not in out: return out
+                print('Retrying read at input breakpoint:',out,flush=True)
+            raise RuntimeError(command+'\n'+out)
         # LTO renames file-local statics (.lto_priv.N) from link to link.
         checked(f"set $w=(GameplayWorld*)&'{storageSymbol(r'_ZL18portRuntimeStorage')}'")
         checked(f"set $s=(AmigaSceneRuntime*)&'{storageSymbol(r'_ZZL11runDownwellvE12sceneStorage')}'")
         checked(f"set $a=(downwell::AmigaSoundBanks*)&'{storageSymbol(r'_ZZL11runDownwellvE16soundBankStorage')}'")
-        voiceFormat='printf "VOICES'+' %d %d %u'*4+'\\n"'+''.join(
+        voiceFormat='printf "VOICES %u'+' %d %d %u'*4+'\\n",gDownwellSoundChipBytes'+''.join(
             f',$a->audio_.plan_.voices_[{c}].active,$a->audio_.plan_.voices_[{c}].asset,$a->audio_.plan_.voices_[{c}].serial' for c in range(4))
         def dumpCensus():
             if not census: return
@@ -126,6 +143,7 @@ def main():
                 checked('dump binary memory .run/blit-census.bin &gDownwellBlitCensus[0] &gDownwellBlitCensus[gDownwellCensusCapacity]')
         seenSerials=set()
         nativeStarts={}
+        soundChipPeak=0
         # DOWNWELL_MEMORY_SAMPLE=1 (WR.1): the free bytes of every exec
         # memory region at each input sample; the low-water marks give the
         # game's peak Chip and public use. The first sample follows the
@@ -255,10 +273,12 @@ def main():
             for size,flags,caller in sorted(ledgerLive.values(),key=lambda v:-v[0]):
                 print(f'LEDGER end {"chip" if flags&2 else "public"} {size} {caller}',flush=True)
         def sampleVoices(tick):
-            out=checked(voiceFormat)
+            nonlocal soundChipPeak
+            out=readSample(voiceFormat)
             m=re.search(r'VOICES ([\d -]+)',out)
             if not m: raise RuntimeError('voice table read: '+repr(out))
-            v=list(map(int,m[1].split()))
+            chip,*v=map(int,m[1].split())
+            soundChipPeak=max(soundChipPeak,chip)
             for c in range(4):
                 active,asset,serial=v[3*c:3*c+3]
                 if active and serial not in seenSerials:
@@ -269,19 +289,19 @@ def main():
             counters=checked('printf "SOUND plays=%u steals=%u drops=%u missing=%u music=%u expired=%u stops=%u\\n", $a->audio_.plan_.counters_.plays,$a->audio_.plan_.counters_.steals,$a->audio_.plan_.counters_.drops,$a->audio_.plan_.counters_.missing,$a->audio_.plan_.counters_.music,$a->audio_.plan_.counters_.expired,$a->audio_.plan_.counters_.stops')
             banks=checked('printf "BANKS ready=%u loads=%u failures=%u longest=%u lines\\n", gDownwellSoundReady,gDownwellSoundBankLoads,gDownwellSoundBankFailures,$a->audio_.longestService_')
             print(counters.strip(),flush=True);print(banks.strip(),flush=True)
+            print(f'SOUND Chip peak={soundChipPeak} bytes including scene banks and silent DMA word',flush=True)
             host={}
             # soundPlayOL's cutPrv stops the channel's previous sound at once,
             # so a play cut by a later play on its channel in the same tick is
             # never audible (six gunwall explosions in one tick leave one).
-            plays=[line.split() for line in Path(base+'.sounds').read_text().splitlines()]
-            plays=[f for f in plays if len(f)>7 and f[1]=='play' and f[7]!='5']
-            for i,f in enumerate(plays):
-                if any(g[0]==f[0] and g[7]==f[7] and g[6]=='1' for g in plays[i+1:i+16]):continue
+            for i,f in enumerate(soundPlays):
+                if any(row[0]==f[0] and row[7]==f[7] and row[6]=='1' for row in soundPlays[i+1:i+16]):continue
                 host[int(f[2])]=host.get(int(f[2]),0)+1
             unseen=sorted(a for a in host if a not in nativeStarts)
             extra=sorted(a for a in nativeStarts if a not in host)
             print(f'SOUND host sounds {len(host)} ({sum(host.values())} plays), native started {len(nativeStarts)} sounds '
                   f'({len(seenSerials)} starts seen); front-end or native-only {extra}',flush=True)
+            if worldTwo: print('SOUND native IDs '+' '.join(map(str,sorted(nativeStarts))),flush=True)
             for a in unseen: print(f'SOUND not seen natively: {a} (host plays {host[a]})',flush=True)
             if not re.search(r'missing=0 ',counters): raise RuntimeError('sound requests missing from the loaded banks')
             if not re.search(r'ready=1 .*failures=0 ',banks): raise RuntimeError('sound banks not ready or a pack failed')
@@ -295,8 +315,8 @@ def main():
         # Optional evidence run: DOWNWELL_CAPTURE_TICK=4494 (with
         # READY_MARKER=DOWNWELL_WORLD_ONE_CAPTURE_READY) checks the route up to
         # that simulation tick, saves captures/world-one-<tick>, and stops.
-        shotTick=int(os.environ.get('DOWNWELL_CAPTURE_TICK','-1'))
         deathShot=int(os.environ.get('DOWNWELL_DEATH_CAPTURE_SAMPLE','-1'))
+        sampleFormat='printf "STATE %d %u %d %d %d %d %d %d\\n", $s->scene_,$w->tick_,$w->run_.stage.area,$w->run_.stage.level,$w->health_,$w->generationSucceeded_,$w->run_.levelResultRequested&&!$w->run_.levelClearActive,(int)(($s->menuX_+128)>>8)'
         def shot(name):
             capture=Path(f'../tmp/{name}.bin')
             profile(g,2,capture)
@@ -323,6 +343,7 @@ def main():
                     print(state,flush=True)
                     if state.split()!=['END']+endpoint or endpoint[:3]!=['3','1',str(len(tape))]:
                         raise RuntimeError('wrong aquifer handoff')
+                    checkSounds()
                     checked('delete breakpoints')
                     shot('world-two-end')
                     print('DOWNWELL_WORLD_TWO_READY',flush=True)
@@ -353,15 +374,14 @@ def main():
                     raise RuntimeError(checked('printf "GAMEPLAY FAIL line=%u tick=%u actor=%u/%u\\n", line,$w->tick_,gDownwellActorFailureSprite,gDownwellActorFailureFrame'))
                 if 'AmigaInput::sample' not in stop:
                     raise RuntimeError('unexpected native stop: '+stop)
-                state=checked('printf "STATE %d %u %d %d %d %d %d %d\\n", $s->scene_,$w->tick_,$w->run_.stage.area,$w->run_.stage.level,$w->health_,$w->generationSucceeded_,$w->run_.levelResultRequested&&!$w->run_.levelClearActive,(int)(($s->menuX_+128)>>8)')
-                m=re.search(r'STATE (\d+) (\d+) (\d+) (\d+) (-?\d+) (\d+) (\d+) (-?\d+)',state)
-                if not m: raise RuntimeError(state)
+                sample=readSample(sampleFormat)
+                m=re.search(r'STATE (\d+) (\d+) (\d+) (\d+) (-?\d+) (\d+) (\d+) (-?\d+)',sample)
+                if not m: raise RuntimeError(sample)
+                state=m[0]
                 scene,tick,area,level,hp,good,resultPending,gardenX=map(int,m.groups())
                 # Runs that end early (a trace or capture tick) never check
                 # sounds; skip the voice table's round trip at every sample.
-                # World-two sound requests are compared in both host owners.
-                # The native bank gate applies to the world-one repertoire.
-                if not worldTwo and not traceFrame and shotTick<0: sampleVoices(tick)
+                if verifySound: sampleVoices(tick)
                 sampleMemory(tick,scene)
                 ledgerScene[0]=f'scene={scene} tick={tick} level={area}-{level}'
                 if scene!=oldScene:
@@ -463,7 +483,7 @@ def main():
                         if inDense:
                             print(checked('printf "DENSE %u shards=%u speed=%d rng=%u\\n", $w->tick_,$w->timeStop_.shards.count_,$w->timeStop_.roomSpeed,(unsigned)$w->enemyRandom_.drawCount_'),flush=True)
                     if tick and (tick%16==0 or inDense) and not resultPending and tick!=levelStart:
-                        observed=checked('printf "CHECK %d %ld %ld %d %u %u %d %u\\n", $w->run_.stage.level,$w->player_.x_,$w->player_.y_,$w->health_,(unsigned)$w->enemyRandom_.drawCount_,$w->currencyAccount_.currency,$w->run_.shops.noControl,$w->shopSpeechLive_')
+                        observed=readSample('printf "CHECK %d %ld %ld %d %u %u %d %u\\n", $w->run_.stage.level,$w->player_.x_,$w->player_.y_,$w->health_,(unsigned)$w->enemyRandom_.drawCount_,$w->currencyAccount_.currency,$w->run_.shops.noControl,$w->shopSpeechLive_')
                         match=re.search(r'CHECK ([\d -]+)',observed)
                         actual=list(map(int,match[1].split())) if match else []
                         if actual!=witnesses[tick]:
