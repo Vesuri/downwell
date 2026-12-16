@@ -22,30 +22,29 @@ otherwise.
 
 ## Priority and scope
 
-The goal, set by the user on 4.12.2026, is a **world 2 vertical slice**:
-the game from boot through world 1 and the whole of world 2, to the end of
-level 2-3, fully implemented and feature complete in the normal Amiga
-executable, just as world 1 was. World 1 is done (release 0.4,
-3.12.2026; [as built](world-one-slice.md)) and must keep working.
+The next goal is a **world 3 vertical slice** in the normal Amiga executable.
+Play from boot through the Caverns, Catacombs and Aquifer in normal and hard
+mode. After the 3-3 clear and upgrade choice, show the `LIMBO-1` end-of-slice
+screen. Use [release 0.5](release.md#05) as the baseline for worlds 1 and 2.
+Work through gameplay and visuals (A1), sound effects (A2), performance (A3),
+then verify a release candidate (A4). Music, Limbo gameplay and the rest of
+the game stay parked.
 
-The shipping Amiga executable holds only what worlds 1 and 2 use and fits
-the target; keep it as small as possible. Already-implemented later-world
-code stays available to owner builds and the host tests.
+Keep the stripped executable limited to code reachable in worlds 1–3. Fit
+code, state and assets on the target using the scene and area dependencies
+in section 7. Keep later-world code available to owner builds and host tests.
+Sections 3 and 5–8 apply where they touch the slice. Sections 1, 2 and 4 are
+parked.
 
-Sections 3 and 5–8 apply where they touch worlds 1 and 2. Sections 1, 2
-and 4 are parked.
+## W. World 3 vertical slice on the Amiga
 
-## W. World 2 vertical slice on the Amiga
-
-World 2 is area 2, the catacombs: levels 2-1 to 2-3 with their shops and
-side rooms, reached from the 1-3 clear, then the clear and upgrade screens,
-death, results and Retry in area 2, up to the hand-off to area 3 (the
-aquifer), where the slice now ends. Its builder (`builderCatacomb`) places
-spike traps, torches, `catacombThings`, cobwebs and chains, and snakes, bats,
-jumpy skulls (126) and skeletons (120). The `objSpike_n` (`A`) and
-`enmSpider` (`i`) branches have [no placements in the Steam catacomb patterns](area-two-recovery.md#spider-reachability).
-The spawner tables add `enmObake` (121), `gasChaser` (122, hard mode),
-`gasWander` (123), `enmWanderSkull` (124) and bats by level and mode.
+The Aquifer is area 3. In the pinned Steam VM, `scrBuilderCreation` calls
+`scrLevelPat4` and `scrBuilder` dispatches its symbols to `builderAquifer`.
+`spawnerInit` selects `spawnerSet4` and `hardSet4` for this area and the tables
+numbered 3 for Limbo. The Aquifer tables admit `enmMohawkmon` (128), `enmTurtle`
+(129), `enmRedJelly` (130), `enmSquid` (132) and the two bubble families
+(380–381). Trace their child objects and conditional replacements as part of
+admitting each family.
 
 ### How to work W
 
@@ -53,35 +52,189 @@ The spawner tables add `enmObake` (121), `gasChaser` (122, hard mode),
   resources and the source audits in `docs/`), checked by deterministic
   input-only routes and native state or pixel checks. The existing compact
   Amiga implementations (`GameplayWorld`, `ShopWorld`, `RunSession` and
-  friends) are acceptable; extend them for world 2. The registered
-  source-exact owners (section 1), SDL parity and original-runner evidence
-  are not required to close a W item. Keep the SDL
-  build compiling and its tests passing; it remains a development reference.
-- **Visible:** an item is done only when a player sees it work in the normal
-  Amiga build on a natural route. Record the route (seed, input, build flags)
-  and the native check in the commit. Helper-only or test-only commits do not
-  close an item. The host route search (`DOWNWELL_VERIFY_WORLD_ONE_SLICE`)
-  binds the collision owner and encounter session; the shipping build runs
-  without them and must reproduce the same routes (`make
-  test-world-one-ownership` compares witnesses, sounds and draw lists on
-  all eight slice routes; `COLLISION_OWNER=1` builds the owned Amiga
-  reference). `tools/verify-world-one-native.py` replays the tape on the normal build;
-  `DOWNWELL_DENSE_CHECK=from,to` checks every tick in a window.
+  friends) are acceptable for this slice. Use original-runner evidence to
+  resolve ambiguities and keep the SDL build compiling with its tests passing.
+- **Visible.** Close each gameplay item with a natural input route in the
+  normal Amiga build. Record the seed, input, flags and native check in the
+  commit. Use the host route search and ownership comparison to build tapes.
+  `COLLISION_OWNER=1` supplies the owned Amiga reference. Replay the same
+  inputs on the normal build with `tools/verify-world-one-native.py` and use
+  `DOWNWELL_DENSE_CHECK=from,to` to check a window tick by tick.
 - **One item at a time,** in the listed order unless a dependency forces
-  otherwise. Attach any newly discovered prerequisite to an existing item.
-- **World 1 stays as it is:** its routes (`world-one`, hard mode, the
-  upgrade routes), `test-world-one-ownership`, the native replays and the
-  front-end checks keep passing, and world 2's families add no per-update
-  work to world 1 (no empty scans). Re-run the world-one census after a
-  change to shared gameplay code; its numbers are in section 5.
-- **Performance during C1/C2:** no 20 ms gate yet, but keep normal startup
-  and the `quiet-fall` landing witness passing on the target machine, and
-  note any large new cost in the commit for C3.
-- **Restructuring** must be behaviour-neutral and pass the existing gates;
-  verifier code goes into its `DownwellAmiga*Verify.inc` fragment, not
-  inline in `DownwellAmiga.cpp`.
+  otherwise. Attach newly discovered prerequisites to the item that needs them.
+- **Guard worlds 1 and 2.** Keep the ownership, sound, front-end and native
+  route checks passing for both shipped worlds. Compare the 0.5 route
+  witnesses through the final 2-3 upgrade, then update the endpoint witness
+  to verify entry to 3-1. Keep world 3 loads and actor dispatch out of the
+  earlier gameplay loops. Re-run the affected earlier-world census when
+  changing shared gameplay or presentation code. [Catacomb routes](natural-route-verification.md#catacomb-routes)
+- **Performance during A1 and A2.** Keep normal startup, target memory fit and
+  the 164-field `quiet-fall` witness passing. Record substantial new costs for
+  A3 and apply section 5's 20 ms gameplay target when profiling the integrated
+  slice.
+- **Restructuring** must preserve behaviour and pass the existing gates.
+  Put native verifier code in the relevant `DownwellAmiga*Verify.inc` fragment.
 
-`START_AREA=2` (debug build flag) begins every new run at 2-1.
+### A1. Gameplay and visuals
+
+1. **A1.1 Generate the Aquifer and enter 3-1.** Recover the 45 literals in
+   `scrStartPat4Splash`, `scrStartPat4`, `scrLevelPat4`, `scrAquiferFiller`,
+   `scrEndPat4`, `scrRightPat4` and `scrShopPat4` from VM assembly. Reuse the
+   catacomb literal-pack checks, preserving the raw CR/LF and tabs, string
+   IDs and irregular row widths. Record input hashes and extraction tool
+   versions. Implement the area 3 setup
+   (`extraColumn=4`, `levelLength=5+level` in normal mode and `4+level` in
+   hard, the 3-1 splash start), the filler cadence, side-room placement, and
+   the duplicate and singleton choices in their VM order. Check the WELL
+   state even for draws whose values are subsequently overwritten. Record
+   live symbol and object reachability, including room instances and nested
+   Create calls. `G` appears in the main patterns and is a no-op in
+   `builderAquifer`. `S` and `>` have `GateSwitch` and `enmShooter` branches
+   with zero placements in these literals. Check other creation paths before
+   admitting either object. [Catacomb builder precedent](area-two-recovery.md#builder-integration-contract)
+
+   Extend the area-bank load to the Aquifer's CPU art, masks, DMA planes and
+   patterns, and render its tiles, scenery, title and entry wipe. Validate
+   source, extent and format at the same boundaries as the existing banks.
+   Retire the catacomb data safely at the handoff, use the common level
+   transition for 3-2 and 3-3, and keep the Aquifer bank across those changes.
+   Add the matching player-data converter outputs as assets are admitted.
+   Extend the debug `START_AREA` option to `3` for direct starts at 3-1. Close
+   when the 0.5 input route carries its real player state through the 2-3
+   upgrade into a generated, playable 3-1 on the normal executable. Check 3-2
+   and 3-3 starts in bounded generation fixtures. Move the slice endpoint to
+   the 4-1 handoff.
+
+2. **A1.2 Water and underwater movement.** Bind `WaterLine` (95) and its
+   `parentWater` collision geometry. At 3-1 the start pattern's `~` creates
+   the surface. At 3-2 and 3-3 `scrBuilderCreation` creates it at `(160, 0)`.
+   Use the original mask to decide wet/dry contact and source draw order for
+   the surface, normal and hard water art and splash. Port the transitions
+   in `scrCheckInWater` and the dependent movement, gravity, jump, gun recoil
+   and velocity rules at their original Step boundaries. Audit the reachable
+   water or area-dependent behavior of currency, projectiles, corpses and
+   upgrade effects as each is connected. Close with a natural 3-1 surface
+   crossing in both directions and submerged starts at 3-2 and 3-3. Compare
+   state, effects and boundary pixels as the camera scrolls, with the
+   default and alternate palettes.
+
+3. **A1.3 Oxygen and the HUD.** Implement `objPlayer_n` alarms 8 and 9,
+   `gainOxygen`, the air reset, drowning through the normal damage and death
+   flow, and the oxygen bar and warning animation. Check depletion at 13
+   steps in normal mode and 7 in hard mode, breath and warning thresholds,
+   refill clamps and stun, time-stop's oxygen floor, damage immunity, and
+   behavior while paused, clearing and restarting. Check animation and HUD
+   visibility with both the normal and alternate palette paths. Observe
+   oxygen replenishment on surfacing and a death from drowning on live runs.
+
+4. **A1.4 Coral spikes, breakables and bubbles.** Connect `coralSpike` (298)
+   including its Create frame draw, overlap, damage and presentation. Port
+   the Aquifer rock and box material rules. In particular, `objBox_n` still
+   draws its gem chance before the area 3 override clears it. Implement
+   normal-only `Clam` (288), its hit/rupture, reward and bubble events, and
+   `airBubbleS` (380) and `airBubbleMicro` (381). Preserve the backtick
+   symbol's four microbubble births and the synchronous child RNG. Check
+   decorative versus collectible bubbles, merging, rise, collection and
+   retirement at the water and view boundaries. Audit other refill producers
+   such as `Bottle`, `bubbleDome` and `airPocket` for live creation before
+   admitting them. Close with a coral hit, a broken rock or box and a normal
+   clam refill on natural play, and verify the hard-mode `T` branch.
+
+5. **A1.5 Aquifer spawner and turtles.** Extend the existing depth scheduler
+   to the `Spawner` (78) path and its normal and hard Aquifer channels. Keep
+   per-level timings, repeated entries, attempt draws and caps, child mask
+   tests, the first-main-pattern birth and deferred activation. Check the
+   legacy `objSpawner` path for actual reachability. Separate bubble lifetimes
+   from enemy caps according to the serialized parent IDs. Run `enmTurtle`
+   (129), including its motion, shell and contact rules, hit and death cues,
+   rewards and retirement. Close with turtles and the scheduled microbubble
+   and hard-mode refill bubble channels on native routes. Complete the other
+   scheduled families in A1.6 and A1.7 with their channel checks.
+
+6. **A1.6 Red jellies and Mohawks.** Run `enmRedJelly` (130) and
+   `enmMohawkmon` (128) with source movement, orientation, masks, collision
+   order, shot/stomp outcomes, time-stop, effects and currency. Audit the
+   `global.easter` and side-camera writes for the conditional `enmJellofish`
+   replacement, then cover both the ordinary and reachable replacement
+   paths. Verify active gas limits and retirement, with encounters that
+   distinguish the level 3-1 table from 3-2 and 3-3 in both modes.
+
+7. **A1.7 Squid and ink.** Run `enmSquid` (132), its swim and turn alarms,
+   animation-timed kicks, hit and death paths, and `emitSquidInk`'s `squidInk`
+   children. Verify mask/contact effects, time-stop, out-of-view handling and
+   rewards. Exercise an ink-producing encounter and its cleanup with ordinary
+   inputs. Check that all admitted spawner channels now have live owners and
+   that their reachable art and masks are available at cold entry and re-entry.
+
+8. **A1.8 Shops and side rooms.** Exercise the two `partShopR` layouts and
+   reachable `partRight` variants with their mirror and placement rules.
+   Verify keeper bubble art, animation and proximity oxygen refill, stock,
+   prices, a funded purchase and an unaffordable item, camera locks, reward
+   selection, time-stop, and wet/dry, oxygen and HUD state on return to the
+   shaft. Cover an Aquifer shop and a reward room on live routes. Pin smaller
+   witnesses for layout or stock variations that those routes miss.
+
+9. **A1.9 Finish the Aquifer run.** Verify clears, upgrade choice and carryover
+   into 3-2 and 3-3, underwater death from combat and drowning, Results, Retry
+   and Surface, records and save/restored options in both modes. Exercise
+   upgrades carried in from both earlier worlds, including a field/time-stop
+   upgrade and a weapon or projectile upgrade under water. Release the water,
+   enemy and bank state at exit. Assert that choosing the final 3-3 upgrade
+   reaches `LIMBO-1` without loading Limbo assets, and that Retry from Results
+   starts a clean run through 1-1 in the normal build.
+
+10. **A1.10 Pin the routes.** Extend `world-two` and `world-two-hard` into
+    `world-three` and `world-three-hard`, retaining the earlier evidence with
+    the new 3-1 entry assertions. Produce pinned boot-to-Limbo input tapes and
+    cover a natural Aquifer death and Retry, shops, side rooms and the
+    encounter and upgrade cases above with focused tapes. Seed the hard-mode
+    unlock and option as in the Catacomb replay, then drive the run by input.
+    Compare host ownership paths for RNG, oxygen, player state, water contact,
+    spawns, collisions, draws and sound requests. Replay on a `START_AREA=1`,
+    `COLLISION_OWNER=0` Amiga build and use dense checks around the surface,
+    bubbles, drowning, clear and bank handoffs. Record seed, input hashes,
+    witness ticks, flags and target in the commit. [Natural route verification](natural-route-verification.md)
+
+### A2. Sound effects
+
+Preserve sound request order and its RNG effects while implementing A1.
+Audit live Aquifer VM sound calls and update the source reachability inventory,
+including its area 3/4 spawner labels. Admit water entry/exit (307 and 1),
+breathing and low oxygen (306 and 310), water footsteps (313–314), bubble,
+clam, enemy, and shop/side-room effects. Preserve pitch, gain, overlap tags,
+priorities, RNG, breath alarms and voice stops at water and time-stop
+transitions. Verify the Aquifer-specific clear sound selection. The 0.5 run
+bank is 474,926 bytes against a 476,160-byte resident budget. Measure actual
+overlap and choose area-specific residency if needed, retaining shared samples
+and earlier-world audio quality. Close with matching build and installer bank
+bytes, expected sound IDs and Paula voice starts on both Aquifer routes, and
+passing prior-world sound routes. [Amiga sound effects](amiga-audio.md)
+
+### A3. Performance and memory
+
+Run the section 5 census on the PAL A1200 with 4 MB Fast for 3-1 through 3-3 in
+both modes, including dense bubbles, ink and enemies, a side room, and a
+clear. Measure 2-3 to 3-1 cold handoff, same-bank level re-entry, and the
+return to an earlier run after death. Record per-update work, worst updates,
+overall handoff time, and peak Chip, public and stack use at overlap in the
+stripped build or its corresponding measurement build. Compare the cavern
+and catacomb prefixes against 0.5 and keep `quiet-fall` at 164 fields. Use
+matched inputs to target demonstrated costs and retain changes that meet
+section 5's rules. Report any gameplay still over 20 ms in the release notes.
+[Profiling procedure](amiga-profiling.md#per-update-work-census) · [Memory budget](amiga-memory.md#target-budget)
+
+### A4. Release candidate
+
+Build the stripped package from a clean source snapshot. Audit that the
+installer converter generates every required Aquifer and shared data file
+byte for byte against the development build. Exercise fresh installation,
+an upgrade from a genuine 0.5 drawer with staged regeneration, save and icon
+preservation, reuse, replacement, removal and rejection of invalid input with
+the installed drawer intact. Check runtime refusal for missing or stale banks,
+both Workbench and Shell starts, and boot-to-`LIMBO-1` from the installed layout
+on the target. Confirm the independently extracted archive contains only the
+allowlisted port files. Document measured installation space and known
+performance limits. [Release checks](release.md)
 
 ## 1. Source-exact registered owners (parked)
 
@@ -117,13 +270,12 @@ recorded in the [frame-cost audit](amiga-frame-cost.md).
 
 ## 2. Music (WM, deferred)
 
-The songs (`bgmOverworld` 193, `bgmArea1` 194, `bgmShopCave` 192 for the
-shop radio, and `bgmSecret` 200 as the void-room ambience variant) are Ogg
-Vorbis and need recomposing as tracker modules, with area 2's song once
-world 2 is in. That is not part of the world slices yet. Until then the BGM calls, `bgmDuck`, the BGM pause and resume
-around `pTimeStop`, the level-begin music start and the BGM option keep their
-state but stay silent. The Paula mixer ([Amiga sound effects](amiga-audio.md))
-must let a module player reserve voices later.
+Recompose the Ogg Vorbis songs as tracker modules, including the area music,
+`bgmOverworld` (193), the shop radio and the void-room ambience variant
+`bgmSecret` (200). The slice preserves the music calls and state, including
+`bgmDuck`, pause and resume around `pTimeStop`, the level-begin music start
+and the BGM option. Keep the mixer able to reserve voices for a module
+player later. [Amiga sound effects](amiga-audio.md)
 
 ## 3. Close original-game fidelity gaps
 
@@ -160,8 +312,7 @@ References: [behavior audit](original-behavior-audit.md),
 
 ## 4. Complete remaining game content
 
-**Parked: after world 2.** World 1's guns, styles and upgrades are done;
-what world 2 needs is in W.
+**Parked during the Aquifer slice.** The content needed through 3-3 is in W.
 
 - Remaining areas, enemies, hazards, bosses and ending flow.
 - Remaining weapons, styles, upgrades and their interactions; hard-mode rules.
@@ -450,9 +601,8 @@ census shows them, after the algorithmic work there):
   `FixedCollisionRoundingVerification.h`. `IntegerReal` (`SmokeTrig.h`)
   wraps binary64 for one oracle.
 - **Coverage.** Each later area needs a dense-encounter tape and its own
-  census before claiming the budget. Particle-heavy coverage depends on the
-  destruction and effect integration of each area (C1 for world 2); manually emitted
-  fixtures or a bullet-only census do not prove it.
+  census before claiming the budget. Measure particle-heavy updates on live
+  routes that exercise the area's destruction and effect integration.
 
 **Closed approaches (do not retry)**
 
@@ -528,8 +678,8 @@ Reference: [scene architecture](scene-architecture.md).
   overlap), and fail on an undeclared resource rather than falling back to
   all assets. Prove peak memory and unload and re-entry.
 - Dispatch phases from live, eligible family membership, not the catalogue
-  of implemented families, keeping event and RNG order: a later family must
-  add no empty per-update scans to world 1. Add fixtures with unrelated
+  of implemented families, keeping event and RNG order. Keep empty per-update
+  scans of later families out of earlier worlds. Add fixtures with unrelated
   resources and families that show unchanged residency and work counts.
 - Reduce executable and static memory at their owning structures (linked
   query machinery, embedded banks, full-height terrain caches), accounting
