@@ -143,8 +143,22 @@ public:
             pack[2]!='A'||pack[3]!='P'||word(pack+4)!=2||word(pack+6)!=20)return false;
         const unsigned count=longword(pack+8);
         if(count>unsigned(end-pack-20)/24)return false;
+        const auto* directory=pack+20;
+#ifndef DOWNWELL_REFERENCE_ACTOR_FRAME_PREPARE
+        const auto* directoryEnd=directory+count*24;
+        const auto* hardware=directoryEnd;
+        unsigned previous=0;
+#endif
         for(unsigned i=0;i<count;++i){
-            const auto* r=pack+20+i*24;const unsigned sprite=word(r),frame=word(r+2);
+            const auto* r=directory+i*24;
+#ifdef DOWNWELL_REFERENCE_ACTOR_FRAME_PREPARE
+            const unsigned sprite=word(r),frame=word(r+2);
+#else
+            const unsigned key=longword(r),sprite=key>>16,frame=key&0xffff;
+            if(i&&key<=previous)return false;
+            previous=key;
+            if(sprite>=63000&&hardware==directoryEnd)hardware=r;
+#endif
             if(sprite>=sprites||surfaceOnly(sprite))continue;
             if(frame>=pages*256)return false;
             auto& span=base_[sprite*pages+frame/256+1];
@@ -157,17 +171,28 @@ public:
         }
         unsigned partsUsed=0;
         for(unsigned i=0;i<count;++i){
-            const auto* r=pack+20+i*24;const unsigned sprite=word(r),frame=word(r+2);
-            if(sprite>=sprites||surfaceOnly(sprite))continue;
+            const auto* r=directory+i*24;const unsigned sprite=word(r);
+#ifdef DOWNWELL_REFERENCE_ACTOR_FRAME_PREPARE
+            if(sprite>=sprites)continue;
+#else
+            if(sprite>=sprites)break;
+#endif
+            if(surfaceOnly(sprite))continue;
+            const unsigned frame=word(r+2);
             const unsigned index=base_[sprite*pages+frame/256]+frame%256;
             auto& f=frames_[index];
             if(f.pack)return false;
-            int originX,originY,width,height;
+#ifdef DOWNWELL_REFERENCE_ACTOR_FRAME_PREPARE
+            int left,top,width,height;
             if(!amigaRendererAssetBounds(pack,end,sprite,frame,0,0,0,
-                &originX,&originY,&width,&height))return false;
-            if(originX<-32767||originX>32767||originY<-32767||originY>32767||
-                width<0||width>32767||height<0||height>32767)return false;
-            f.originX=WORD(-originX);f.originY=WORD(-originY);f.width=WORD(width);f.height=WORD(height);
+                &left,&top,&width,&height))return false;
+            const int originX=-left,originY=-top;
+#else
+            const int originX=WORD(word(r+4)),originY=WORD(word(r+6));
+            const int width=word(r+8),height=word(r+10);
+#endif
+            if(originX<-32767||originY<-32767||width>32767||height>32767)return false;
+            f.originX=WORD(originX);f.originY=WORD(originY);f.width=WORD(width);f.height=WORD(height);
             f.pack=pack;f.end=end;f.parts=parts_+partsUsed;f.partCount[0]=f.partCount[1]=0;
             f.wordRows=nullptr;f.wordX=0xff;
             // The record's own planes when its geometry is the plain one
@@ -180,6 +205,7 @@ public:
                    bytes<=ULONG(end-pack)-offset&&bytes>=2ul*planeBytes*unsigned(height))f.data=pack+offset;
             }
             for(unsigned side=0;side<2;++side){
+#ifdef DOWNWELL_REFERENCE_ACTOR_FRAME_PREPARE
                 AmigaResolvedSpritePart part;
                 if(!amigaRendererResolveSpritePart(&part,pack,end,sprite,frame,0,side))continue;
                 if(part.partCount>4||part.partCount>partCapacity-partsUsed)return false;
@@ -189,6 +215,21 @@ public:
                         part.partCount!=f.partCount[side])return false;
                     parts_[partsUsed++]=part.record;
                 }
+#else
+                // The hardware keys follow the same sprite/frame order.
+                // Even a missing side only walks forward in the directory.
+                const unsigned key=((63000+sprite)<<16)|(frame*8+side*4);
+                while(hardware!=directoryEnd&&longword(hardware)<key)hardware+=24;
+                if(hardware==directoryEnd||longword(hardware)!=key)continue;
+                const unsigned partCount=hardware[14];
+                if(!partCount)continue;
+                if(partCount>4||partCount>partCapacity-partsUsed)return false;
+                f.partCount[side]=UBYTE(partCount);
+                for(unsigned part=0;part<partCount;++part,hardware+=24){
+                    if(hardware==directoryEnd||longword(hardware)!=key+part||hardware[14]!=partCount)return false;
+                    parts_[partsUsed++]=hardware;
+                }
+#endif
             }
         }
         partsUsed_=partsUsed;keptPack_=pack;keptBytes_=ULONG(end-pack);

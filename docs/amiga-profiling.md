@@ -259,12 +259,12 @@ game takes it only while blits wait): the blitter's busy time, the time it
 sat finished while blits waited, and the CPU's drain waits. The interrupt
 and hooks add about 1 ms per gameplay update. Read it with
 `tools/amiga-blit-census-report.py CENSUS_DIR`.
-`CENSUS_PARTS=1` (with the census, `CENSUS_UPDATES=8192`: 24 bytes per
+`CENSUS_PARTS=1` (with the census, `CENSUS_UPDATES=8192`: 28 bytes per
 update) splits each update's work at the gameplay loop's stages
 (`DownwellCensusPart` in `AmigaProfile.h`: the step, the HUD after it, the
 scroll, actor collection, the row queue, the effect composition, sprite
-assignment, the ray and field overlays, BOB drawing, the effect publish and
-the scene update), with display waits excluded as in the record's work,
+assignment, the ray and field overlays, BOB drawing, the effect publish,
+scene, shop and results updates), with display waits excluded,
 into `census-parts.bin`; the report then adds, per class, each stage's mean
 and its share of the excess over 20 ms (each over-budget update's excess
 divided in proportion to its stages). The marks cost a few beam reads per
@@ -287,6 +287,31 @@ handoffs are judged. `--list=over|all` lists updates, `--frames=N-M`
 restricts to gameplay frames, `--json` writes everything. On the initial fall
 the census matches the cycle-exact traces' work (frame minus
 `AmigaPlatform::waitPublished`) within 0.17 ms per update, 0.02 ms on average.
+
+For the natural catacomb route, prepare the tapes with
+`make test-world-two-ownership` and build with `FPSCOUNT=1 CENSUS=1
+CENSUS_PARTS=1 CENSUS_UPDATES=16384 START_AREA=1 COLLISION_OWNER=0 STRIP=0`.
+Run `DOWNWELL_ROUTE_CENSUS=1 CENSUS_PARTS=1
+tools/verify-world-two-native.sh world-two` (or `world-two-hard`). Set
+`DOWNWELL_AMIGA_OUT` to use a private build. The verifier checks the normal
+entrance at 2-1 and dumps the ring at the 3-1 handoff. The 16,384-update ring
+keeps the full catacomb gameplay window on both tapes. Read `.run/census.bin` with
+`.run/gdb-startup.log` and `--parts=.run/census-parts.bin` from the runner
+directory's `amiga/` subdirectory. The report's `stage` in `--list=all` or
+`area` and `level` in `--json` identify the catacomb updates.
+
+For a catacomb trace, use `FPSCOUNT=1 TRACE_FRAMES=N` in place of the
+census flags. Pass `DOWNWELL_ROUTE_TRACE=N`,
+`DOWNWELL_ROUTE_TRACE_FIELDS` and an absolute `DOWNWELL_ROUTE_TRACE_OUTPUT`
+directory to the same verifier, then copy the matching `Downwell.elf` to
+that directory for `amiga-trace-report.py`.
+
+`REFERENCE_ACTOR_FRAME_PREPARE=1` resolves the geometry and sprite parts of
+each actor through the individual DWAP lookups. The shipping path walks
+the sorted directory at cold bind and retains its frame table across a
+same-bank reload. `make test-amiga-health-art` compares the prepared frames
+and DMA record selections with the lookup functions, including after a bank
+moves. Use the 1-3 to 2-1 transition to measure a change of bank.
 
 ### Cycle-exact instruction traces
 

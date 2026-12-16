@@ -26,12 +26,7 @@ The goal, set by the user on 4.12.2026, is a **world 2 vertical slice**:
 the game from boot through world 1 and the whole of world 2, to the end of
 level 2-3, fully implemented and feature complete in the normal Amiga
 executable, just as world 1 was. World 1 is done (release 0.4,
-3.12.2026; [as built](world-one-slice.md)) and must keep working. Work
-world 2 in this order:
-
-1. gameplay and visuals (C1);
-2. sound effects (C2);
-3. performance (C3, under section 5's rules).
+3.12.2026; [as built](world-one-slice.md)) and must keep working.
 
 The shipping Amiga executable holds only what worlds 1 and 2 use and fits
 the target; keep it as small as possible. Already-implemented later-world
@@ -86,14 +81,7 @@ The spawner tables add `enmObake` (121), `gasChaser` (122, hard mode),
   verifier code goes into its `DownwellAmiga*Verify.inc` fragment, not
   inline in `DownwellAmiga.cpp`.
 
-### World 2 items
-
-Numbered as they are filed; keep the numbers as they close.
-
 `START_AREA=2` (debug build flag) begins every new run at 2-1.
-
-11. **C3 Performance:** the world-two census on the target under section
-    5's rules, judged like world 1; world 1 must not get slower.
 
 ## 1. Source-exact registered owners (parked)
 

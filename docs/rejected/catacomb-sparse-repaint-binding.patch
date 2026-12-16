@@ -1,0 +1,165 @@
+--- a/amiga/Makefile
++++ b/amiga/Makefile
+@@ -44,6 +44,7 @@
+ COLLISION_OWNER ?= 0
+ REFERENCE_ROOM_PREPARE ?= 0
+ REFERENCE_ACTOR_FRAME_PREPARE ?= 0
++REFERENCE_CATACOMB_ROW_REPAIR ?= 0
+ # 1 selects the retained per-span terrain owners, the oracle for the
+ # source-record owner (see "Source-record terrain owner" in the audit).
+ REFERENCE_TERRAIN_RECORDS ?= 0
+@@ -325,6 +326,9 @@
+ ifeq ($(REFERENCE_ACTOR_FRAME_PREPARE),1)
+ CFLAGS += -DDOWNWELL_REFERENCE_ACTOR_FRAME_PREPARE
+ endif
++ifeq ($(REFERENCE_CATACOMB_ROW_REPAIR),1)
++CFLAGS += -DDOWNWELL_REFERENCE_CATACOMB_ROW_REPAIR
++endif
+ ifeq ($(REFERENCE_ROOM_VIEWS),1)
+ CFLAGS += -DDOWNWELL_REFERENCE_ROOM_VIEWS
+ endif
+@@ -751,6 +755,7 @@
+ 	@printf '%s\n' '$(REFERENCE_CLEAR_MOTION)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_ROOM_PREPARE)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_ACTOR_FRAME_PREPARE)' >> $@.tmp
++	@printf '%s\n' '$(REFERENCE_CATACOMB_ROW_REPAIR)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_TERRAIN_RECORDS)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_ROOM_VIEWS)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_SHADE_PARTITION)' >> $@.tmp
+--- a/src/core/GameplayFrame.h
++++ b/src/core/GameplayFrame.h
+@@ -14,8 +14,8 @@
+     unsigned destroyedBlockCount;
+     int blockX[downwell::gameplayRepaintCapacity];
+     int blockY[downwell::gameplayRepaintCapacity];
+-    // Room rows [staleRowsFirst, staleRowsEnd) to repaint for scenery art
+-    // changes outside the view or beyond the cell repair capacity.
++    // Fallback span when the backend cannot queue separate row repairs for
++    // offscreen scenery changes or cell repair overflow.
+     int staleRowsFirst,staleRowsEnd;
+ };
+ #endif
+--- a/src/core/GameplayWorld.cpp
++++ b/src/core/GameplayWorld.cpp
+@@ -3857,7 +3857,8 @@
+         auto& r=scenery_.traps[i];
+         if(!r.live||(r.y>=top-160&&r.y<=top+3000))continue;
+         r.live=false;
+-        if(terrainRemoval_&&!terrainRemoval_(terrainRemovalContext_,102,r.x,r.y))return run_.effectsSucceeded=false;
++        if(catacombTerrain_&&catacombTerrain_->removeTrap&&
++           !catacombTerrain_->removeTrap(catacombTerrainContext_,r.x,r.y))return run_.effectsSucceeded=false;
+     }
+     for(unsigned i=0;i<scenery_.decorEnd;++i){
+         auto& r=scenery_.decor[i];
+@@ -3905,6 +3906,8 @@
+ }
+
+ void GameplayWorld::invalidateCatacombRows(int top,int bottom){
++    if(catacombTerrain_&&catacombTerrain_->repairRows&&
++       catacombTerrain_->repairRows(catacombTerrainContext_,top,bottom))return;
+     if(staleRowsFirst_>=staleRowsEnd_){staleRowsFirst_=top;staleRowsEnd_=bottom;}
+     else{if(top<staleRowsFirst_)staleRowsFirst_=top;if(bottom>staleRowsEnd_)staleRowsEnd_=bottom;}
+ }
+--- a/src/core/GameplayWorld.h
++++ b/src/core/GameplayWorld.h
+@@ -133,6 +133,10 @@
+ }
+ class GameplayWorld {
+ public:
++    struct CatacombTerrainOps {
++        bool (*removeTrap)(void*,int x,int y);
++        bool (*repairRows)(void*,int first,int end);
++    };
+     static constexpr unsigned ringHeight = 320;
+     static constexpr unsigned bulletCapacity = gameplayWorldBulletCapacity;
+     static constexpr unsigned destroyedCapacity = gameplayWorldDestroyedCapacity;
+@@ -3488,9 +3492,8 @@
+     struct CatacombRepaintCell { int x, y; };
+     CatacombRepaintCell catacombRepaints_[downwell::gameplaySceneryRepaintCapacity]{};
+     unsigned catacombRepaintCount_=0;
+-    using TerrainRemoval=bool(*)(void*,int objectId,int x,int y);
+-    TerrainRemoval terrainRemoval_=nullptr;
+-    void* terrainRemovalContext_=nullptr;
++    const CatacombTerrainOps* catacombTerrain_=nullptr;
++    void* catacombTerrainContext_=nullptr;
+     struct SceneryOps;
+     // Compact guns (W1.4): the seven bStatInitLevel1 guns, their shots,
+     // casings, laser trails, GunModule pickups and their texts.
+@@ -3702,8 +3705,11 @@
+             if(r.live&&r.x==cx&&r.y==cy)return true;}
+         return false;
+     }
+-    // A retired spike trap leaves the platform's collision index (instance_destroy).
+-    void configureTerrainRemoval(TerrainRemoval removal,void* context){terrainRemoval_=removal;terrainRemovalContext_=context;}
++    // The binding lives with the backend that owns terrain and repainting.
++    void configureCatacombTerrain(const CatacombTerrainOps& ops,void* context){
++        catacombTerrain_=&ops;
++        catacombTerrainContext_=context;
++    }
+     // Player terrain queries in room coordinates (mask 569: -9..+9, -7..+8).
+     bool gemChunkBlocks(int x,int y)const{
+         for(unsigned i=0;i<scenery_.gemChunkEnd;++i){const auto& r=scenery_.gemChunks[i];
+--- a/src/platform/amiga/AmigaWallDamage.h
++++ b/src/platform/amiga/AmigaWallDamage.h
+@@ -11,6 +11,7 @@
+ public:
+     bool valid()const{return good_;}
+     unsigned size()const{return count_;}
++    bool hasCapacity()const{return count_<Capacity;}
+     void clear(){count_=0;good_=true;}
+     bool changed(int,int y,int before,int after){
+         const int a=downwell::wallRadius(before),b=downwell::wallRadius(after),r=a>b?a:b;
+--- a/src/platform/amiga/DownwellAmiga.cpp
++++ b/src/platform/amiga/DownwellAmiga.cpp
+@@ -2462,8 +2462,17 @@
+                                     &terrainCollision, amigaResolveTerrainSegment, amigaResolveTerrainPlayerMask,amigaResolveTerrainWallContacts,amigaResolveTerrainPlatformContact,amigaResolveTerrainCorners,
+                                     amigaResolveTerrainSolidContact);
+         port.configureSolidCells(amigaTerrainSolidCells(terrainCollision));
+-        // C1.2: a spike trap's scrOutofview destroy removes its wall contact.
+-        port.configureTerrainRemoval([](void*,int,int x,int y){return amigaRemoveTerrainWall(terrainIndex,x,y);},nullptr);
++        static constexpr GameplayWorld::CatacombTerrainOps catacombTerrain{
++            // C1.2: scrOutofview retires the spike trap's wall contact.
++            [](void*,int x,int y){return amigaRemoveTerrainWall(terrainIndex,x,y);},
++#ifndef DOWNWELL_REFERENCE_CATACOMB_ROW_REPAIR
++            // Invalidate separate bands before camera selection or reuse.
++            [](void*,int first,int end){return wallDamage.hasCapacity()&&wallDamage.mark(first,end);}
++#else
++            nullptr
++#endif
++        };
++        port.configureCatacombTerrain(catacombTerrain,nullptr);
+         enemyRandom=port.randomState();
+ #if defined(DOWNWELL_NATURAL_VERIFY) || defined(DOWNWELL_PROFILE_SHOP)
+         AmigaNaturalRouteVerification::entry(liveBuilder, enemyRandom);
+@@ -4750,10 +4759,9 @@
+             DW_PROFILE_PHASE(profileScroll);
+             DW_CENSUS_PART(censusPartScroll);
+             worldViewY += scrollDelta;
+-            // Retained wall patches use sparse debts, not the min/max span of
+-            // unrelated generation work. Preserve clean rows between bands.
+-            // (Wall background tiles come only from the host's StartupRuntime;
+-            // a freestanding world never has any.)
++            // Wall presentation and catacomb scenery can change separate row
++            // bands. Invalidate these before camera and staging select cached
++            // rows so a repaint preserves the clean rows between bands.
+             if(!wallDamage.visit([&](int first,int end){
+                 terrainRaster.invalidate(first,end);
+                 gameplayScene.invalidateStage();
+--- a/tests/platform/amiga/AmigaSceneRuntimeTest.cpp
++++ b/tests/platform/amiga/AmigaSceneRuntimeTest.cpp
+@@ -159,9 +159,12 @@
+             amigaResolveTerrainPlayerMask, amigaResolveTerrainWallContacts, amigaResolveTerrainPlatformContact,
+             amigaResolveTerrainCorners, amigaResolveTerrainSolidContact);
+         port.configureSolidCells(amigaTerrainSolidCells(collision));
+-        port.configureTerrainRemoval([](void* context,int,int x,int y){
+-            return amigaRemoveTerrainWall(*static_cast<AmigaTerrainIndex*>(context),x,y);
+-        },&index);
++        static constexpr GameplayWorld::CatacombTerrainOps catacombTerrain{
++            [](void* context,int x,int y){
++                return amigaRemoveTerrainWall(*static_cast<AmigaTerrainIndex*>(context),x,y);
++            },nullptr
++        };
++        port.configureCatacombTerrain(catacombTerrain,&index);
+     }
+ };
+

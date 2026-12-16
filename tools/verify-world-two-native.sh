@@ -22,6 +22,9 @@ out=$(cd "$out" && pwd)
 work=$(mktemp -d "$root/tmp/verify-$route.XXXXXX")
 mkdir "$work/amiga" "$work/tmp"
 cp "$root/amiga/"{env.sh,machine.sh,verify_startup.sh,verify_startup.gdb} "$work/amiga/"
+if [[ ${DOWNWELL_ROUTE_CENSUS:-0} == 1 ]]; then
+  cp "$root/amiga/census_dump.gdb" "$work/amiga/"
+fi
 ln -s "$out" "$work/amiga/out"
 echo "Native replay evidence in $work"
 
@@ -33,6 +36,9 @@ fi
 
 export GDB="$root/tools/verify-world-one-native.py" DOWNWELL_ROUTE_WORLD_TWO=1
 export READY_MARKER=DOWNWELL_WORLD_TWO_READY READY_DESCRIPTION="$route replay to the aquifer"
+if [[ ${DOWNWELL_ROUTE_TRACE:-0} != 0 ]]; then
+  export READY_MARKER=DOWNWELL_WORLD_ONE_TRACE_READY READY_DESCRIPTION="$route instruction trace"
+fi
 export MACHINE=${MACHINE:-a1200-4m} FSUAE_CLAIM_STRICT=1
 export VERIFY_TIMEOUT_SECONDS=${VERIFY_TIMEOUT_SECONDS:-2500}
 export DOWNWELL_ROUTE_SECONDS=$VERIFY_TIMEOUT_SECONDS

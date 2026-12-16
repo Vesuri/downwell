@@ -43,6 +43,7 @@ REFERENCE_CLEAR_MOTION ?= 0
 # normal build: the owned A/B reference for WR.5. 0 ships the compact world.
 COLLISION_OWNER ?= 0
 REFERENCE_ROOM_PREPARE ?= 0
+REFERENCE_ACTOR_FRAME_PREPARE ?= 0
 # 1 selects the retained per-span terrain owners, the oracle for the
 # source-record owner (see "Source-record terrain owner" in the audit).
 REFERENCE_TERRAIN_RECORDS ?= 0
@@ -320,6 +321,9 @@ CFLAGS += -DDOWNWELL_COLLISION_OWNER
 endif
 ifeq ($(REFERENCE_ROOM_PREPARE),1)
 CFLAGS += -DDOWNWELL_REFERENCE_ROOM_PREPARE
+endif
+ifeq ($(REFERENCE_ACTOR_FRAME_PREPARE),1)
+CFLAGS += -DDOWNWELL_REFERENCE_ACTOR_FRAME_PREPARE
 endif
 ifeq ($(REFERENCE_ROOM_VIEWS),1)
 CFLAGS += -DDOWNWELL_REFERENCE_ROOM_VIEWS
@@ -746,6 +750,7 @@ obj/startup-options: FORCE_STARTUP_OPTIONS
 	@printf '%s\n' '$(REFERENCE_STYLE_SPRITES)' >> $@.tmp
 	@printf '%s\n' '$(REFERENCE_CLEAR_MOTION)' >> $@.tmp
 	@printf '%s\n' '$(REFERENCE_ROOM_PREPARE)' >> $@.tmp
+	@printf '%s\n' '$(REFERENCE_ACTOR_FRAME_PREPARE)' >> $@.tmp
 	@printf '%s\n' '$(REFERENCE_TERRAIN_RECORDS)' >> $@.tmp
 	@printf '%s\n' '$(REFERENCE_ROOM_VIEWS)' >> $@.tmp
 	@printf '%s\n' '$(REFERENCE_SHADE_PARTITION)' >> $@.tmp

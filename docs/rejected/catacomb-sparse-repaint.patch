@@ -1,0 +1,83 @@
+--- a/amiga/Makefile
++++ b/amiga/Makefile
+@@ -44,6 +44,7 @@
+ COLLISION_OWNER ?= 0
+ REFERENCE_ROOM_PREPARE ?= 0
+ REFERENCE_ACTOR_FRAME_PREPARE ?= 0
++REFERENCE_CATACOMB_ROW_REPAIR ?= 0
+ # 1 selects the retained per-span terrain owners, the oracle for the
+ # source-record owner (see "Source-record terrain owner" in the audit).
+ REFERENCE_TERRAIN_RECORDS ?= 0
+@@ -325,6 +326,9 @@
+ ifeq ($(REFERENCE_ACTOR_FRAME_PREPARE),1)
+ CFLAGS += -DDOWNWELL_REFERENCE_ACTOR_FRAME_PREPARE
+ endif
++ifeq ($(REFERENCE_CATACOMB_ROW_REPAIR),1)
++CFLAGS += -DDOWNWELL_REFERENCE_CATACOMB_ROW_REPAIR
++endif
+ ifeq ($(REFERENCE_ROOM_VIEWS),1)
+ CFLAGS += -DDOWNWELL_REFERENCE_ROOM_VIEWS
+ endif
+@@ -751,6 +755,7 @@
+ 	@printf '%s\n' '$(REFERENCE_CLEAR_MOTION)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_ROOM_PREPARE)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_ACTOR_FRAME_PREPARE)' >> $@.tmp
++	@printf '%s\n' '$(REFERENCE_CATACOMB_ROW_REPAIR)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_TERRAIN_RECORDS)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_ROOM_VIEWS)' >> $@.tmp
+ 	@printf '%s\n' '$(REFERENCE_SHADE_PARTITION)' >> $@.tmp
+--- a/src/core/GameplayWorld.cpp
++++ b/src/core/GameplayWorld.cpp
+@@ -3905,6 +3905,7 @@
+ }
+
+ void GameplayWorld::invalidateCatacombRows(int top,int bottom){
++    if(catacombRowRepair_&&catacombRowRepair_(top,bottom))return;
+     if(staleRowsFirst_>=staleRowsEnd_){staleRowsFirst_=top;staleRowsEnd_=bottom;}
+     else{if(top<staleRowsFirst_)staleRowsFirst_=top;if(bottom>staleRowsEnd_)staleRowsEnd_=bottom;}
+ }
+--- a/src/core/GameplayWorld.h
++++ b/src/core/GameplayWorld.h
+@@ -3586,6 +3586,8 @@
+     void publishDecorArt(const downwell::CompactCatacombDecorRecord& r);
+     void invalidateCatacombRows(int top,int bottom);
+     int staleRowsFirst_=0,staleRowsEnd_=0;
++    using CatacombRowRepair=bool(*)(int first,int end);
++    CatacombRowRepair catacombRowRepair_=nullptr;
+     int hardSpikeAlarm_=-1; // hardSpikeController's alarm[0]; -1: none in this room
+     bool hardSpikeActivate_=false; // global.hardSpikeActivate
+     int spawnCompactCurrency(int amount,int x,int y,bool attracted);
+@@ -3704,6 +3706,7 @@
+     }
+     // A retired spike trap leaves the platform's collision index (instance_destroy).
+     void configureTerrainRemoval(TerrainRemoval removal,void* context){terrainRemoval_=removal;terrainRemovalContext_=context;}
++    void configureCatacombRowRepair(CatacombRowRepair repair){catacombRowRepair_=repair;}
+     // Player terrain queries in room coordinates (mask 569: -9..+9, -7..+8).
+     bool gemChunkBlocks(int x,int y)const{
+         for(unsigned i=0;i<scenery_.gemChunkEnd;++i){const auto& r=scenery_.gemChunks[i];
+--- a/src/platform/amiga/AmigaWallDamage.h
++++ b/src/platform/amiga/AmigaWallDamage.h
+@@ -11,6 +11,7 @@
+ public:
+     bool valid()const{return good_;}
+     unsigned size()const{return count_;}
++    bool hasCapacity()const{return count_<Capacity;}
+     void clear(){count_=0;good_=true;}
+     bool changed(int,int y,int before,int after){
+         const int a=downwell::wallRadius(before),b=downwell::wallRadius(after),r=a>b?a:b;
+--- a/src/platform/amiga/DownwellAmiga.cpp
++++ b/src/platform/amiga/DownwellAmiga.cpp
+@@ -2464,6 +2464,13 @@
+         port.configureSolidCells(amigaTerrainSolidCells(terrainCollision));
+         // C1.2: a spike trap's scrOutofview destroy removes its wall contact.
+         port.configureTerrainRemoval([](void*,int,int x,int y){return amigaRemoveTerrainWall(terrainIndex,x,y);},nullptr);
++#ifndef DOWNWELL_REFERENCE_CATACOMB_ROW_REPAIR
++        // Separate bands own the art changes from offscreen or over-capacity
++        // scenery repairs. Invalidate them before camera selection or reuse.
++        port.configureCatacombRowRepair([](int first,int end){
++            return wallDamage.hasCapacity()&&wallDamage.mark(first,end);
++        });
++#endif
+         enemyRandom=port.randomState();
+ #if defined(DOWNWELL_NATURAL_VERIFY) || defined(DOWNWELL_PROFILE_SHOP)
+         AmigaNaturalRouteVerification::entry(liveBuilder, enemyRandom);

@@ -113,12 +113,13 @@ def main():
             if any(word in out for word in ('No symbol','There is no member','not defined','Cannot','Error','error:','syntax error')):
                 raise RuntimeError(command+'\n'+out)
             return out
-        def readSample(command):
-            # The stub can return a non-hex reply to an individual read.
-            # Retry at the same breakpoint before consuming any input.
+        def readSample(command, pattern=None):
+            # Retry malformed debugger replies at the same breakpoint before
+            # consuming input. Corruption can also decode as valid hex.
             for _ in range(3):
                 out=checked(command)
-                if 'Invalid hex digit' not in out: return out
+                if 'Invalid hex digit' not in out and (pattern is None or pattern.search(out)):
+                    return out
                 print('Retrying read at input breakpoint:',out,flush=True)
             raise RuntimeError(command+'\n'+out)
         # LTO renames file-local statics (.lto_priv.N) from link to link.
@@ -132,6 +133,7 @@ def main():
             print(checked('source census_dump.gdb').strip(),flush=True)
             # The VBlank count is independent of the ring's beam clock.
             print(checked('printf "CENSUS fields gameplay frames=%lu fields=%lu\\n", gDownwellProfileFrames[3],gDownwellProfileFields[3]').strip(),flush=True)
+            print(checked('printf "CENSUS max_gap=%lu frame=%lu clock_clamps=%lu\\n", gDownwellProfileMaxGap[3],gDownwellProfileMaxGapFrame[3],gDownwellProfileClockClamps').strip(),flush=True)
             if os.environ.get('EFFECT_BLIT_CENSUS') in ('1','2'):
                 # Section 5 C: the parallel effect-blit ring, same indices.
                 checked('dump binary memory .run/effect-census.bin &gDownwellEffectCensus[0] &gDownwellEffectCensus[gDownwellCensusCapacity]')
@@ -317,6 +319,7 @@ def main():
         # that simulation tick, saves captures/world-one-<tick>, and stops.
         deathShot=int(os.environ.get('DOWNWELL_DEATH_CAPTURE_SAMPLE','-1'))
         sampleFormat='printf "STATE %d %u %d %d %d %d %d %d\\n", $s->scene_,$w->tick_,$w->run_.stage.area,$w->run_.stage.level,$w->health_,$w->generationSucceeded_,$w->run_.levelResultRequested&&!$w->run_.levelClearActive,(int)(($s->menuX_+128)>>8)'
+        samplePattern=re.compile(r'^STATE ([0-3]) (\d+) (\d+) (\d+) (-?\d+) ([01]) ([01]) (-?\d+)$',re.M)
         def shot(name):
             capture=Path(f'../tmp/{name}.bin')
             profile(g,2,capture)
@@ -343,6 +346,7 @@ def main():
                     print(state,flush=True)
                     if state.split()!=['END']+endpoint or endpoint[:3]!=['3','1',str(len(tape))]:
                         raise RuntimeError('wrong aquifer handoff')
+                    dumpCensus()
                     checkSounds()
                     checked('delete breakpoints')
                     shot('world-two-end')
@@ -350,13 +354,13 @@ def main():
                     Path('.run/gdb-ready.marker').touch()
                     return
                 if 'downwellWorldOneComplete' in stop:
-                    dumpCensus()
                     state=checked('printf "END %d %d %u %d %u\\n", $w->run_.stage.area,$w->run_.stage.level,$w->tick_,$w->health_,(unsigned)$w->enemyRandom_.drawCount_')
                     print(state,flush=True)
                     if worldTwo:
                         if not re.search(r'END 2 1 \d+ [1-9]\d* \d+',state):
                             raise RuntimeError('wrong catacomb entrance')
                         continue
+                    dumpCensus()
                     reportMemory()
                     reportLedger()
                     checkSounds()
@@ -374,9 +378,7 @@ def main():
                     raise RuntimeError(checked('printf "GAMEPLAY FAIL line=%u tick=%u actor=%u/%u\\n", line,$w->tick_,gDownwellActorFailureSprite,gDownwellActorFailureFrame'))
                 if 'AmigaInput::sample' not in stop:
                     raise RuntimeError('unexpected native stop: '+stop)
-                sample=readSample(sampleFormat)
-                m=re.search(r'STATE (\d+) (\d+) (\d+) (\d+) (-?\d+) (\d+) (\d+) (-?\d+)',sample)
-                if not m: raise RuntimeError(sample)
+                m=samplePattern.search(readSample(sampleFormat,samplePattern))
                 state=m[0]
                 scene,tick,area,level,hp,good,resultPending,gardenX=map(int,m.groups())
                 # Runs that end early (a trace or capture tick) never check
@@ -483,10 +485,16 @@ def main():
                         if inDense:
                             print(checked('printf "DENSE %u shards=%u speed=%d rng=%u\\n", $w->tick_,$w->timeStop_.shards.count_,$w->timeStop_.roomSpeed,(unsigned)$w->enemyRandom_.drawCount_'),flush=True)
                     if tick and (tick%16==0 or inDense) and not resultPending and tick!=levelStart:
-                        observed=readSample('printf "CHECK %d %ld %ld %d %u %u %d %u\\n", $w->run_.stage.level,$w->player_.x_,$w->player_.y_,$w->health_,(unsigned)$w->enemyRandom_.drawCount_,$w->currencyAccount_.currency,$w->run_.shops.noControl,$w->shopSpeechLive_')
-                        match=re.search(r'CHECK ([\d -]+)',observed)
-                        actual=list(map(int,match[1].split())) if match else []
-                        if actual!=witnesses[tick]:
+                        command='printf "CHECK %d %ld %ld %d %u %u %d %u\\n", $w->run_.stage.level,$w->player_.x_,$w->player_.y_,$w->health_,(unsigned)$w->enemyRandom_.drawCount_,$w->currencyAccount_.currency,$w->run_.shops.noControl,$w->shopSpeechLive_'
+                        # A corrupted reply can also be valid hex. Resample
+                        # once at the same breakpoint before rejecting a state.
+                        for attempt in range(2):
+                            observed=readSample(command)
+                            match=re.search(r'CHECK ([\d -]+)',observed)
+                            actual=list(map(int,match[1].split())) if match else []
+                            if actual==witnesses[tick]: break
+                            if not attempt: print(f'Retrying state at tick {tick}: {actual}',flush=True)
+                        else:
                             raise RuntimeError(f'first checked divergence tick={tick}: native={actual}, host={witnesses[tick]}')
                     packed=tape[tick]
                     if tick==shotTick:
