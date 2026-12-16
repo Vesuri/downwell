@@ -180,10 +180,8 @@ public:
         if (area_ == 1 && levelLength_ == 16) shopMade_ = style_ != 4;
     }
     unsigned area() const { return area_; }
-    // Builder-placed families of area 2 that the compact world does not run
-    // yet (spiders, the area-2 spawner):
-    // not created, so their Create events draw no RNG. Each later item that
-    // adds a family removes it from this count.
+    // Unimplemented Creates requested by the area-2 builder. The shipped
+    // catacomb patterns contain no spider cells; the spawner is still deferred.
     std::uint32_t deferredCreates() const { return deferredCreates_; }
     void restoreInitialCheckpoint(int x, int y, int generationCount,
                                   int firstRightRoom, int secondRightRoom);

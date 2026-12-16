@@ -25,6 +25,33 @@ def fixture():
 
 
 class PatternTests(unittest.TestCase):
+    def test_spider_has_no_catacomb_placement(self):
+        export = ROOT / "extracted/utmt-0.9.2.0"
+        resources = json.loads((export / "manifest.json").read_text())["resources"]
+        spider = next(obj["id"] for obj in resources["objects"] if obj["name"] == "enmSpider")
+        assembly = export / "Assembly"
+        builder = (assembly / "gml_GlobalScript_builderCatacomb.asm").read_text()
+        symbol = "i"
+        case = re.search(rf'push\.s "{symbol}"@\d+\ncmp\.s\.v EQ\nbt (\[\d+\])\n', builder)
+        self.assertIsNotNone(case)
+        body = builder.split(f":{case[1]}\n", 1)[1].split("\n:[", 1)[0]
+        self.assertTrue(body.startswith(f"pushi.e {spider}\n"))
+        self.assertIn("call.i gml_Script_instance_create(argc=3)\n", body)
+
+        for family in exporter.build(ROOT)["families"]:
+            for pattern in family["patterns"]:
+                with self.subTest(family=family["array"], index=pattern["sourceIndex"]):
+                    self.assertNotIn(symbol, pattern["text"])
+        for room in resources["rooms"]:
+            self.assertNotIn(spider, {instance["objectId"] for instance in room["instances"]}, room["name"])
+
+        for name, expected in (("spawnerSet2", {116, 121, 123, 124}), ("hardSet2", {116, 121, 122, 123, 124})):
+            source = (assembly / f"gml_GlobalScript_{name}.asm").read_text()
+            targets = re.findall(r"pushi\.e (\d+)\nconv\.i\.v\npushi\.e -1\npush\.v self\.chan\n"
+                                 r"conv\.v\.i\npush\.v \[arraypopaf\]self\.spEnemy\n", source)
+            self.assertEqual(len(targets), source.count("self.spEnemy"), name)
+            self.assertEqual(set(map(int, targets)), expected, name)
+
     def test_source_character_geometry(self):
         for script, digest in (
             ("scrBuilder", "0c95048af06ff612499acd64a717766441b820d19ffc6017c0ff3a95425581f5"),

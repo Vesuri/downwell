@@ -46,11 +46,11 @@ World 2 is area 2, the catacombs: levels 2-1 to 2-3 with their shops and
 side rooms, reached from the 1-3 clear, then the clear and upgrade screens,
 death, results and Retry in area 2, up to the hand-off to area 3 (the
 aquifer), where the slice now ends. Its builder (`builderCatacomb`) places
-spike traps, torches, `catacombThings`, cobwebs and chains (its `objSpike_n`
-symbol `A` is in no area-2 pattern), and snakes, bats, jumpy skulls (126),
-skeletons (120) and spiders;
-its spawner (`spawnerSet2`) adds `enmObake` (121), `gasWander` (123),
-`enmWanderSkull` (124) and bats by level and hard mode.
+spike traps, torches, `catacombThings`, cobwebs and chains, and snakes, bats,
+jumpy skulls (126) and skeletons (120). The `objSpike_n` (`A`) and
+`enmSpider` (`i`) branches have [no placements in the Steam catacomb patterns](area-two-recovery.md#spider-reachability).
+The spawner tables add `enmObake` (121), `gasChaser` (122, hard mode),
+`gasWander` (123), `enmWanderSkull` (124) and bats by level and mode.
 
 ### How to work W
 
@@ -90,17 +90,14 @@ its spawner (`spawnerSet2`) adds `enmObake` (121), `gasWander` (123),
 
 Numbered as they are filed; keep the numbers as they close.
 
-Until C1.5 and C1.6 land, the live catacomb builder counts the Creates of
-their families (`AreaOneBuilder::deferredCreates`: spiders and the area-2
-spawner) instead of creating them,
-so their Create events draw no RNG and area 2's layouts drift from the
-original after the first one; each item removes its families from that count.
+Until C1.6 lands, the live catacomb builder counts the area's spawner Create
+in `AreaOneBuilder::deferredCreates`. The missing spawn events leave the
+area-2 RNG stream incomplete.
 `START_AREA=2` (debug build flag) begins every new run at 2-1.
 
-5. **C1.5 Spiders.**
-6. **C1.6 Area 2's spawner:** `enmObake` (121), `gasWander` (123, with
-   `subparentGas` and whatever it creates), `enmWanderSkull` (124) and
-   bats, per level and in hard mode.
+6. **C1.6 Area 2's spawner:** `enmObake` (121), `gasChaser` (122, hard mode),
+   `gasWander` (123), `enmWanderSkull` (124) and bats, including their effects
+   and any child Creates, per level and in hard mode.
 7. **C1.7 Area 2's shops and side rooms:** the `partShopR` patterns, the
    area's stock and prices, the keeper's presentation and the side rooms
    reached from the catacombs.

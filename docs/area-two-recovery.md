@@ -217,6 +217,21 @@ areas, both glitch states and ground-room boundaries, while real collision-owner
 tests exercise raw creation followed by deactivation. Full box destruction and
 the native raw-creation adapter are separate integration work.
 
+## Spider reachability
+
+`builderCatacomb` VM blocks 13 and 43 map lowercase `i` to `instance_create`
+with object 204 (`enmSpider`). All 50 literal patterns, including shops and
+both side-room tables, contain zero `i` cells. The room manifests have no
+authored instances of object 204. The normal spawner table `spawnerSet2`
+uses object IDs 116, 121, 123 and 124. `hardSet2` adds 122 (`gasChaser`).
+The `204` operands in `FINALBOSS` Alarm 6 are arguments to `soundPlayOL`.
+With the shipped Steam data there is no natural spider encounter in the
+catacombs. The symbol dispatcher preserves the bytecode's `i` branch for
+synthetic inputs. The spider's Create event queries terrain in order to place
+and shorten its web. `make verify-area-two-patterns` checks the symbol branch,
+all VM literals, the room instances and both spawner tables against the pinned
+export.
+
 ## Actor integration findings
 
 The next actor is not just another entry in `EnemyCreateProfile`: that table's
@@ -249,9 +264,7 @@ landing re-arming and time-stop alarm compensation; its collision events can
 also trigger jumps with a different random range. Skeleton throwing requires
 synchronous bone Create before its velocity overrides; the bone Create itself
 draws random values. Skeleton also uses alarms 2 and 3, beyond the two direct
-alarm fields of the current shared enemy state. Spider Create makes ordered
-line-collision queries to decide and shorten its hanging web. These cannot be
-replaced with cavern behavior just to make the new patterns run.
+alarm fields of the current shared enemy state.
 
 ### Skeleton throw orchestration
 
