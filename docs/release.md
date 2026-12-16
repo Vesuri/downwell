@@ -7,8 +7,8 @@ X-Wing's (`docs/release.md` there) and Wing Commander 2's, on AmigaXDev's
 `amigaxdev.release`.
 
 - **Version:**
-  - `VERSION` holds `0.4`.
-  - The literal version and date 03.12.2026 appear in `release/Install`'s
+  - `VERSION` holds `0.5`.
+  - The literal version and date 16.12.2026 appear in `release/Install`'s
     `$VER`, in the converter's `$VER` (`tools/install-data/install_config.h`)
     and in the ReadMe's History. The converter reuses `src/core` code, so
     its program changes with most releases even when its output does not. `tools/package_release.py` stamps the
@@ -55,7 +55,7 @@ X-Wing's (`docs/release.md` there) and Wing Commander 2's, on AmigaXDev's
   and that HEAD is on `main` on GitHub. It pushes a lightweight tag, the
   version, on HEAD, and creates the GitHub release
   `Downwell <version> (dd.mm.yyyy)`, marked latest.
-- **Notes:** the early-alpha notice, then the version's ReadMe history items.
+- **Notes:** the scope of the slice, followed by the version's ReadMe history items.
 - **Assets:** it uploads the archive and its `.sha256`, then downloads the
   archive again to compare.
 
@@ -136,3 +136,20 @@ was never published: its ReadMe still called the release an early alpha.
 | `Downwell-0.4.lha`, 686,496 bytes | `a49e18a124bf1717be235720c5bc0da793715f9378b131d21a26fb74a474d55c` |
 | `Downwell` (exe) | `b5d1c8b8efec01c59a4d033802d313de374b019b5be916554918ebd2e9094387` |
 | `DownwellInstallData` | `34e0f495f25bcf30ee261c182478be3946e4c8c53dcbe524f139792d76bf971a` |
+
+## 0.5
+
+The Caverns and Catacombs vertical slice (1-1 through 2-3) ends at the
+Aquifer screen after the final upgrade. Both normal and hard routes
+reached that screen on the emulated PAL A1200 with 4 MB Fast RAM. The
+packaged executable matches the stripped C3 shipping build. The 25
+converted files include the new Catacombs banks and expanded sound bank.
+Upgrading from 0.4 regenerates them and preserves `save.ini`.
+
+Built on 16.12.2026 with the release helper from AmigaXDev `9b37105`.
+
+| Artifact | SHA-256 |
+|---|---|
+| `Downwell-0.5.lha`, 721,310 bytes | `0b8bb2e120175ae030ac13251d91aa4aebe160272e9d63c0f4871d36f13f1221` |
+| `Downwell` (exe) | `6771102bac54f044b8b3d3aaa32542f2d28329b2b852dfe490aa9b13129e6380` |
+| `DownwellInstallData` | `4e187e5a0e699829b0fced9b588097eb328ecde61f3705b67a7db612b9c03e59` |

@@ -78,9 +78,9 @@ def notes_of(archive, version):
             sys.exit(f'unexpected line in the version {version} entry: {line!r}')
     if not items:
         sys.exit(f'the version {version} entry lists no changes')
-    notice = ('**The complete world 1 slice.** Levels 1-1 to 1-3 with every world 1 feature and '
-              'sound effects, but no music yet; busy scenes still slow down on an A1200 with 4 MB '
-              'Fast RAM. '
+    notice = ('**The Caverns and Catacombs vertical slice.** Play both worlds from the garden. '
+              'Sound effects play on Paula. Music is still pending, and busy scenes can slow '
+              'down on an A1200 with 4 MB Fast RAM. '
               f'Read [what to expect]({README}) before installing.\n\n')
     return notice + ''.join(f'- {i}\n' for i in items) + (
         '\nThe game files are not included: the installer converts them from your own copy of '

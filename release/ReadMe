@@ -10,32 +10,23 @@
  This install applies to "Downwell", an unofficial native Amiga port of the
  2015 game by Moppin (Ojiro Fumoto), published by Devolver Digital.
 
- THIS IS A WORK IN PROGRESS: the complete first world, without music; the
- later worlds are not in it yet. It is not WHDLoad; the game runs from
- Workbench or from a Shell.
+ This work-in-progress release covers the Caverns and the Catacombs. The
+ game runs from Workbench or from a Shell.
 
 
  What to expect:
  ---------------
- This version is the complete world 1 slice: the game from its start to the
- end of level 1-3 with every feature of the first world. That is the menus
- and the garden, the style select with all five styles, gameplay with the
- world's enemies, guns, upgrades, combos and gem high, the shops, the side
- rooms with their time-stop, the clear and upgrade screens, death, results
- and Retry, hard mode, the pause menu with its palettes and options, and the
- saved game and records. It follows the Windows Steam release's own program
- and data, and is tested against them. Anything in world 1 that is missing
- or behaves differently from the original is a bug: please report it.
+ Play from the garden through the Caverns and Catacombs (levels 1-1 to 2-3)
+ in normal or hard mode. After the final Catacombs upgrade, the run ends at
+ the Aquifer end-of-slice screen. The port follows the Windows Steam
+ release's program and data and is tested against them.
 
- - Music: not in this version (the sound effects play on Paula).
- - Speed: optimized for the target machine, but not to full speed. There
-   gameplay averages about 30 of its 50 updates a second: quiet stretches
-   run at full speed, and the game slows down when the screen gets busy and
-   in the side rooms. A faster processor helps. Full speed on a PAL Amiga
-   is 50 updates a second, against the original's 60.
- - Left out: the PC version's DISPLAY, LANGUAGE, Quick Start and key
-   binding screens.
- - After level 1-3 the slice ends: world 2 is not in this version.
+ - Sound effects play on Paula. Music, worlds 3 onward and the PC version's
+   Display, Language, Quick Start and key binding screens are outside this
+   slice.
+ - Full speed on a PAL Amiga is 50 updates per second. Busy scenes and side
+   rooms, especially in the Catacombs, can slow down on the target A1200.
+   A faster processor helps.
 
  Please report problems at https://github.com/Vesuri/downwell/issues
 
@@ -50,7 +41,7 @@
  It refuses to start, and says why, when the memory is not there.
 
  Installing needs Installer 43 or newer, a 68020 or better (the installer's
- converter is a 68020 program), and about 4 MB free on the hard disk.
+ converter is a 68020 program), and about 6 MB free on the hard disk.
 
  The install does not include any part of the original game. You need your
  own copy of Downwell for Windows from Steam (app 360740), version 1.0.5.
@@ -72,14 +63,16 @@
  Run the Install icon and choose a parent drawer: a Downwell drawer is
  created in it. Then select your Steam Downwell drawer. The installer
  converts the game's graphics, rooms and sounds from your files into
- Downwell's own data files in Downwell/data. This takes about an hour on
- an A1200's 14 MHz 68020 and about eight minutes on a 50 MHz 68030. If the
- conversion fails, the installer shows why and changes nothing.
+ Downwell's own data files in Downwell/data. Allow about an hour or more on
+ an A1200's 14 MHz 68020. If conversion fails, the installer shows why and
+ leaves the existing installation intact.
 
- To update, select the same parent drawer and choose Keep. Use existing (the
- default) keeps the converted data; Replace converts your Steam files again.
- Remove deletes everything in the drawer except the saved game. The saved
- game (save.ini) is kept in every case.
+ To update from 0.4, select the same parent drawer and choose Keep. The
+ installer detects the missing Catacombs files and asks for your Steam
+ drawer to regenerate the data. If a complete data drawer offers Use
+ existing or Replace, choose Replace to regenerate it. Remove deletes
+ everything in the drawer except the saved game (save.ini), which is kept
+ in every case.
 
 
  Playing:
@@ -110,6 +103,14 @@
 
  History:
  --------
+ version 0.5 (16.12.2026):
+ - Added the Catacombs (levels 2-1 to 2-3) in normal and hard mode, with
+   their enemies, traps, side rooms and sound effects. The run ends at
+   the Aquifer screen after the final upgrade in 2-3.
+ - The game loads the Caverns and Catacombs graphics as each world begins.
+   The Catacombs entrance takes about 1.4 seconds on the target A1200.
+ - Updating from 0.4 regenerates the converted data and keeps save.ini.
+
  version 0.4 (03.12.2026):
  - Faster: the next level starts in about 0.6 seconds instead of 1.1, and
    the laser gun, Laser Sight, the gem-high bar, the effects and the ammo

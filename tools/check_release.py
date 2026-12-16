@@ -28,7 +28,7 @@ from pathlib import Path
 from package_release import (FILES, OWN_DATA, PREFIX, ROOT, STAMP, archive_name, members,
                              original_hashes, release)
 
-DATE = '03.12.2026'
+DATE = '16.12.2026'
 HUNK = b'\0\0\3\xf3'
 ICONS = {'Downwell.inf': 3, 'Install.info': 4, 'ReadMe.info': 4, '@drawer': 2}
 
@@ -105,6 +105,8 @@ def check_archive(archive, expected):
     version = (ROOT / 'VERSION').read_text().strip().encode()
     script = payloads['Install']
     assert b'$VER: Install ' + version + b' (' + DATE.encode() + b')' in script, 'Install version'
+    converter_version = b'$VER: DownwellInstallData ' + version + b' (' + DATE.encode() + b')'
+    assert converter_version in payloads['DownwellInstallData'], 'converter version'
     assert b'version ' + version + b' (' + DATE.encode() + b'):' in payloads['ReadMe'], 'ReadMe version'
     for heading in (b'What to expect:', b'Requirements:', b'Installation:', b'Playing:', b'History:', b'Credits:',
                     b'app 360740', b'version 1.0.5'):

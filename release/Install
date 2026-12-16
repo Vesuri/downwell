@@ -1,8 +1,8 @@
-; Downwell (world 1) installation. Commodore Installer V43 or newer.
+; Downwell (worlds 1 and 2) installation. Commodore Installer V43 or newer.
 ; From Wing Commander 2's release/Install (the WHDLoad Install Template
 ; conventions): ReadMe first, the parent drawer, Keep or Remove an existing
 ; drawer, Use existing or Replace the converted data, then the player's files.
-; $VER: Install 0.4 (03.12.2026)
+; $VER: Install 0.5 (16.12.2026)
 (set @app-name "Downwell")
 (if (< @installer-version (* 43 65536))
   (abort "This installation requires Amiga Installer 43 or newer."))
@@ -14,13 +14,13 @@
 (if (exists #readme)
   (if (<> 0 (run ("SYS:Utilities/MultiView \"%s\"" #readme)))
     (run ("SYS:Utilities/More \"%s\"" #readme))))
-; DownwellInstallData is built for the 68020; the game itself also runs on a 68000.
+; Both Downwell and DownwellInstallData require a 68020 or better.
 (set #cpu (database "cpu"))
 (if (or (= #cpu "68000") (= #cpu "68010"))
   (abort "Installing Downwell needs a 68020 or better: the installer converts the game's files with a 68020 program. See ReadMe."))
 (set #parent
   (askdir (prompt "Where should Downwell be installed? A Downwell drawer will be created here.")
-    (help "Choose a writable hard disk drawer with at least 4 MB free. The installed game takes about 2 MB; the converted files are first written to a staging drawer beside it.")
+    (help "Choose a writable hard disk drawer with about 6 MB free. The installed game takes about 5 MB. During an update, the installer stages the converted files beside the old installation.")
     (default @default-dest)))
 (set #dest (tackon #parent "Downwell"))
 (set #data (tackon #dest "data"))
@@ -66,7 +66,7 @@
    (makedir #staging (help @makedir-help))
    (set #output ">NIL:")
    (if (<> (getassign "ENV") "") (set #output (cat ">ENV:" #log)))
-   (working "Checking your Steam files and converting Downwell's game data. This takes about an hour on a 14 MHz 68020 and about eight minutes on a 50 MHz 68030.")
+   (working "Checking your Steam files and converting Downwell's game data. Allow about an hour or more on a 14 MHz 68020.")
    (set #result (run ("Stack 16384\n\"%s\" %s \"%s\" \"%s\"" #helper #output #steam #staging)))
    (if (<> #result 0)
      ((set #failure (cat "Downwell's game data could not be converted from the selected drawer. Nothing was changed.\n\n" (getenv #log)))
