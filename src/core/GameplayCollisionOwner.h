@@ -2496,9 +2496,7 @@ public:
                 }
                 if(kind==View::Kind::enemy){
                     const auto* enemy=self.world_->resolveEnemyLifetime(local);
-                    // Compact steering 115/118/173: scrOutofview, and the red
-                    // balls' additional y < view-124; the eyefish's outOfView.
-                    return enemy&&(hasSimpleOutOfViewEndStep(object)||object==114||object==115||object==118||object==173)&&
+                    return enemy&&hasCompactEnemyEndStep(object)&&
                         retireMainRoomObjectsChecked(1,11,1,topQ12,[&](unsigned){
                             return LifetimeInstance{object,enemy->y+176,enemy->active&&!enemy->destroyRequested};
                         },[&](unsigned){return self.world_->markEnemyDestroyed(local);},
@@ -2919,7 +2917,7 @@ public:
             },reused,&self.combatAlarmMask_,boxes
             ,enemies
             );
-        },this);
+        },this,true);
         world.configureDebrisStepOrder([](void* context,GameplayWorld::DebrisStepOrder& phase){
             auto& self=*static_cast<GameplayCollisionOwner*>(context);
             if(!self.valid())return false;
@@ -3073,10 +3071,10 @@ public:
             const InstanceHandle h{View::enemyBase+enemy.identitySlot,enemy.lifetimeId};
             std::uint32_t flags;
             if(!table_.registered(h)||!table_.flags(h,flags)||(flags&0x100003u))continue;
-            // The red ball's narrower upper bound is not this proof's window;
-            // the jelly's scrOutofview is the simple families' window.
-            if(table_.objectId(h)==118||table_.objectId(h)==173||table_.objectId(h)==114)return true;
-            if(!hasSimpleOutOfViewEndStep(table_.objectId(h))&&table_.objectId(h)!=115)continue;
+            const int object=table_.objectId(h);
+            if(!hasCompactEnemyEndStep(object))continue;
+            // These families use a different retirement window.
+            if(!hasSimpleOutOfViewEndStep(object)&&object!=115)return true;
             StationaryRetirementWindow::Proof position;
             // Same coordinate domain as the retained box proof; the original
             // event remains responsible for unusual or boundary coordinates.
@@ -3131,6 +3129,10 @@ public:
         }
         handled=true;return true;
     }
+    static bool hasCompactEnemyEndStep(int object){
+        return hasSimpleOutOfViewEndStep(object)||object==114||object==115||object==118||object==173||
+            object==121||object==123||object==124;
+    }
     // Production handoff for the currently owned End Step actors. Keep its
     // actor capture off the Amiga task stack. Reference boxes borrow the idle
     // alarm workspace; native boxes borrow their lifetime prefix instead.
@@ -3177,7 +3179,7 @@ public:
         actorEndStepPhase_.clear();
         if(!check(visitRegistered(View::enemyBase,View::breakableBase,
             [&](InstanceHandle h,int object,std::uint32_t flags){
-                if((flags&0x100003u)||(!hasSimpleOutOfViewEndStep(object)&&object!=114&&object!=115&&object!=118&&object!=173))return true;
+                if((flags&0x100003u)||!hasCompactEnemyEndStep(object))return true;
                 return resolves(h)&&actorEndStepPhase_.append(h.slot,h.generation,object);
             })))return false;
         if(!check(visitRegistered(View::bulletBase,View::scriptEffectBase,
@@ -4205,6 +4207,7 @@ private:
         const unsigned count=snapshot.size();
         const auto bindingRevision=this->bindingRevision();
         const bool typedCombat=SkipInactive&&native_&&retainedMask==&combatAlarmMask_;
+        const unsigned sceneryColumns=retainedMask==&combatAlarmMask_?world_->orderedSceneryAlarmColumns():0u;
 #ifdef DOWNWELL_SCALAR_TERRAIN_OWNERSHIP
         const bool projected=false; // Full captured walk remains the oracle.
 #else
@@ -4254,18 +4257,19 @@ private:
         // the capture; an armed player or any other owner keeps the full path.
         // Scalar ownership retains that path as the reference.
         if(projected&&combatAlarmPlayerOnly_&&combatAlarmPlayer_.generation&&!boxes.end
-           &&!enemies.alarms
+           &&!enemies.alarms&&!sceneryColumns
         ){
             bool pending=true;
             if(!check(world_->playerDamageAlarmPending(combatAlarmPlayer_,1,pending)))return false;
             if(!pending)return true;
         }
 #if !defined(DOWNWELL_REFERENCE_ENEMY_UPDATES)
-        if(projected&&combatAlarmPlayerOnly_)return dispatchNativeAlarms(capturedAlarms,boxes,enemies);
+        if(projected&&combatAlarmPlayerOnly_)return dispatchNativeAlarms(capturedAlarms,boxes,enemies,sceneryColumns);
 #endif
         for(unsigned alarm=0;alarm<AlarmBank::count;++alarm){
           bool boxesPending=alarm==0&&boxes.end;
           bool enemiesPending=(enemies.alarms&(1u<<alarm))!=0;
+          const bool sceneryPending=(sceneryColumns&(1u<<alarm))!=0;
           const auto dispatchEnemies=[&]{
               for(unsigned e=0;e<enemies.count;++e){
                   const auto& entry=enemies.entries[e];
@@ -4277,7 +4281,7 @@ private:
               }
               return true;
           };
-          if(!boxesPending&&!enemiesPending&&!(capturedAlarms&(1u<<alarm))&&bindingsUnchanged(bindingRevision))continue;
+          if(!boxesPending&&!enemiesPending&&!sceneryPending&&!(capturedAlarms&(1u<<alarm))&&bindingsUnchanged(bindingRevision))continue;
           int cachedObject=-1;unsigned alarmMask=0;
           PackedObjectEvent event;bool eventCached=false,eventFound=false;
           unsigned groupEnd=0;
@@ -4348,19 +4352,22 @@ private:
           }
           if(boxesPending&&!check(world_->advanceBoxAlarmPrefix(boxes)))return false;
           if(enemiesPending&&!dispatchEnemies())return false;
+          if(sceneryPending&&!check(world_->advanceCompactSceneryAlarm(alarm)))return false;
         }
         return true;
     }
 #if !defined(DOWNWELL_REFERENCE_ENEMY_UPDATES)
     // The captured walk above when only the player can dispatch from the
     // capture: per alarm index, the player (35), the native box prefix (92)
-    // and the enemy roster, in that resource order. Births during the phase
-    // join none of them; a retired member fails its flag check, as above.
-    // Enemy events above Alarm 1 have no stored counter (their hit states
-    // count them down), so those calls only resolved the record.
-    bool dispatchNativeAlarms(unsigned capturedAlarms,GameplayWorld::BoxAlarmPrefix boxes,EnemyAlarmRoster::Phase enemies){
+    // and the enemy roster, then the compact catacomb scenery. Births during
+    // the phase join none of the captured rosters; a retired member fails
+    // its flag check, as above.
+    // Compact catacomb enemies also keep counters for Alarms 2 and 3.
+    bool dispatchNativeAlarms(unsigned capturedAlarms,GameplayWorld::BoxAlarmPrefix boxes,EnemyAlarmRoster::Phase enemies,
+                              unsigned sceneryColumns){
         const auto player=combatAlarmPlayer_;
-        const unsigned columns=capturedAlarms|(enemies.alarms&3u)|(boxes.end?1u:0u);
+        const unsigned enemyColumns=enemies.alarms&15u;
+        const unsigned columns=capturedAlarms|enemyColumns|sceneryColumns|(boxes.end?1u:0u);
         for(unsigned alarm=0;alarm<AlarmBank::count&&(columns>>alarm);++alarm){
             const unsigned bit=1u<<alarm;
             std::uint32_t flags;bool pending=true;
@@ -4376,10 +4383,10 @@ private:
                 }
             }
             if(alarm==0&&boxes.end&&!check(world_->advanceBoxAlarmPrefix(boxes)))return false;
-            if(alarm>1||!(enemies.alarms&bit))continue;
-            if(!check(world_->advanceRosterEnemyAlarm(enemies.entries,enemies.count,alarm,View::enemyBase,
+            if((enemyColumns&bit)&&!check(world_->advanceRosterEnemyAlarm(enemies.entries,enemies.count,alarm,View::enemyBase,
                 [&](InstanceHandle h){return table_.flags(h,flags)&&!(flags&0x100003u);},
                 [&]{return valid();})))return false;
+            if((sceneryColumns&bit)&&!check(world_->advanceCompactSceneryAlarm(alarm)))return false;
         }
         return true;
     }

@@ -1,9 +1,10 @@
 #include <type_traits>
-// WR.5 host replay of the recorded world-one slice routes (the .inputs and
-// .states pairs AmigaSceneRuntimeTest's testWorldOneSlice writes).
-//   build/amiga-world-one-replay-test <rooms> <objects> <patterns> <route base>
+// Host replay of the recorded slice routes (.inputs and .states, and an
+// .end record for catacomb routes).
+//   build/amiga-world-one-replay-test <rooms> <objects> <patterns> <route base> [catacomb patterns]
 // replays the tape through the shipping world and checks every recorded
 // witness, in seconds rather than an emulator run.
+//   DOWNWELL_REPLAY_RECORD=1   write witnesses from the replay
 //   DOWNWELL_REPLAY_UNOWNED=1  the shipping configuration: no collision
 //                              owner, the world owns objDitherAbove
 //   DOWNWELL_REPLAY_SOUNDS=<f> write the replay's sound requests
@@ -26,8 +27,11 @@ int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBY
 int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD){return 0;}
 int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD){return 0;}
 
-static void replayWorldOne(const char* roomPath, const char* objectPath, const char* patternPath, const std::string& base) {
+static void replaySlice(const char* roomPath, const char* objectPath, const char* patternPath,
+                        const std::string& base, const char* catacombPath) {
+    const bool worldTwo=catacombPath!=nullptr;
     auto rb=readFile(roomPath),ob=readFile(objectPath),pb=readFile(patternPath);
+    auto catacombPatterns=worldTwo?readFile(catacombPath):std::vector<std::uint8_t>{};
     downwell::RoomPack rooms(rb.data(),rb.size());
     downwell::ObjectPack objects(ob.data(),ob.size());
     downwell::BuilderPatternPack patterns(pb.data(),pb.size());
@@ -35,7 +39,8 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
     // The unowned draw order's depth table is instance_create's depth.
     for(std::uint32_t i=0;i<objects.objectCount();++i){
         downwell::PackedObject o;require(objects.object(i,o),"replay object");
-        if(o.objectId>=111&&o.objectId<=119&&o.objectId!=114)
+        if((o.objectId>=111&&o.objectId<=119&&o.objectId!=114)||
+           (worldTwo&&(o.objectId==120||downwell::catacombFlier(o.objectId)||o.objectId==126)))
             require(downwell::enemyDrawDepth(o.objectId)==o.creationDepth,"enemy draw depth matches the object pack");
     }
     const bool owned=!std::getenv("DOWNWELL_REPLAY_UNOWNED");
@@ -87,7 +92,7 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
         sounds->drain(game.soundRequests(),game.soundVoices());
     };
     // The shipping gameplay CPU bank, as DownwellAmiga.cpp collects from it.
-    const auto art=readFile("generated/amiga-cavern.dwap");
+    auto art=readFile("generated/amiga-cavern.dwap");
     static AmigaActorFrames frames;require(frames.prepare(art.data(),art.data()+art.size()),"replay actor frames");
     std::unique_ptr<std::ofstream> draws;
     if(const char* path=std::getenv("DOWNWELL_REPLAY_DRAWS"))draws.reset(new std::ofstream(path));
@@ -97,6 +102,16 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
     static AmigaGameplayDrawList promotion;
     static downwell::CurrencySmokeComposition allGems,partitioned;
     unsigned promotionFrames=0,partialFrames=0,titleFrames=0;
+    const auto visitCompactShades=[&](auto emit){
+        for(unsigned i=0;i<game.enemyCount();++i){
+            const auto& e=game.enemyAt(i);
+            if(e.active&&e.awake&&e.castsShade())emit(std::int32_t(240+e.x),std::int32_t(176+e.y));
+        }
+        unsigned end;
+        const auto* bones=game.compactBones(end);
+        for(unsigned i=0;i<end;++i)
+            if(bones[i].live)emit(std::int32_t(240+bones[i].shot.x),std::int32_t(176+bones[i].shot.y));
+    };
     auto checkPromotion=[&]{
         if(!promotionCheck||game.levelResultRequested()||game.levelClearActive()||game.dead())return;
         if(game.levelNumbers()&&game.levelNumbers()->size()){++titleFrames;return;}
@@ -120,8 +135,7 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
             },game.smokeEffects(),effects,view,settings,[&](auto emit){
                 return game.visitRegisteredEffectSurfaces(effects,view,emit);
             },[](auto){return true;},[&](auto emit){
-                for(unsigned i=0;i<game.enemyCount();++i){const auto& e=game.enemyAt(i);
-                    if(e.active&&e.awake)emit(std::int32_t(240+e.x),std::int32_t(176+e.y));}
+                visitCompactShades(emit);
                 shades=game.visitRegisteredEnemyShades([&](Real x,Real y){emit(x,y);return true;});
             },[](Real n,std::int32_t& out){out=Real::roundQ16(n.v);return true;})&&shades,"promotion composition");
         };
@@ -158,6 +172,7 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
         if(!draws||game.levelResultRequested()||game.levelClearActive())return;
         const int vx=160+game.cameraOffsetX(),vy=34+game.cameraOffsetY();
         const bool ok=list.collect(game,art.data(),art.data()+art.size(),vx,vy,!game.dead(),&frames);
+        require(ok,"replay gameplay draw list");
         *draws<<game.tick()<<' '<<ok<<' '<<list.count;
         for(unsigned i=0;i<list.count;++i){const auto& a=list.actors[i];
             *draws<<' '<<a.sprite<<':'<<a.frame<<':'<<a.x<<':'<<a.y<<':'<<a.flip;}
@@ -176,18 +191,12 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
                 const Real x=real(px),y=real(py);
                 *draws<<' '<<(a.low?a.low-art.data():-1)<<':'<<a.originX<<':'<<a.originY<<':'<<x.v<<':'<<y.v;return true;});
             *draws<<(good?" ok":" FAIL")<<" H";
-            for(unsigned i=0;i<game.enemyCount();++i){const auto& e=game.enemyAt(i);
-                if(e.active&&e.awake)*draws<<' '<<240+e.x<<','<<176+e.y;}
+            visitCompactShades([&](auto x,auto y){*draws<<' '<<x<<','<<y;});
             const bool shades=game.visitRegisteredEnemyShades([&](Real x,Real y){*draws<<" r"<<x.v<<','<<y.v;return true;});
             *draws<<(shades?" ok":" FAIL")<<" T"<<(game.levelNumbers()?int(game.levelNumbers()->size()):-1)
                 <<" C"<<game.compactCorpses().size()<<" D"<<game.compactDebris().size()<<" M"<<game.smokeEffects().size()
                 <<" R"<<(game.registeredSmoke()?int(game.registeredSmoke()->size()):-1)<<'/'<<(game.registeredCorpses()?int(game.registeredCorpses()->size()):-1)
                 <<'/'<<(game.timeShardInstances()?int(game.timeShardInstances()->size()):-1);
-        }
-        if(std::getenv("DOWNWELL_REPLAY_ENEMIES")){
-            *draws<<" E";
-            for(unsigned i=0;i<game.enemyCount();++i){const auto& e=game.enemyAt(i);
-                if(e.lifetimeId)*draws<<' '<<e.lifetimeId<<':'<<e.objectId<<':'<<e.imagePhase<<':'<<e.imageFrame<<':'<<e.active<<e.awake<<e.frozen<<e.activationPending<<':'<<e.spriteId;}
         }
         if(game.hasRoomActorDraw()){
             *draws<<" |";
@@ -202,14 +211,26 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
     };
     const auto tape=readFile((base+".inputs").c_str());
     std::vector<std::string> witnesses;
-    {std::ifstream in(base+".states");std::string line;while(std::getline(in,line))witnesses.push_back(line);}
+    const bool record=std::getenv("DOWNWELL_REPLAY_RECORD")!=nullptr;
+    std::ofstream recorded;
+    if(record){
+        recorded.open(base+".states");
+        require(bool(recorded),"open replay witness output");
+    }else{
+        std::ifstream in(base+".states");
+        require(bool(in),"open replay witnesses");
+        std::string line;while(std::getline(in,line))witnesses.push_back(line);
+    }
     std::size_t t=0,w=0;
-    auto check=[&](unsigned level){
+    auto check=[&]{
         std::ostringstream state;
-        state<<game.tick()<<' '<<level<<' '<<game.player().offsetXFixed()<<' '<<game.player().offsetYFixed()
+        state<<game.tick()<<' '<<game.runStage().level<<' '<<game.player().offsetXFixed()<<' '<<game.player().offsetYFixed()
             <<' '<<game.health()<<' '<<game.randomDrawCount()<<' '<<game.currency()
             <<' '<<game.shops().noControl<<' '<<game.compactShopSpeechLive();
+        if(record){recorded<<state.str()<<'\n';++w;return;}
         if(w>=witnesses.size()||state.str()!=witnesses[w]){
+            if(draws)draws->flush();
+            if(sounds)sounds->flush();
             std::cout<<"REPLAY first divergence at witness "<<w<<" (tape byte "<<t<<"): replay="<<state.str()
                 <<" recorded="<<(w<witnesses.size()?witnesses[w]:std::string("<none>"))<<std::endl;
             std::exit(1);
@@ -247,15 +268,22 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
             "the entry wipe falls 16 per Step");
     };
     entryBorn();
-    for(unsigned level=1;level<=3&&t<tape.size();++level){
+    const unsigned roomsToReplay=worldTwo?6:3;
+    for(unsigned roomIndex=1;roomIndex<=roomsToReplay&&t<tape.size();++roomIndex){
         while(t<tape.size()&&!game.levelResultRequested()&&!game.dead()){
-            check(level);
+            check();
             const auto packed=std::uint8_t(tape[t++]);
             frameStep([&]{game.step(packed);});
             entryStep();
+            require(game.effectsSucceeded()&&game.generationSucceeded(),"replay gameplay step");
         }
         if(game.dead()){
+            if(worldTwo)require(game.runStage().area==2,"world-two death occurs in the catacombs");
             while(t<tape.size()){const auto packed=std::uint8_t(tape[t++]);frameStep([&]{game.step(packed);});}
+            break;
+        }
+        if(worldTwo&&t==tape.size()&&!game.levelResultRequested()){
+            require(game.runStage().area==2,"world-two route reaches the catacombs");
             break;
         }
         bool heart=false;require(game.enterLevelClear(0,heart),"replay Result Create");
@@ -263,17 +291,49 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
         // frame's input, the last gameplay frame's included.
         auto previous=t?downwell::unpackReplayInput(std::uint8_t(tape[t-1])):downwell::Input{};
         while(t<tape.size()&&!game.nextLevelRequested()){
-            check(level);
+            check();
             const auto input=downwell::unpackReplayInput(std::uint8_t(tape[t++]));
             const bool left=input.left&&!previous.left,right=input.right&&!previous.right;previous=input;
             bool fire=input.fire;
             frameStep([&]{require(game.stepLevelClear(fire,left,right,heart,[](auto,unsigned){}),"replay Result Step");});
         }
-        if(level<3&&game.nextLevelRequested()){
-            downwell::Input input;input.fire=true;
-            require(game.prepareNextLevel(input,300),"replay next cavern");
+        if(roomIndex<roomsToReplay&&game.nextLevelRequested()){
+            if(!worldTwo){previous={};previous.fire=true;}
+            require(game.prepareNextLevel(previous,300),"replay next level");
+            if(worldTwo&&roomIndex==3){
+                patterns=downwell::BuilderPatternPack(catacombPatterns.data(),catacombPatterns.size());
+                require(patterns.valid(),"replay catacomb patterns");
+                art=readFile("generated/amiga-catacomb.dwap");
+                require(frames.prepare(art.data(),art.data()+art.size())&&
+                    effects.bind(art.data(),art.size()),"replay catacomb actor frames");
+            }
             live.bind(game,rooms,room,true);
             entryBorn();
+            if(worldTwo&&roomIndex==3){
+                std::cout<<"CATACOMB UPGRADES";
+                for(unsigned id=0;id<=downwell::UpgradeInventory::highestId;++id)
+                    if(game.upgrades().levels[id])std::cout<<' '<<id<<':'<<unsigned(game.upgrades().levels[id]);
+                std::cout<<'\n';
+            }
+            if(worldTwo)std::cout<<"ARRIVAL "<<game.runStage().area<<' '<<game.runStage().level
+                <<' '<<game.tick()<<' '<<game.health()<<' '<<game.randomDrawCount()<<' '<<game.upgrades().count<<'\n';
+        }else if(worldTwo&&roomIndex==roomsToReplay&&game.nextLevelRequested()){
+            require(game.stopBeforeNextArea(),"replay aquifer handoff");
+        }
+    }
+    if(worldTwo){
+        std::ostringstream endpoint;
+        endpoint<<game.runStage().area<<' '<<game.runStage().level<<' '<<game.tick()<<' '
+            <<game.health()<<' '<<game.randomDrawCount()<<' '<<game.currency()<<' '
+            <<game.upgrades().count<<' '<<game.hardMode();
+        if(record){
+            std::ofstream end(base+".end");
+            end<<endpoint.str()<<'\n';
+            require(bool(end),"write world-two endpoint");
+        }else{
+            std::ifstream end(base+".end");
+            std::string expected;
+            require(bool(std::getline(end,expected))&&expected==endpoint.str(),"world-two endpoint matches");
         }
     }
     if(sounds)sounds->flush();
@@ -285,12 +345,12 @@ static void replayWorldOne(const char* roomPath, const char* objectPath, const c
         <<" inputs; tick="<<game.tick()<<" area="<<game.runStage().area<<" level="<<game.runStage().level
         <<" hp="<<game.health()<<" draws="<<game.randomDrawCount()
         <<" terrain-peak="<<nativeTerrainPeak<<" run-peak="<<nativeRunPeak<<" enemy-peak="<<enemyPeak<<" bullet-peak="<<bulletPeak<<" breakable-peak="<<breakablePeak<<" gem-peak="<<gemPeak<<std::endl;
-    require(w==witnesses.size()&&t==tape.size(),"replay consumes the whole route");
+    require((record?bool(recorded):w==witnesses.size())&&t==tape.size(),"replay consumes the whole route");
 }
 
 
 int main(int argc, char** argv) {
-    if(argc<5){std::fprintf(stderr,"usage: %s rooms objects patterns route-base\n",argv[0]);return 2;}
-    replayWorldOne(argv[1],argv[2],argv[3],argv[4]);
+    if(argc!=5&&argc!=6){std::fprintf(stderr,"usage: %s rooms objects patterns route-base [catacomb-patterns]\n",argv[0]);return 2;}
+    replaySlice(argv[1],argv[2],argv[3],argv[4],argc==6?argv[5]:nullptr);
     return 0;
 }

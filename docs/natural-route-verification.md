@@ -75,3 +75,26 @@ The original `scrLevelPat1` VM assembly sets `shopMade=1` and `rightRoomAmt=2`
 when area=1, level=1 and playStyle!=4. Therefore the usual-style shop route starts
 in cavern two rather than forcing a shop into cavern one. Source: local UTMT
 0.9.2.0 export, `Assembly/gml_GlobalScript_scrLevelPat1.asm`, branches 6–11.
+
+## Catacomb routes
+
+`make test-world-two-ownership` builds the two host replays from the seed-2
+entry checkpoint after 330 WELL draws. `world-two` continues the caverns'
+`upgrade-0-18-v196` route with the recorded catacomb inputs. `world-two-hard`
+starts in hard mode and carries Youth, Drone and Laser Sight into 2-1. Both
+tapes clear 2-3, select the final upgrade and stop at the 3-1 handoff. The
+other `UPGRADE_ROUTES` play 780 more updates in 2-1 with their selected
+upgrades. The host gate compares both ownership modes' state, sound requests
+and draw lists and checks the promoted currency against the raster
+composition. Inputs, state witnesses, entry upgrades and endpoints are
+pinned in the [route manifest](../tests/data/world-two/routes.json).
+
+Build the normal Amiga executable with `START_AREA=1` and `COLLISION_OWNER=0`,
+then run `tools/verify-world-two-native.sh` or
+`tools/verify-world-two-native.sh world-two-hard`. The launcher uses the
+host tapes and witnesses under `tmp/world-two-routes`. It boots from the
+menus, drives joystick inputs and checks the handoff on `MACHINE=a1200-4m`.
+The hard replay seeds only the hard-mode unlock and option in its save.
+The launcher prints its private evidence directory with the debugger log
+and the final screenshot. `DOWNWELL_AMIGA_OUT` selects the build to replay
+and `DEBUG_PORT` selects a free localhost port.

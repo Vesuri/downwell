@@ -66,6 +66,10 @@ def main():
     # and no gem seed (as on the host): it ends at the bar's completion sound
     # (READY_MARKER=DOWNWELL_WORLD_ONE_RESULTS_READY).
     base=os.environ.get('DOWNWELL_ROUTE_TAPE','../tmp/world-one-gameplay')
+    # A world-two tape includes the caverns prefix and ends at the aquifer
+    # boundary. Its host replay supplies the full-run witnesses and endpoint.
+    worldTwo=os.environ.get('DOWNWELL_ROUTE_WORLD_TWO')=='1'
+    endpoint=Path(base+'.end').read_text().split() if worldTwo else []
     deathRoute=os.environ.get('DOWNWELL_ROUTE_DEATH')=='1'
     retryRoute=deathRoute and os.environ.get('DOWNWELL_ROUTE_RETRY')=='1'
     retrySamples=-1;retryLive=0
@@ -92,7 +96,7 @@ def main():
         (list(map(int,line.split())) for line in Path(base+'.states').read_text().splitlines())}
     deathSamples=0
     g=Debugger(port,sys.argv[-1])
-    log=Path('../tmp/world-one-native-inputs.log').open('w')
+    log=Path('../tmp/'+('world-two' if worldTwo else 'world-one')+'-native-inputs.log').open('w')
     try:
         def checked(command):
             out=g.cmd(command,timeout=60)
@@ -286,6 +290,7 @@ def main():
         # source-line breakpoint can stop after those loads in optimized code.
         checked("break *'AmigaInput::sample'")
         checked('break downwellWorldOneComplete')
+        if worldTwo: checked('break downwellWorldTwoComplete')
         checked('break downwellGameplayFailed')
         # Optional evidence run: DOWNWELL_CAPTURE_TICK=4494 (with
         # READY_MARKER=DOWNWELL_WORLD_ONE_CAPTURE_READY) checks the route up to
@@ -305,18 +310,32 @@ def main():
         previous=-1
         sceneFrame=0
         oldScene=-1
-        oldLevel=-1
+        oldStage=None
         levelStart=-1
         deadline=time.monotonic()+int(os.environ.get('DOWNWELL_ROUTE_SECONDS','1200'))
         with Input(g,log=lambda r: log.write(str(r)+'\n')) as controls:
-            for frame in range(20000):
+            for frame in range(max(20000,len(tape)+4000)):
                 if time.monotonic()>deadline:
-                    raise TimeoutError('bounded world-one route')
+                    raise TimeoutError('bounded native route')
                 stop=resume()
+                if 'downwellWorldTwoComplete' in stop:
+                    state=checked('printf "END %d %d %u %d %u %u %u %d\\n", $w->run_.stage.area,$w->run_.stage.level,$w->tick_,$w->health_,(unsigned)$w->enemyRandom_.drawCount_,$w->currencyAccount_.currency,$w->run_.upgrades.count,$w->run_.hardMode')
+                    print(state,flush=True)
+                    if state.split()!=['END']+endpoint or endpoint[:3]!=['3','1',str(len(tape))]:
+                        raise RuntimeError('wrong aquifer handoff')
+                    checked('delete breakpoints')
+                    shot('world-two-end')
+                    print('DOWNWELL_WORLD_TWO_READY',flush=True)
+                    Path('.run/gdb-ready.marker').touch()
+                    return
                 if 'downwellWorldOneComplete' in stop:
                     dumpCensus()
                     state=checked('printf "END %d %d %u %d %u\\n", $w->run_.stage.area,$w->run_.stage.level,$w->tick_,$w->health_,(unsigned)$w->enemyRandom_.drawCount_')
                     print(state,flush=True)
+                    if worldTwo:
+                        if not re.search(r'END 2 1 \d+ [1-9]\d* \d+',state):
+                            raise RuntimeError('wrong catacomb entrance')
+                        continue
                     reportMemory()
                     reportLedger()
                     checkSounds()
@@ -340,7 +359,9 @@ def main():
                 scene,tick,area,level,hp,good,resultPending,gardenX=map(int,m.groups())
                 # Runs that end early (a trace or capture tick) never check
                 # sounds; skip the voice table's round trip at every sample.
-                if not traceFrame and shotTick<0: sampleVoices(tick)
+                # World-two sound requests are compared in both host owners.
+                # The native bank gate applies to the world-one repertoire.
+                if not worldTwo and not traceFrame and shotTick<0: sampleVoices(tick)
                 sampleMemory(tick,scene)
                 ledgerScene[0]=f'scene={scene} tick={tick} level={area}-{level}'
                 if scene!=oldScene:
@@ -427,7 +448,8 @@ def main():
                     # The normal renderer retires gameplay before Result Create
                     # in a Draw-only iteration. Compare after that creation,
                     # where the host witness for the same tick is recorded.
-                    if level!=oldLevel: oldLevel=level;levelStart=tick
+                    if (area,level)!=oldStage:
+                        oldStage=(area,level);levelStart=tick
                     # The host witness for a level's first tick is recorded
                     # after next-level creation; native samples input before
                     # scenes.step builds it. Later checks cover those draws.

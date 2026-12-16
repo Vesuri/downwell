@@ -157,8 +157,11 @@ struct LiveSceneWorld {
         // The normal Amiga build's resolver set (DownwellAmiga.cpp).
         port.configureSolidResolver(amigaResolveTerrainSolid, &collision, amigaResolveTerrainSegment,
             amigaResolveTerrainPlayerMask, amigaResolveTerrainWallContacts, amigaResolveTerrainPlatformContact,
-            amigaResolveTerrainCorners);
+            amigaResolveTerrainCorners, amigaResolveTerrainSolidContact);
         port.configureSolidCells(amigaTerrainSolidCells(collision));
+        port.configureTerrainRemoval([](void* context,int,int x,int y){
+            return amigaRemoveTerrainWall(*static_cast<AmigaTerrainIndex*>(context),x,y);
+        },&index);
     }
 };
 

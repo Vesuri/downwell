@@ -1,0 +1,222 @@
+{
+  "world-two": {
+    "prefix": "upgrade-0-18-v196",
+    "endpoint": [
+      3,
+      1,
+      18340,
+      2,
+      447042,
+      1314,
+      6,
+      0
+    ],
+    "entry_upgrades": [
+      5,
+      14,
+      18
+    ],
+    "input_sha256": "7c88d44717230094cc166e4e4fa63b630fb7c6e15a43a182d44fd35534aa4484",
+    "states_sha256": "3739fd15f2a6383fea469e6ee6306f2746fca40ef6ec996287cc0c68a0552d8b"
+  },
+  "upgrade-5-9-v113": {
+    "prefix": "upgrade-5-9-v113",
+    "endpoint": [
+      2,
+      1,
+      9638,
+      3,
+      224478,
+      564,
+      3,
+      0
+    ],
+    "entry_upgrades": [
+      9,
+      14,
+      17
+    ],
+    "input_sha256": "998d5630126f54a47bc779248c6340482163033e16d9a4eea3e937e56eab33a0",
+    "states_sha256": "20ee8c9cc50410fed3be704675040144a0a48e14749390b415cfe6c6ec94faa7"
+  },
+  "upgrade-3-v1": {
+    "prefix": "upgrade-3-v1",
+    "endpoint": [
+      2,
+      1,
+      9560,
+      3,
+      221292,
+      514,
+      3,
+      0
+    ],
+    "entry_upgrades": [
+      3,
+      12,
+      16
+    ],
+    "input_sha256": "0daca1b67cd94233370c6d4a43c0a87f6fa39adf53f4d87f11ab6ce87be5ad08",
+    "states_sha256": "691a533e8ea8145a72926be92463f0cd94bda75da02af3ea23ac2f41f27bff30"
+  },
+  "upgrade-11-v222": {
+    "prefix": "upgrade-11-v222",
+    "endpoint": [
+      2,
+      1,
+      10417,
+      2,
+      345814,
+      1016,
+      3,
+      0
+    ],
+    "entry_upgrades": [
+      5,
+      9,
+      11
+    ],
+    "input_sha256": "72274f8bb87717a63856d576c575149887daec85ee6dfba2ea8a4b2922adfe25",
+    "states_sha256": "9fdca280ca340acacbfabebb0ed7cc84c3171004a91c389701f9306018aae1ad"
+  },
+  "upgrade-8-v166": {
+    "prefix": "upgrade-8-v166",
+    "endpoint": [
+      2,
+      1,
+      9441,
+      3,
+      271355,
+      666,
+      3,
+      0
+    ],
+    "entry_upgrades": [
+      5,
+      8,
+      16
+    ],
+    "input_sha256": "9f7d55ccd319bea21ac87896d3fec661215292c5aa89f3ce2abd5ed1c5a84087",
+    "states_sha256": "49f380985d4325a891d0fb3d6e1cfe272214d50e646b1b6da8eb93e808d27fde"
+  },
+  "upgrade-15-v40": {
+    "prefix": "upgrade-15-v40",
+    "endpoint": [
+      2,
+      1,
+      10559,
+      1,
+      254100,
+      478,
+      3,
+      0
+    ],
+    "entry_upgrades": [
+      6,
+      15,
+      22
+    ],
+    "input_sha256": "e16052bbe4000990706f9247c156c50138614d14780286426bf69a55b8534003",
+    "states_sha256": "b46d3b22c88c175ecbf771efc75393c5f6d85797e28557c41eaa1eda75c646d8"
+  },
+  "upgrade-1-v44-shot": {
+    "prefix": "upgrade-1-v44-shot",
+    "endpoint": [
+      2,
+      1,
+      11248,
+      3,
+      253307,
+      662,
+      3,
+      0
+    ],
+    "entry_upgrades": [
+      11,
+      13,
+      14
+    ],
+    "input_sha256": "cfcbab45334ee2eeaa3876a78f3da8f4fe6f83dd2c3a7e366991aac4656f944d",
+    "states_sha256": "23bec7997d9c9f04d677e01fe08a006e23a32b941315dceaf55ff408a2cc58fc"
+  },
+  "upgrade-17-v1": {
+    "prefix": "upgrade-17-v1",
+    "endpoint": [
+      2,
+      1,
+      9560,
+      3,
+      221292,
+      514,
+      3,
+      0
+    ],
+    "entry_upgrades": [
+      3,
+      12,
+      16
+    ],
+    "input_sha256": "0daca1b67cd94233370c6d4a43c0a87f6fa39adf53f4d87f11ab6ce87be5ad08",
+    "states_sha256": "691a533e8ea8145a72926be92463f0cd94bda75da02af3ea23ac2f41f27bff30"
+  },
+  "upgrade-22-v1": {
+    "prefix": "upgrade-22-v1",
+    "endpoint": [
+      2,
+      1,
+      9560,
+      3,
+      221292,
+      514,
+      3,
+      0
+    ],
+    "entry_upgrades": [
+      3,
+      12,
+      16
+    ],
+    "input_sha256": "0daca1b67cd94233370c6d4a43c0a87f6fa39adf53f4d87f11ab6ce87be5ad08",
+    "states_sha256": "691a533e8ea8145a72926be92463f0cd94bda75da02af3ea23ac2f41f27bff30"
+  },
+  "upgrade-12-v32": {
+    "prefix": "upgrade-12-v32",
+    "endpoint": [
+      2,
+      1,
+      9316,
+      3,
+      253360,
+      1134,
+      3,
+      0
+    ],
+    "entry_upgrades": [
+      7,
+      11,
+      16
+    ],
+    "input_sha256": "ec1118a7d9cfffd7b98b85cb3183a0218b686bae467b7e4b637faa10768dc640",
+    "states_sha256": "27c5eb6e10169d7c83e3613b792402d0412f86f20d69145ee7f49dbf51f6a3c6"
+  },
+  "world-two-hard": {
+    "prefix": null,
+    "endpoint": [
+      3,
+      1,
+      16758,
+      1,
+      366566,
+      960,
+      6,
+      1
+    ],
+    "entry_upgrades": [
+      6,
+      9,
+      12
+    ],
+    "input_sha256": "6ff03fa50d785f668e37a7da6c772d8836980e3ae6ab9207e54e2d5dff5d9b24",
+    "states_sha256": "cbf206f305eaa630c39fc0252b9cf79aaeb719034e5accaaaa8cde3fb33c5cde"
+  }
+}

@@ -499,14 +499,11 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
             downwellPlayfieldX + x - worldViewX, y - worldViewY, 0)) ready = false;
     });
 #ifndef DOWNWELL_REPLAY_VERIFY
-    // enmSkeleton (C1.4, depth 14000) lies behind the gems (10000): without
-    // a collision owner, draw the deeper-than-gem enemies first, oldest
-    // layer entry last as below.
-    if(!port.hasRoomActorDraw())for(unsigned index=port.enemyCount();index-->0;){
+    // Compact enmSkeleton (depth 14000) lies behind the gems and room effects.
+    if(port.runStage().area==2)for(unsigned index=port.enemyCount();index-->0;){
         const auto& enemy=port.enemyAt(index);
         if(!enemy.active||!enemy.awake||downwell::enemyDrawDepth(enemy.objectId)<=10000)continue;
-        if(!append(enemy.spriteId,enemy.drawFrame(),downwellPlayfieldX+80+enemy.x-port.cameraSteadyOffsetX(),
-                playerStartY+enemy.y-port.cameraOffsetY(),enemy.facing<0))ready=false;
+        if(!appendEnemy(enemy))ready=false;
     }
     for (unsigned index = 0; !compositeCurrency && index < port.gemSlotEnd(); ++index) {
         // Direct Draw depth 10000 precedes bullet 0 and player -50000.
@@ -690,12 +687,31 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
             }
             return true;
         };
+    // Compact bulletEnmBone 269 shares the shots' depth 0.
+    const auto drawCompactBones=[&](){
+#ifndef DOWNWELL_REPLAY_VERIFY
+        unsigned end;const auto* bones=port.compactBones(end);
+        for(unsigned index=end;index-->0;){
+            const auto& bone=bones[index];
+            if(bone.live&&!append(460,UWORD(bone.shot.frame()),downwellPlayfieldX+80+bone.shot.x-port.cameraSteadyOffsetX(),
+                    playerStartY+bone.shot.y-port.cameraOffsetY(),0))return false;
+        }
+#endif
+        return true;
+    };
     if(port.hasRoomActorDraw()) {
         DW_PROFILE_SCOPE(profileActorLayerWalk);
         downwell::RunnerImageValue foregroundDepth;foregroundDepth.assign(downwell::MotionBinary64::fromInteger(-1000));
         downwell::RunnerImageValue blastDepth;blastDepth.assign(downwell::MotionBinary64::fromInteger(-80000));
+        downwell::RunnerImageValue shotDepth;
+        unsigned compactBoneEnd;port.compactBones(compactBoneEnd);
+        bool bonesPending=compactBoneEnd!=0;
         if(!port.visitRoomActorsReadOnly([&](GameplayWorld::DrawActor kind,downwell::InstanceHandle key,downwell::RunnerImageValue depth){
             DW_PROFILE_SCOPE(profileActorPreparation);
+            if(bonesPending&&downwell::RunnerSpatialSplit::less(depth,shotDepth)){
+                bonesPending=false;
+                if(!drawCompactBones())return false;
+            }
             if(downwell::RunnerSpatialSplit::less(depth,foregroundDepth)&&!drawForeground())return false;
             if(downwell::RunnerSpatialSplit::less(depth,blastDepth)&&!drawBlasts())return false;
             if(kind==GameplayWorld::DrawActor::player)return port.findPlayer(key)&&drawPlayer();
@@ -801,7 +817,8 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
 #ifndef DOWNWELL_REPLAY_VERIFY
                 const auto* enemy=port.resolveEnemyLifetime(key);
                 if(!enemy)return false;
-                if(!enemy->active||!enemy->awake)return true;
+                if(!enemy->active||!enemy->awake||
+                   (port.runStage().area==2&&downwell::enemyDrawDepth(enemy->objectId)>10000))return true;
                 return appendEnemy(*enemy);
 #else
                 return true;
@@ -959,7 +976,7 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
             failedSprite=failedFrame=0;
             return append(effect.spriteId,frame,downwellPlayfieldX+x-worldViewX,y-worldViewY,0);
         }))return false;
-        if(!drawBlasts())ready=false;
+        if((bonesPending&&!drawCompactBones())||!drawBlasts())ready=false;
     } else {
         // Without a collision owner the world-1 room actors follow the
         // runner's layer order directly: bullets (depth 0), the foreground
@@ -978,13 +995,7 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
                 ready = false;
         }
 #ifndef DOWNWELL_REPLAY_VERIFY
-        // bulletEnmBone 269 (C1.4) shares the shots' depth 0, newest first.
-        {unsigned end;const auto* bones=port.compactBones(end);
-        for(unsigned index=end;index-->0;){
-            const auto& bone=bones[index];
-            if(bone.live&&!append(460,UWORD(bone.shot.frame()),downwellPlayfieldX+80+bone.shot.x-port.cameraSteadyOffsetX(),
-                    playerStartY+bone.shot.y-port.cameraOffsetY(),0))ready=false;
-        }}
+        if(!drawCompactBones())ready=false;
         unsigned char order[GameplayWorld::enemyCapacity];unsigned drawn=0;
         const auto later=[&](unsigned a,unsigned b){
             const auto& x=port.enemyAt(a);const auto& y=port.enemyAt(b);

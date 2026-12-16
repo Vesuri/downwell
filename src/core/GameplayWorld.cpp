@@ -156,6 +156,7 @@ downwell::ResultsDestination GameplayWorld::restartFromResults(
     const auto actorEndStep=registeredActorEndStep_;void* const actorEndStepContext=registeredActorEndStepContext_;
     const bool actorEndStepOwnsOrdinary=registeredOrdinaryEndStep_;
     const auto roomAlarms=roomAlarms_;void* const roomAlarmsContext=roomAlarmsContext_;
+    const bool roomAlarmsOrderScenery=roomAlarmsOrderScenery_;
     const auto resultRoomAlarms=resultRoomAlarms_;void* const resultRoomAlarmsContext=resultRoomAlarmsContext_;
     void* const roomAnimationContext=roomAnimationContext_;
     const auto roomActorDraw=roomActorDraw_;
@@ -249,7 +250,7 @@ downwell::ResultsDestination GameplayWorld::restartFromResults(
     configurePhaseBoundary(phaseBoundary,phaseBoundaryContext);
     configureRoomAnimation(roomAnimation,roomAnimationContext);
     configureRegisteredActorEndStep(actorEndStep,actorEndStepContext,actorEndStepOwnsOrdinary);
-    configureRoomAlarms(roomAlarms,roomAlarmsContext);
+    configureRoomAlarms(roomAlarms,roomAlarmsContext,roomAlarmsOrderScenery);
     configureResultRoomAlarms(resultRoomAlarms,resultRoomAlarmsContext);
     configureRoomActorDraw(roomActorDraw,roomActorDrawContext,roomActorReadOnlyDraw);
     configureEnemyStepOrder(enemyOrderCapture,enemyOrderContext,enemyOrderRevision);
@@ -1650,11 +1651,11 @@ void GameplayWorld::advanceEnemyAlarms()
     advanceCompactControllerAlarm();
     advanceCompactHudAlarms();
     if(roomAlarms_){
+        const bool sceneryOrdered=orderedSceneryAlarmColumns()!=0;
         if(!roomAlarms_(roomAlarmsContext_)){run_.effectsSucceeded=false;return;}
-        // Compact fxTimeChange 211, fxTimeShard 238, gemChunk 293 and debris
-        // 370 follow the room's objects at every index. Their alarm events
-        // draw no RNG, so dispatching them after the room's later indices
-        // preserves the stream.
+        // Compact time effects and corpses draw no RNG. In the catacombs
+        // the room walk interleaves scenery by index: gemChunk draws RNG
+        // before the next column's skeleton and flier events.
         if(timeStop_.changes.size()||timeStop_.shards.size()){
             const auto changePhase=timeStop_.changes.beginPhase();
             const auto shardPhase=timeStop_.shards.beginPhase();
@@ -1663,7 +1664,7 @@ void GameplayWorld::advanceEnemyAlarms()
         // Compact objDeadBody 263 (Alarms 0-3) likewise draws no RNG.
         if(compactCorpses_.size())
             for(unsigned alarm=0;alarm<4;++alarm)if(!advanceCompactCorpseAlarm(alarm))return;
-        if(scenery_.gemChunkEnd||scenery_.trapEnd||compactDebris_.size())
+        if(!sceneryOrdered&&(scenery_.gemChunkEnd||scenery_.trapEnd||compactDebris_.size()))
             for(unsigned alarm=0;alarm<3;++alarm)if(!advanceCompactSceneryAlarm(alarm))return;
         return;
     }
@@ -1672,7 +1673,7 @@ void GameplayWorld::advanceEnemyAlarms()
     // Object order within each index: boxes 92, enemies 111-119, then the
     // compact gemChunk 293 and breakablesDebris 370, with fxTimeChange 211
     // and fxTimeShard 238 then objDeadBody 263 between the enemies and the
-    // scenery. Only corpses have an Alarm 3.
+    // scenery. Corpses, skeletons and wander skulls have an Alarm 3.
     const bool timeEffects=timeStop_.changes.size()||timeStop_.shards.size();
     const auto changePhase=timeStop_.changes.beginPhase();
     const auto shardPhase=timeStop_.shards.beginPhase();

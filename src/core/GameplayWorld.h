@@ -1733,13 +1733,18 @@ public:
     // alarm index below AlarmBank::count.
     bool advanceEnemyAlarm(EnemyState& enemy,unsigned alarm);
     // advanceEnemyRoomAlarm for each roster entry with the alarm's event, in
-    // order, for Alarm 0 or 1. Each record resolves once; one whose counter
+    // order. Each record resolves once; one whose counter
     // is negative, or that is inactive or marked, changes nothing and is
     // skipped. Eligible(shared) is the caller's capture filter; Valid() runs
     // after each dispatched event, as the captured walk checks its owner.
     template<class Entry,class Eligible,class Valid>
     bool advanceRosterEnemyAlarm(const Entry* entries,unsigned count,unsigned alarm,unsigned base,
                                  Eligible eligible,Valid valid){
+        constexpr int EnemyState::* counters[] = {
+            &EnemyState::alarm0, &EnemyState::alarm1, &EnemyState::alarm2, &EnemyState::alarm3
+        };
+        if(alarm>=4)return run_.effectsSucceeded=false;
+        const auto counter=counters[alarm];
         const unsigned bit=1u<<alarm;
         for(unsigned e=0;e<count;++e){
             const auto& entry=entries[e];
@@ -1747,13 +1752,20 @@ public:
             const downwell::InstanceHandle local{entry.handle.slot-base,entry.handle.generation};
             auto* record=const_cast<EnemyState*>(resolveEnemyLifetime(local));
             if(!run_.effectsSucceeded||!record)return run_.effectsSucceeded=false;
-            if((alarm?record->alarm1:record->alarm0)<0||!record->active||record->destroyRequested)continue;
+            if(record->*counter<0||!record->active||record->destroyRequested)continue;
             if(!advanceEnemyAlarm(*record,alarm)||!valid())return false;
         }
         return true;
     }
     bool advanceBoxRoomAlarm(downwell::InstanceHandle key,unsigned alarm);
-    void configureRoomAlarms(bool (*callback)(void*),void* context){roomAlarms_=callback;roomAlarmsContext_=context;}
+    bool advanceCompactSceneryAlarm(unsigned alarm);
+    unsigned orderedSceneryAlarmColumns()const{
+        return roomAlarmsOrderScenery_&&run_.stage.area==2&&
+            (scenery_.gemChunkEnd||scenery_.trapEnd||compactDebris_.size())?7u:0u;
+    }
+    void configureRoomAlarms(bool (*callback)(void*),void* context,bool orderScenery=false){
+        roomAlarms_=callback;roomAlarmsContext_=context;roomAlarmsOrderScenery_=orderScenery;
+    }
     using ResultAlarmEmit=bool (*)(void*,downwell::LevelClearSelection::Effect,unsigned);
     void configureResultRoomAlarms(bool (*callback)(void*,ResultAlarmEmit,void*),void* context){
         resultRoomAlarms_=callback;resultRoomAlarmsContext_=context;
@@ -2970,6 +2982,7 @@ private:
     downwell::ScriptEffectRuntimeBinding debrisBinding_;
     bool (*debrisAlarm_)(void*,downwell::GameplayDebrisInstances&,downwell::InstanceHandle,unsigned)=nullptr;
     bool (*roomAlarms_)(void*)=nullptr;
+    bool roomAlarmsOrderScenery_=false;
     bool (*resultRoomAlarms_)(void*,ResultAlarmEmit,void*)=nullptr;
     void* resultRoomAlarmsContext_=nullptr;
     void* roomAlarmsContext_=nullptr;
@@ -3551,7 +3564,6 @@ private:
     bool resetCompactTimeStop();
     bool resetCompactScenery();
     bool createCompactScenery(const downwell::DeferredCreateInstance& command);
-    bool advanceCompactSceneryAlarm(unsigned alarm);
     bool advanceCompactSceneryAnimation();
     bool stepCompactBox(unsigned index);
     bool stepCompactScenery();

@@ -92,9 +92,6 @@ Numbered as they are filed; keep the numbers as they close.
 
 `START_AREA=2` (debug build flag) begins every new run at 2-1.
 
-9. **C1.9 Routes:** a host route through world 2 (`world-two`, beside
-   `world-one`), its native replay and ownership comparison, hard mode
-   and the upgrade routes carried into world 2.
 10. **C2 Sound effects** for every new family, within the Paula bank's
     budget ([Amiga sound effects](amiga-audio.md)).
 11. **C3 Performance:** the world-two census on the target under section
