@@ -92,9 +92,6 @@ Numbered as they are filed; keep the numbers as they close.
 
 `START_AREA=2` (debug build flag) begins every new run at 2-1.
 
-8. **C1.8 The rest of the run in area 2:** the clear and upgrade screens
-   between 2-1 and 2-3, death, results and Retry from area 2, the records
-   and hard mode there.
 9. **C1.9 Routes:** a host route through world 2 (`world-two`, beside
    `world-one`), its native replay and ownership comparison, hard mode
    and the upgrade routes carried into world 2.

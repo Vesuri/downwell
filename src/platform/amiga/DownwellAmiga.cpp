@@ -699,10 +699,10 @@ static void flushSave(AmigaPlatform& platform) {
         savedState = saveState; saveOnDisk = true;
     }
 }
-// saveStats / comboDone: lifetime gems, best run gems and best combo live in
-// the run; checkAreaLevel's furthest stage is recorded at the end of a run.
-// checkAreaLevel records the furthest level as each level starts, so a quit
-// mid-level keeps it too.
+// saveStats and comboDone update lifetime gems, best run gems and best combo.
+// checkAreaLevel encodes the furthest stage at run end, with 100 added in
+// hard mode. The port also syncs these records when quitting, so a mid-level
+// quit preserves the furthest stage reached.
 template<class Port> static void syncRunRecords(const Port& port) {
     const auto records = port.runRecords();
     saveState.totalGems = records.lifetimeGems;
@@ -2269,7 +2269,7 @@ __attribute__((noinline)) static int runDownwell(void) {
     static_assert(DOWNWELL_PATTERNS_BANK_BYTES<=DOWNWELL_PATTERNS_BANK_BUDGET&&
         DOWNWELL_CATACOMBPATTERNS_BANK_BYTES<=DOWNWELL_CATACOMBPATTERNS_BANK_BUDGET,
         "Builder pattern residency budget");
-    // The area a new run's first room belongs to (stage 0 until it loads).
+    // Front-end restarts can still be at stage 0 when requesting assets.
 #ifdef DOWNWELL_START_AREA
     constexpr int firstRunArea=DOWNWELL_START_AREA;
 #else
@@ -3721,12 +3721,20 @@ __attribute__((noinline)) static int runDownwell(void) {
                     // Free the front end's (or a results screen's) sounds before
                     // the cavern atlas; the run bank follows the atlas.
                     soundBanks.scene(downwell::AmigaSoundBanks::none);
+                    // Retry already advanced to 1-1. A run returning through
+                    // the front end still has stage 0. Both need the chosen
+                    // style, mode and starting area before room admission.
+                    if (newRunWorldPending && port.tick() == 0) {
+                        port.confirmFirstStage();
+                        if ((firstRunArea != 1 && !port.startRunAtArea(firstRunArea)) ||
+                            !port.beginRun(scenes.playStyle(), scenes.hardMode())) {
+                            exitCode=downwellGameplayFailed(__LINE__);break;
+                        }
+                    }
                     if(!prepareInitialGameplay()){exitCode=downwellGameplayFailed(__LINE__);break;}
 #ifdef DOWNWELL_START_AREA
-                    // Debug START_AREA: discard the first boot's 1-1 as Retry
-                    // does, once it has loaded and before any art loads, then
-                    // take the requested area's patterns; the run begins there
-                    // with that area's banks.
+                    // Replace the initial checkpoint before loading art.
+                    // The new-run path above handles subsequent restarts.
                     static bool startAreaApplied = false;
                     if (!startAreaApplied && !newRunWorldPending &&
                         port.runStage().area == 1 && port.runStage().level == 1) {
@@ -3785,8 +3793,6 @@ __attribute__((noinline)) static int runDownwell(void) {
                     // W1.10: a new run takes style select's style and mode
                     // (objPlayer_n Create's styleUpdate at 1-1). The first
                     // boot's builder checkpoint was taken before the choice.
-                    // A results restart is still at stage 0 here; it begins
-                    // the run below, before the builder reads the mode.
                     if (freshlyLoadedRoom && !newRunWorldPending && port.runStage().level <= 1) {
                         if (!port.beginRun(scenes.playStyle(), scenes.hardMode())) {
                             exitCode=downwellGameplayFailed(__LINE__);break;
@@ -3798,13 +3804,6 @@ __attribute__((noinline)) static int runDownwell(void) {
                         amigaBuildTerrainIndex(emptyTerrain, terrainIndex);
                         terrainTiles.clear();
                         terrainCollision.fragmentCount = 0;
-                        // A results restart (stage 0) begins its run at 1-1;
-                        // a next-level entry keeps the run.
-                        const bool runRestart = port.runStage().area == 0;
-                        port.confirmFirstStage();
-                        if (runRestart && !port.beginRun(scenes.playStyle(), scenes.hardMode())) {
-                            exitCode=downwellGameplayFailed(__LINE__);break;
-                        }
                         unsigned style=scenes.playStyle();
                         if (!liveGeneration.loadRoomWithStartField(port,rooms,mainRoom,&roomTerrainPlan,&roomTerrainBackend,
                             [](AmigaPortRuntime& world,AmigaAreaOneTerrainBuilder& builder,
