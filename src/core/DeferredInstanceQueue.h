@@ -48,6 +48,13 @@ struct DeferredCreateInstance {
     std::int32_t integerMoveSpeed = 0;
     std::int32_t motionState = 0;
     std::int32_t auxiliaryState = 0;
+    // scrBuilder's side-room wall override, applied after objWall_n Create.
+    void setSideRoomWall(int mask) {
+        auxiliaryState = mask;
+        integerImageIndex = 15;
+        imageIndex = 15.0F;
+    }
+    int sideRoomWallMask() const { return objectId == 60 ? auxiliaryState : 0; }
     // Object 92 has no enemy motion auxiliary state. Carry selected Create
     // values without enlarging every generated wall command.
     void setBoxCreate(unsigned sound,unsigned gems){auxiliaryState=static_cast<std::int32_t>(sound|(gems<<16));}

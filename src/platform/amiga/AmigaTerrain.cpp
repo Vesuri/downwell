@@ -14,7 +14,7 @@ void AmigaTerrainTiles::clear() {
 
 bool AmigaTerrainTiles::append(const downwell::DeferredCreateInstance& command) {
     DW_GENERATION_SCOPE(profileGeneratedTiles);
-    if (command.objectId != 92 && command.objectId != 93) return true;
+    if (command.objectId != 92 && command.objectId != 93 && !command.sideRoomWallMask()) return true;
     return appendCreatedTile(command.objectId,command.x,command.y,
         command.objectId==93?23:command.integerImageIndex);
 }
@@ -124,7 +124,8 @@ bool AmigaAreaOneTerrainBuilder::collect(
         output.grounded = command.grounded;
         output.active = command.active;
     }
-    const int spriteId = decorationSprite(command.objectId);
+    const int spriteId = command.objectId == 285 && context.builder_.area() == 2
+        ? 493 : decorationSprite(command.objectId);
     if (spriteId >= 0 && context.decorations_ != 0) {
         if (context.decorationCount_ >= context.decorationCapacity_) {
             context.failed_ = true;
@@ -389,6 +390,7 @@ bool amigaBuildTerrainIndex(const AmigaTerrainCollisionContext& context,
         // Empty-world entry has no candidates to reconstruct. Reset the two
         // owners directly; room Creates will publish their candidates later.
         index.extraContacts.clear();
+        index.sideRoomWallCount = 0;
         index.wallContactsComplete=true;
         index.mutableWallOccupancy=true;
         for(auto& cell:index.cells)cell=0;
@@ -401,6 +403,7 @@ bool amigaBuildTerrainIndex(const AmigaTerrainCollisionContext& context,
 bool amigaReconstructTerrainIndex(const AmigaTerrainCollisionContext& context,
                            AmigaTerrainIndex& index) {
     index.extraContacts.clear();
+    index.sideRoomWallCount = 0;
     // Reconstructed pattern occupancy is not evidence of actual Create events.
     index.wallContactsComplete = context.fragmentCount==0;
     index.mutableWallOccupancy = context.fragmentCount==0 && !(context.rooms && context.room);
@@ -495,6 +498,8 @@ bool amigaResolveTerrainWallContacts(void* opaque,const downwell::ContactBounds&
             if(count>=limit)return true;
         }
     }
+    for(unsigned i=0;i<index.sideRoomWallCount;++i)
+        if(downwell::contactBoundsOverlap(query,index.sideRoomWalls[i].bounds())&&++count>=limit)return true;
     if(!index.extraContacts.size())return true;
     bool full=false;
     return index.extraContacts.visit(query,active,[&](){full=++count>=limit;return !full;})||full;
@@ -504,8 +509,13 @@ unsigned amigaTerrainContacts(const AmigaTerrainIndex& index, int objectId, int 
     unsigned cell;
     if (!contactCell(x, y, cell)) return 0;
     const unsigned flags = index.cells[cell];
-    return index.extraContacts.count(objectId, x, y) +
-        (objectId == 60 ? flags / wallContactUnit : objectId == 92 ? (flags & breakableCell) != 0 : 0);
+    unsigned count = index.extraContacts.count(objectId, x, y);
+    if(objectId==60){
+        count+=flags/wallContactUnit;
+        for(unsigned i=0;i<index.sideRoomWallCount;++i)
+            count+=index.sideRoomWalls[i].x==x&&index.sideRoomWalls[i].y==y;
+    }else if(objectId==92)count+=(flags&breakableCell)!=0;
+    return count;
 }
 
 bool amigaResolveTerrainPlatformContact(void* opaque,const downwell::ContactBounds& query,bool& hit){
@@ -567,12 +577,14 @@ bool amigaResolveTerrainSolidContact(void* opaque,const downwell::ContactBounds&
                active(92,AmigaTerrainIndex::minX+column*16,row*16)){hit=true;return true;}
         }
     }
+    for(unsigned i=0;i<index.sideRoomWallCount;++i)
+        if(downwell::contactBoundsOverlap(query,index.sideRoomWalls[i].bounds())){hit=true;return true;}
     if(!index.extraContacts.size())return true;
     return index.extraContacts.visit(query,active,[&](){hit=true;return false;})||hit;
 }
 
 unsigned amigaTerrainContactCount(const AmigaTerrainIndex& index) {
-    unsigned count = index.extraContacts.size();
+    unsigned count = index.extraContacts.size() + index.sideRoomWallCount;
     for (unsigned flags : index.cells) count += flags / wallContactUnit + ((flags & breakableCell) != 0);
     return count;
 }
@@ -599,6 +611,25 @@ bool amigaAddTerrainObject(AmigaTerrainIndex& index, int objectId, int x, int y,
     }
     DW_GENERATION_SCOPE(profileGeneratedLanding);
     index.nextLanding.insert(cell%AmigaTerrainIndex::columns,cell/AmigaTerrainIndex::columns);
+    return true;
+}
+
+bool amigaAddSideRoomWall(AmigaTerrainIndex& index,int x,int y,int mask){
+    unsigned anchor,first,last;
+    if((mask!=594&&mask!=595)||!contactCell(x,y,anchor)||
+       index.sideRoomWallCount==sizeof index.sideRoomWalls/sizeof index.sideRoomWalls[0])return false;
+    const AmigaTerrainIndex::SideRoomWall wall{x,y,mask};
+    const auto box=wall.bounds();
+    if(!contactCell(x,box.top+8,first)||!contactCell(box.right-8,box.bottom-8,last))return false;
+    // The wide mask fills aligned occupancy cells for player motion and
+    // landings. The single wall record supplies contact multiplicity.
+    const unsigned column=first%AmigaTerrainIndex::columns;
+    for(unsigned row=first/AmigaTerrainIndex::columns;row<=last/AmigaTerrainIndex::columns;++row)
+        for(unsigned c=column;c<=last%AmigaTerrainIndex::columns;++c){
+            index.cells[row*AmigaTerrainIndex::columns+c]|=solidCell|landingCell;
+            index.nextLanding.insert(c,row);
+        }
+    index.sideRoomWalls[index.sideRoomWallCount++]=wall;
     return true;
 }
 
@@ -706,7 +737,11 @@ bool amigaRemoveTerrainWall(AmigaTerrainIndex& index, int x, int y) {
     if (!(flags & wallContactMask)) return false;
     flags -= wallContactUnit;
     if (flags & wallContactMask) return true;
-    flags &= ~(solidCell | wallCell | roomWallCell);
+    flags &= ~(wallCell | roomWallCell);
+    const downwell::ContactBounds point{x,x+1,y,y+1};
+    for(unsigned i=0;i<index.sideRoomWallCount;++i)
+        if(downwell::contactBoundsOverlap(point,index.sideRoomWalls[i].bounds()))return true;
+    flags &= ~solidCell;
     if (!(flags & platformCell)) flags &= ~landingCell;
     if (!(flags & (landingCell | breakableCell)))
         index.nextLanding.remove(cell%AmigaTerrainIndex::columns,cell/AmigaTerrainIndex::columns);

@@ -260,6 +260,27 @@ speed increments and the existing compact collision bounds. Amiga gas circles
 quantize radii to sixteenths of a pixel. Moving splash effects use the same
 four planar angle pages as the cavern's red splash.
 
+## Shops and side rooms
+
+`scrBuilder` chooses `partShopR` by `irandom(partShopR[100])` and holds
+`reverseBuild` at zero for a shop. The seven `partRight` patterns use the
+ordinary mirror choice. The three shop patterns each create a sign 285,
+a counter 277 and a side-camera locker 62. The sign resource uses sprite
+493, frame zero. The counter's Create selects stock and farewell on the
+builder's WELL stream. `ShopInventory` adds 200 to each base price in
+area 2, doubles in hard mode, then applies the style and membership
+discounts in source order. `shopKeeper` uses the same pose, reaction and
+blink events as in the cavern. Its extra Draw sprite 725 is gated to
+area 3 in the VM.
+
+The `{` and `}` markers in `partRight` and `partShopR` make `objWall_n`
+at x=336 or x=-16, according to the marker's room half. Both publish tile
+frame 15. Masks 594 and 595 are 176×48 rectangles with origins (8,40)
+and (8,8). The native terrain index covers each rectangle with aligned
+occupancy cells while counting it as one wall for instance-contact queries.
+Only the wall at the origin contributes the frame-15 artwork. The painter
+draws the shop sign as a static decoration from the catacomb art bank.
+
 ## Actor integration findings
 
 The next actor is not just another entry in `EnemyCreateProfile`: that table's

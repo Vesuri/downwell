@@ -92,9 +92,6 @@ Numbered as they are filed; keep the numbers as they close.
 
 `START_AREA=2` (debug build flag) begins every new run at 2-1.
 
-7. **C1.7 Area 2's shops and side rooms:** the `partShopR` patterns, the
-   area's stock and prices, the keeper's presentation and the side rooms
-   reached from the catacombs.
 8. **C1.8 The rest of the run in area 2:** the clear and upgrade screens
    between 2-1 and 2-3, death, results and Retry from area 2, the records
    and hard mode there.

@@ -500,7 +500,7 @@ bool AreaOneBuilder::emitCatacombText(const std::uint8_t* text, std::uint32_t le
             });
         },
         [&](char symbol, int x, int y) {
-            return emitCatacombCommon(symbol, x, y, reversed, random, emit, context, terrainCommand);
+            return emitCatacombCommon(symbol, x, y, random, emit, context, terrainCommand);
         },
         [&](int x, int y) {
             terrainCommand.objectId = 60; terrainCommand.x = x; terrainCommand.y = y;
@@ -518,7 +518,7 @@ bool AreaOneBuilder::emitCatacombText(const std::uint8_t* text, std::uint32_t le
 
 // scrBuilder's common switch as the catacombs reach it: the same Create
 // commands as area 1's emitPatternMode, without builderCavern's draws.
-bool AreaOneBuilder::emitCatacombCommon(char symbol, int x, int y, bool reversed,
+bool AreaOneBuilder::emitCatacombCommon(char symbol, int x, int y,
     GameMakerRandom& random, EmitFunction emit, void* context,
     DeferredCreateInstance& terrainCommand) {
     auto terrain = [&](int object, int cx) {
@@ -547,9 +547,12 @@ bool AreaOneBuilder::emitCatacombCommon(char symbol, int x, int y, bool reversed
         // choose(0,0,0,1), then the singleton choose(Crate): no Crate family yet.
         if (random.chooseIndexSmall(4) == 3) { random.chooseIndexSmall(1); ++deferredCreates_; }
         return true;
-    case '{': case '}':
+    case '{': case '}': {
+        DeferredCreateInstance boundary{60, x < 240 ? -16 : 336, y};
+        boundary.setSideRoomWall(symbol == '{' ? 594 : 595);
         ++specialObjectsGenerated_;
-        return terrain(60, reversed ? 16 : 464);
+        return emit != nullptr && emit(context, boundary);
+    }
     case 'W': case 'N':
         ++deferredCreates_; // objWaterTop_n, npcTest: not in the catacombs.
         return true;

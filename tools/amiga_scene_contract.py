@@ -24,7 +24,7 @@ GAME_IDS = frozenset({
     *(base + ident for base in (0, 62000, 63000) for ident in (242, 244, 245)),
     # C1.6 catacomb spawner poses, corpses and the skull's two effects.
     *(base + ident for base in (0, 62000) for ident in (192, 194, 195, 203, 229, 230, 231, 232, 233, 236)),
-    119, 705,
+    119, 705, 493,
     0, 1, 3, 12, 15, 27, 31, 37, 51, 76, 84, 85, 91, 92, 96, 101, 102,
     115, 116, 117, 127, 133, 134, 139, 143, 147, 149, 150, 151, 152,
     153, 154, 157, 162, 163, 164, 166, 168, 170, 172, 173, 175, 176,
@@ -222,7 +222,7 @@ BANK_BUDGETS.update({'game': 518 * 1024, 'game-planes': 205 * 1024})
 # the cavern roots with area two's wall tile 74 for sprTile1 51 and
 # breakablesDebris' sprDebrisWood 116 for sprDebrisRock 115. Area two's own
 # families add their art with their items (C1.2-C1.6).
-CATACOMB_ROOTS = (CAVERN_ROOTS - {51, 115}) | {74, 116} | {573, 574, 575, 580, 581} | {242, 244, 245} | \
+CATACOMB_ROOTS = (CAVERN_ROOTS - {51, 115}) | {74, 116, 493} | {573, 574, 575, 580, 581} | {242, 244, 245} | \
     {205, 206, 207, 208, 460} | {119, 192, 194, 195, 203, 229, 230, 231, 232, 233, 236, 705}
 CATACOMB_IDS = frozenset(
     {root + offset for root in CATACOMB_ROOTS for offset in (0, 62000, 63000)} |

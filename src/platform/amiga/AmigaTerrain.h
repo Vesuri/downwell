@@ -168,6 +168,13 @@ struct AmigaTerrainCollisionContext {
 
 struct AmigaTerrainIndex {
     enum { columns = 128, rows = 512, minX = -512, wallAppearanceFlags = 24 };
+    struct SideRoomWall {
+        int x, y, mask;
+        downwell::ContactBounds bounds() const {
+            const int top = y - (mask == 594 ? 40 : 8);
+            return {x - 8, x + 168, top, top + 48};
+        }
+    };
     // Occupancy flags in bits 0-5. Bits 6-7 count coincident wall (60)
     // Creates up to three; the breakable flag stands for the first box (92).
     unsigned char cells[columns * rows];
@@ -175,6 +182,8 @@ struct AmigaTerrainIndex {
     // Contacts a cell cannot count: further coincident walls and boxes, boxes
     // without a breakable flag, and every object 293.
     downwell::TerrainWallContacts<256> extraContacts;
+    SideRoomWall sideRoomWalls[8]; // two walls per side room, four rooms with membership
+    unsigned sideRoomWallCount = 0;
     bool wallContactsComplete = false;
     // Subtraction is safe only when occupancy came from actual Create events.
     bool mutableWallOccupancy = false;
@@ -205,6 +214,7 @@ bool amigaReconstructTerrainIndex(const AmigaTerrainCollisionContext& context,
 // Requires an initialized index. Candidate insertion does not scan earlier rows.
 bool amigaAddTerrainObject(AmigaTerrainIndex& index, int objectId, int x, int y,
                            bool initialRoomWall = false);
+bool amigaAddSideRoomWall(AmigaTerrainIndex& index, int x, int y, int mask);
 bool amigaAdmitPreparedTerrain(const AmigaTerrainIndex&,const AmigaTerrainTiles&,
                               const downwell::AreaOneBuilder::PreparedTerrain&);
 bool amigaPublishPreparedTerrain(AmigaTerrainIndex&,AmigaTerrainTiles&,

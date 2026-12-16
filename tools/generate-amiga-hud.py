@@ -194,6 +194,7 @@ SELECTIONS = {
         485: None,   # merchant idle
         486: None,   # merchant thanks
         487: None,   # merchant angry/blink
+        493: [0],    # sprShopSign at the catacomb shop entrance
         496: None,   # merchant goodbye
         497: None,   # merchant confused
         # Keeper hat 725 contains blue source pixels; its area-palette

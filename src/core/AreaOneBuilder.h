@@ -257,7 +257,7 @@ private:
     bool emitCatacombText(const std::uint8_t* text, std::uint32_t length,
                           bool reversed, unsigned extraRows, GameMakerRandom& random,
                           EmitFunction emit, void* context, std::uint32_t& advancedRows);
-    bool emitCatacombCommon(char symbol, int x, int y, bool reversed,
+    bool emitCatacombCommon(char symbol, int x, int y,
                             GameMakerRandom& random, EmitFunction emit, void* context,
                             DeferredCreateInstance& terrainCommand);
     bool stepCatacomb(const BuilderPatternPack& patterns, GameMakerRandom& random,

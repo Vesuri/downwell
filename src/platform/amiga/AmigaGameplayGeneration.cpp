@@ -201,6 +201,7 @@ bool AmigaGameplayGeneration::create(void* opaque,
     // Every scalar Create may read the builder (including reference terrain).
     if(self.runtime_)self.runtime_->publishPendingBuilderPosition();
     if(self.sourceCreate_)return self.sourceCreate_(self.sourceContext_,command);
+    if(command.sideRoomWallMask())return self.publish(command);
     // Border, pillar and isolated wall/platform Creates: the same backend
     // publication createGeneratedTerrain would make, without the world hop.
     if ((command.objectId == 60 || command.objectId == 93) && self.runtime_->terrainCreatesBackendOnly()) {
@@ -218,14 +219,18 @@ bool AmigaGameplayGeneration::create(void* opaque,
 bool AmigaGameplayGeneration::publish(const downwell::DeferredCreateInstance& command,unsigned source){
     {
         DW_PROFILE_SCOPE(profileGeneratedIndex);
-        if ((!(command.objectId==60&&!command.active) &&
-             !amigaAddTerrainObject(index_, command.objectId, command.x, command.y)) ||
-            !tiles_.append(command)) return false;
+        const int sideMask=command.sideRoomWallMask();
+        if(sideMask){
+            if(!amigaAddSideRoomWall(index_,command.x,command.y,sideMask))return false;
+        }else if(!(command.objectId==60&&!command.active)&&
+                 !amigaAddTerrainObject(index_,command.objectId,command.x,command.y))return false;
+        if(!tiles_.append(command))return false;
     }
     if (command.objectId == 60 || command.objectId == 92 || command.objectId == 93 ||
         command.objectId == 289 || command.objectId == 293 || command.objectId == 296 ||
         command.objectId == 109 || command.objectId == 102 || command.objectId == 297 ||
-        command.objectId == 299 || command.objectId == 300) {
+        command.objectId == 299 || command.objectId == 300 ||
+        (command.objectId == 285 && runtime_->runStage().area == 2)) {
         if (command.y - 24 < dirtyFirst) dirtyFirst = command.y - 24;
         if (command.y + 24 > dirtyEnd) dirtyEnd = command.y + 24;
     }

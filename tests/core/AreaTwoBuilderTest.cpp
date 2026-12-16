@@ -2,6 +2,7 @@
 // generates whole levels 2-1 to 2-3 from the installed DWBP v5 pack.
 #include "core/AreaOneBuilder.h"
 #include "core/CompactScenery.h"
+#include <algorithm>
 #include <cstdlib>
 #include <fstream>
 #include <iostream>
@@ -22,7 +23,8 @@ bool collect(void* context, const DeferredCreateInstance& command) {
 }
 struct Level {
     Commands commands;
-    unsigned patterns = 0, sideRooms = 0, steps = 0;
+    unsigned patterns = 0, sideRooms = 0, shops = 0, shopPatterns = 0, steps = 0;
+    unsigned rightPatterns = 0;
     std::uint32_t deferred = 0;
     std::uint64_t draws = 0;
     int lastY = 0;
@@ -32,12 +34,15 @@ Level generate(const BuilderPatternPack& pack, unsigned level, unsigned seed, bo
     AreaOneBuilder builder;
     AreaOneBuilder::Setup setup;
     setup.level = level; setup.member = member; setup.firstBoot = false; setup.area = 2;
+    setup.style = seed % 4 == 2 ? 4 : 0;
+    setup.hard = seed % 8 >= 4;
     builder.reset(240, 704, random, setup);
     require(builder.area() == 2, "builder keeps area two");
     Level out;
     while (!builder.endReached()) {
         require(++out.steps < 400, "level ends within 400 builder steps");
         AreaOneBuilderStep result;
+        const auto first = out.commands.size();
         if (!builder.step(pack, random, collect, &out.commands, result)) {
             std::cerr << "level " << level << " seed " << seed << " step " << out.steps << '\n';
             require(false, "area-two builder step");
@@ -47,9 +52,42 @@ Level generate(const BuilderPatternPack& pack, unsigned level, unsigned seed, bo
             require(family >= unsigned(BuilderPatternFamily::areaTwoStart) &&
                     family <= unsigned(BuilderPatternFamily::areaTwoShop), "catacomb families only");
             ++out.patterns;
-            if (result.sideRoom) ++out.sideRooms;
+            if (result.sideRoom) {
+                ++out.sideRooms;
+                const auto begin = out.commands.begin() + first;
+                const auto end = out.commands.end();
+                const auto boundaryX = result.reversed ? -16 : 336;
+                for (const int mask : {594, 595})
+                    require(std::count_if(begin, end, [&](const auto& c) {
+                        return c.sideRoomWallMask() == mask && c.x == boundaryX &&
+                            c.integerImageIndex == 15;
+                    }) == 1, "side room publishes one source wall at each end");
+                require(std::count_if(begin, end, [](const auto& c) { return c.objectId == 62; }) == 1,
+                        "side room publishes its camera locker");
+                if (result.family == BuilderPatternFamily::areaTwoShop) {
+                    const int signX[] = {288, 304, 304}, signY[] = {48, 80, 64};
+                    const int counterY[] = {112, 112, 144};
+                    const unsigned id = result.patternIndex;
+                    require(!result.reversed && id < 3, "shop pattern faces right");
+                    require(std::count_if(begin, end, [&](const auto& c) {
+                        return c.objectId == 277 && c.x == 368 && c.y == result.patternY + counterY[id];
+                    }) == 1, "shop pattern publishes its source counter");
+                    require(std::count_if(begin, end, [&](const auto& c) {
+                        return c.objectId == 285 && c.x == signX[id] && c.y == result.patternY + signY[id];
+                    }) == 1, "shop pattern publishes its source sign");
+                    require(!member || out.sideRooms == 1, "membership takes the first side room");
+                    ++out.shops;
+                    out.shopPatterns |= 1u << id;
+                } else {
+                    require(result.family == BuilderPatternFamily::areaTwoRight && result.patternIndex < 7,
+                            "nonshop room uses partRight");
+                    out.rightPatterns |= 1u << (result.patternIndex + (result.reversed ? 7 : 0));
+                }
+            }
         }
     }
+    require(out.shops <= 1, "at most one shop per level");
+    if (member || setup.style == 4) require(out.shops == 1, "guaranteed shop is generated");
     out.deferred = builder.deferredCreates();
     out.draws = random.drawCount();
     for (const auto& c : out.commands) if (c.y > out.lastY) out.lastY = c.y;
@@ -72,10 +110,13 @@ int main(int argc, char** argv) {
                                 296, 297, 299, 300, 306, 376};
     std::set<int> seen;
     unsigned maxTraps = 0, maxDecor = 0, maxEnemies = 0, skulls = 0, sharedCells = 0, skeletons = 0;
+    unsigned shopPatterns = 0, rightPatterns = 0;
     for (unsigned level = 1; level <= 3; ++level) {
         for (unsigned seed = 1; seed <= 40; ++seed) {
             const Level a = generate(pack, level, seed, seed & 1);
             const Level b = generate(pack, level, seed, seed & 1);
+            shopPatterns |= a.shopPatterns;
+            rightPatterns |= a.rightPatterns;
             require(a.commands.size() == b.commands.size() && a.draws == b.draws &&
                     a.deferred == b.deferred, "deterministic generation");
             // levelLength 13+level main patterns, a start and an end.
@@ -89,7 +130,8 @@ int main(int argc, char** argv) {
                     std::cerr << "object " << c.objectId << " at " << c.x << ',' << c.y << '\n';
                     require(false, "only C1.1 families are created");
                 }
-                require(c.x >= 0 && c.x <= 480, "x inside the shaft and its side rooms");
+                require(c.x >= (c.sideRoomWallMask() ? -16 : 0) && c.x <= 480,
+                        "x inside the shaft and its side rooms");
                 // catacombThings Create: irandom(4), one of five frames.
                 if (c.objectId == 297) require(c.integerImageIndex <= 4, "catacombThings frame");
                 // enmJumpySkull Create: move_snap(16, 16), choose(137..141),
@@ -153,6 +195,8 @@ int main(int argc, char** argv) {
             "spike traps, catacombThings, cobwebs and chains appear");
     require(seen.count(126) && sharedCells, "jumpy skulls appear, including a pair sharing its cell");
     require(seen.count(120), "skeletons appear");
+    require(shopPatterns == 7, "all three catacomb shops are exercised");
+    require(rightPatterns == 0x3fff, "each of the seven nonshop patterns is exercised in both facings");
     std::cout << "most live at once: " << maxTraps << " spike traps, " << maxDecor << " decor, "
               << maxEnemies << " enemies (" << skulls << " skulls, " << sharedCells << " paired in one cell, "
               << skeletons << " skeletons)\n";

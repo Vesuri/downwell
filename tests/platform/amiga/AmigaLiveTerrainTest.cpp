@@ -269,6 +269,38 @@ void verifyContactMultiplicity() {
     require(amigaTerrainContactCount(index)==reference.size(),"total multiplicity");
     require(overflowed,"differential reaches the overflow records");
 }
+
+void verifySideRoomWalls() {
+    static AmigaTerrainIndex index;
+    AmigaTerrainCollisionContext context{nullptr,nullptr,nullptr,nullptr,0,nullptr,&index};
+    for (int mask : {594, 595}) {
+        require(amigaBuildTerrainIndex(context,index), "side room starts with an empty index");
+        const int x = mask == 594 ? 336 : -16, y = 384;
+        const int top = y - (mask == 594 ? 40 : 8);
+        require(amigaAddSideRoomWall(index,x,y,mask), "wide source mask publishes");
+        require(amigaTerrainContactCount(index) == 1 && amigaTerrainContacts(index,60,x,y) == 1,
+                "wide wall contributes one instance contact");
+        for (int px = x - 9; px <= x + 168; ++px)
+            for (int py = top - 1; py <= top + 48; ++py) {
+                const bool inside = px >= x - 8 && px < x + 168 && py >= top && py < top + 48;
+                const downwell::ContactBounds point{px,px+1,py,py+1};
+                unsigned count = 0;
+                bool solid = false;
+                require(amigaResolveTerrainSolid(&context,px-240,py-176) == inside &&
+                        amigaResolveTerrainSolidContact(&context,point,false,solid) && solid == inside &&
+                        amigaResolveTerrainWallContacts(&context,point,2,count) && count == unsigned(inside),
+                        "occupancy and contact use the same source mask edges");
+            }
+        require(amigaResolveTerrainLanding(&context,x+152-240,0)==top-184,
+                "landing uses the wide wall's top edge");
+        require(amigaAddTerrainObject(index,60,x,y) && amigaRemoveTerrainWall(index,x,y),
+                "ordinary coincident wall can retire");
+        require(amigaTerrainContacts(index,60,x,y)==1 && amigaResolveTerrainSolid(&context,x-240,y-176),
+                "retirement preserves the side-room mask");
+    }
+    require(amigaBuildTerrainIndex(context,index) && amigaTerrainContactCount(index)==0,
+            "room reset clears the wide walls");
+}
 void verifyWallRemoval() {
     static AmigaTerrainIndex index;
     AmigaTerrainCollisionContext context{nullptr,nullptr,nullptr,nullptr,0,nullptr};
@@ -633,6 +665,7 @@ int main(int argc, char** argv) {
     verifyPreparedTerrainRuns();
     verifyWallCollisionLifecycle();
     verifyContactMultiplicity();
+    verifySideRoomWalls();
     verifyWallRemoval();
     verifyTerrainSegments();
     require(argc == 2, "builder pack path required");
