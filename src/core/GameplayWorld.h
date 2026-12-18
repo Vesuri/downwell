@@ -3,6 +3,7 @@
 
 #include "PlayerMotion.h"
 #include "AquiferWater.h"
+#include "AquiferOxygen.h"
 #include "RunAudioBinding.h"
 #include "EncounterInput.h"
 #include "GameplayFrame.h"
@@ -2119,6 +2120,12 @@ public:
     bool noKillAchievement()const{return run_.noKill;}
     downwell::Fixed16 oxygen()const{return run_.oxygen;}
     bool setOxygen(downwell::Fixed16 value){return run_.setOxygen(value);}
+    bool gainOxygen(downwell::Fixed16 amount){
+        if(!run_.effectsSucceeded)return false;
+        oxygen_.gain(run_.oxygen,amount);
+        return true;
+    }
+    const downwell::AquiferOxygen& oxygenHud()const{return oxygen_;}
     bool firstLand()const{return run_.firstLand;}
     int backgroundMusicId()const{return run_.backgroundMusicId;}
     template<class Audio,class Delay,class Cue>
@@ -2987,7 +2994,9 @@ public:
 
 private:
     downwell::AquiferWater water_;
+    downwell::AquiferOxygen oxygen_;
     bool checkAquiferWater(PlayerMotion& player,bool dead);
+    bool advanceAquiferOxygenAlarms();
     EnemyLifecycleBinding enemyLifecycle_;
     downwell::ScriptEffectRuntimeBinding scriptEffectsBinding_;
     downwell::ScriptEffectRuntimeBinding debrisBinding_;

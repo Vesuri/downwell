@@ -78,15 +78,6 @@ admitting each family.
 
 ### A1. Gameplay and visuals
 
-3. **A1.3 Oxygen and the HUD.** Implement `objPlayer_n` alarms 8 and 9,
-   `gainOxygen`, the air reset, drowning through the normal damage and death
-   flow, and the oxygen bar and warning animation. Check depletion at 13
-   steps in normal mode and 7 in hard mode, breath and warning thresholds,
-   refill clamps and stun, time-stop's oxygen floor, damage immunity, and
-   behavior while paused, clearing and restarting. Check animation and HUD
-   visibility with both the normal and alternate palette paths. Observe
-   oxygen replenishment on surfacing and a death from drowning on live runs.
-
 4. **A1.4 Coral spikes, breakables and bubbles.** Connect `coralSpike` (298)
    including its Create frame draw, overlap, damage and presentation. Port
    the Aquifer rock and box material rules. In particular, `objBox_n` still

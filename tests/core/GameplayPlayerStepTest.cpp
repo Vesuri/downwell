@@ -1,5 +1,6 @@
 #include "core/GameplayPlayerStep.h"
 #include "core/AquiferWater.h"
+#include "core/AquiferOxygen.h"
 #include <cstdlib>
 #include <iostream>
 #include <fstream>
@@ -26,6 +27,66 @@ struct Fixture {
 }
 
 int main() {
+    for (bool hard : {false,true}) {
+        using Air = downwell::AquiferOxygen;
+        using Q = downwell::Fixed16;
+        Air air;
+        auto oxygen = Air::full;
+        air.reset(hard);
+        const unsigned rate = hard ? 7 : 13;
+        const auto stepAir = [&](bool wet, bool stopped, bool immune) {
+            bool drown = false;
+            for (unsigned i=0;i<rate;++i) {
+                const bool hit = air.advanceDepletion(oxygen,hard,wet,stopped,immune);
+                require(!hit||i+1==rate,"drowning only on alarm 9");
+                drown |= hit;
+            }
+            return drown;
+        };
+        require(!stepAir(true,false,false)&&oxygen.v==Q::fromInteger(99).v,"wet depletion cadence");
+        require(!stepAir(false,false,false)&&oxygen.v==Air::full.v,"first dry alarm refills air");
+        oxygen=Q::fromInteger(1);
+        require(!stepAir(true,false,true)&&oxygen.v==Q::fromInteger(1).v,"immunity holds depletion");
+        require(!stepAir(true,true,false)&&oxygen.v==Q::fromInteger(1).v,"time-stop holds depletion");
+        require(stepAir(true,false,false)&&oxygen.v==0,"the last air unit causes drowning");
+        require(!stepAir(true,false,true)&&oxygen.v==0,"immunity blocks repeated drowning");
+        air.gain(oxygen,Q::fromInteger(30));
+        require(air.depletionAlarm==30&&air.breathAlarm==5&&air.refillStun==7,"refill resets both alarms and flashes");
+        for(unsigned i=0;i<7;++i){
+            air.draw(oxygen,hard,true,true);
+            require(air.ringSprite==726&&air.ringFrame==9,"refill ring is white and one frame fuller");
+        }
+        air.draw(oxygen,hard,true,true);
+        require(air.ringSprite==725&&air.ringFrame==10,"refill flash lasts seven Draws");
+        air.gain(oxygen,Q::fromInteger(100));
+        require(oxygen.v==Air::full.v,"refill clamps above full");
+        air.draw(oxygen,hard,false,false);
+        require(!air.readoutVisible&&!air.ringSprite&&air.refillStun==7,"hidden ring preserves refill flash");
+
+        for(int remaining:{41,40,21,20,0}){
+            air.reset(hard);
+            oxygen=Q::fromInteger(remaining);
+            for(unsigned i=1;i<60;++i)
+                require(air.advanceBreath(oxygen,true)==Air::Breath::none,"initial breath delay");
+            for(unsigned puff=0;puff<3;++puff){
+                require(air.advanceBreath(oxygen,true)==Air::Breath::bubble,"three silent breath puffs");
+                for(unsigned i=1;i<5;++i)
+                    require(air.advanceBreath(oxygen,true)==Air::Breath::none,"five steps between puffs");
+            }
+            const auto sound = air.advanceBreath(oxygen,true);
+            require(sound==(remaining>40?Air::Breath::breathe:remaining>20?Air::Breath::warning:Air::Breath::urgent),
+                "breath and warning sound thresholds");
+            require(air.breathAlarm==(remaining>40?120u:remaining>20?60u:40u),"breath cadence follows the warning");
+        }
+        air.reset(hard);
+        air.draw(Q::fromInteger(100),hard,true,true);
+        require(!air.warningRed()&&air.ringFrame==0,"full air clears the warning");
+        for(unsigned i=0;i<(hard?4u:5u);++i)air.draw(Q::fromInteger(19),hard,true,true);
+        require(air.warningRed(),"warning changes to the accent pen at the source rate");
+        air.reset(hard);
+        require(!air.readoutVisible&&!air.ringSprite&&!air.refillStun&&air.depletionAlarm==rate,
+            "new player clears the air presentation and timers");
+    }
     {
         downwell::AquiferWater water;
         water.create(176);

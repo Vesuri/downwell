@@ -5,9 +5,9 @@
 #include "derived_parts.h"
 #include "sha256.h"
 
-/* tools/amiga_scene_contract.py SURFACE_ONLY_IDS: effect-surface art stays
+/* tools/amiga_scene_contract.py CPU_ONLY_IDS: software-drawn art stays
    in the CPU pack. */
-static const u16 surfaceOnly[] = {463, 62463, 470, 62470, 131, 526, 700, 701, 21, 22, 23};
+static const u16 cpuOnly[] = {463, 62463, 470, 62470, 131, 526, 700, 701, 21, 22, 23, 114, 722, 725, 726};
 
 typedef struct { u32 offset, plane; } Source;
 typedef struct { u32 start, len, slot; } Stream; /* slot: source * 3 + plane */
@@ -136,8 +136,8 @@ int derived_plane_bank(Context* c, const Buf* pack, const char* name)
         u32 plane, k;
         dwap_record(pack, i, &r);
         if (r.flags != 3 || r.frame >= 4096) continue; /* Blue coverage is CPU-only. */
-        for (k = 0; k < sizeof surfaceOnly / sizeof surfaceOnly[0] && surfaceOnly[k] != r.sprite; ++k) continue;
-        if (k < sizeof surfaceOnly / sizeof surfaceOnly[0]) continue;
+        for (k = 0; k < sizeof cpuOnly / sizeof cpuOnly[0] && cpuOnly[k] != r.sprite; ++k) continue;
+        if (k < sizeof cpuOnly / sizeof cpuOnly[0]) continue;
         plane = (u32)(r.stride / 8) * r.height;
         if (!plane || r.stride % 16 || r.size != plane * 3 || r.offset % 2 || r.offset > pack->n || r.size > pack->n - r.offset) {
             ok = dw_fail("a scene bank has an invalid planar image");

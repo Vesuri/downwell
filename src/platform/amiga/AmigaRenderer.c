@@ -1765,7 +1765,7 @@ void amigaRendererDrawAsset(AmigaRenderer* renderer,
             }
         }
     }
-    if (drawsBluePlane(renderer) && (sprite==72 || sprite==723 || sprite==734))
+    if (drawsBluePlane(renderer) && amigaAssetHasBlueAccent(sprite))
         amigaRendererDrawAssetPen(renderer,pack,packEnd,sprite,frame+downwellBlueFrameOffset,
                                   anchorX,anchorY,flipX,6);
 }

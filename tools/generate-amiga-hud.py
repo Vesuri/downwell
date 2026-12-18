@@ -80,6 +80,9 @@ SELECTIONS = {
         421: None,   # sprPcHudStammoDivide (also first filled row)
     },
     "game": {
+        114: None,   # Drowning damage spark.
+        722: [0],    # Oxygen readout icon.
+        725: None, 726: None,  # Player oxygen ring and its refill frames.
         # W1.7 scrDrawHud4x3's owned-upgrade icons: global.ug[n][2], frame 1.
         # They live here, not in the HUD bank, which must leave the garden
         # region room for a 31,104-byte cover mask.
@@ -354,6 +357,7 @@ TEXT_SELECTIONS["game"][65120 + ord("V") - ord("A")] = "V"
 # W1.8 merchant speech (English shopSold, shopGreet*, shopBye*, shopPoor,
 # shopWhat*, and the literal "?"): D, K and W are the letters still missing.
 TEXT_SELECTIONS["game"][65113] = "?"
+TEXT_SELECTIONS["game"][65114] = "."  # Fractional oxygen values.
 TEXT_SELECTIONS["game"].update({65120 + ord(letter) - ord("A"): letter for letter in "DFKQW"})
 
 # The original 320x800 style-transition sprites are almost entirely opaque
@@ -825,14 +829,26 @@ def build_records(manifest, extracted, profile, language_path=None):
 
     encoded = []
     for sprite_id in SELECTIONS[profile]:
-        sprite = sprites[sprite_id]
-        require(sprite["id"] == sprite_id, "sprite IDs are not stable")
+        source_sprite = sprites[sprite_id]
+        require(source_sprite["id"] == sprite_id, "sprite IDs are not stable")
         selected_frames = SELECTIONS[profile][sprite_id]
-        for frame_index, frame in enumerate(sprite["frames"]):
+        for frame_index, frame in enumerate(source_sprite["frames"]):
             if selected_frames is not None and frame_index not in selected_frames:
                 continue
+            sprite = source_sprite
             canvas = frame_canvas(sprite, frame, items, pages)
-            if sprite_id in (72, 723, 734):
+            if profile == "game" and sprite_id in (114, 722, 725, 726):
+                # The first two spark frames cover the well with opaque black.
+                # Draw that backing as a rectangle instead of banking its pixels.
+                if sprite_id == 114 and frame_index < 2:
+                    canvas.putdata([(r, g, b, a if (r or g or b) else 0)
+                                    for r, g, b, a in canvas.get_flattened_data()])
+                left, top, right, bottom = canvas.getbbox() or (0, 0, 1, 1)
+                canvas = canvas.crop((left, top, right, bottom))
+                sprite = dict(source_sprite, width=canvas.width, height=canvas.height,
+                              originX=source_sprite["originX"] - left,
+                              originY=source_sprite["originY"] - top)
+            if sprite_id in (72, 722, 723, 725, 734):
                 pixels = list(canvas.get_flattened_data())
                 blue = [int(a != 0 and (r, g, b) == (0, 126, 255)) for r, g, b, a in pixels]
                 if profile == "game" and any(blue):

@@ -191,6 +191,7 @@ public:
     void setPlayStyle(int style) { playStyle_ = style < 0 || style > 4 ? 0 : style; }
     int playStyle() const { return playStyle_; }
     void contactKnockback(int enemyX, int enemyY);
+    void forceJump(long horizontalQ8, long verticalQ8);
     void appendStateDigest(downwell::StateDigest& digest) const;
 
 private:

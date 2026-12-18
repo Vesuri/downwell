@@ -430,6 +430,45 @@ bool GameplayWorld::checkAquiferWater(PlayerMotion& player,bool dead){
     return run_.effectsSucceeded;
 }
 
+bool GameplayWorld::advanceAquiferOxygenAlarms(){
+    using Air=downwell::AquiferOxygen;
+    using Q=downwell::Fixed16;
+    const auto breath=oxygen_.advanceBreath(run_.oxygen,run_.inWater&&!dead()&&!run_.goalStopped);
+    if(breath!=Air::Breath::none){
+        // airBubbleMicro Create uses five random words. A1.4 owns its lifetime.
+        enemyRandom_.advance(5);
+        if(breath!=Air::Breath::bubble){
+            run_.soundPlayOL(breath==Air::Breath::breathe?306:310,80,false,true,"waterThings");
+            if(breath==Air::Breath::breathe){
+                // random_range(0.7, 1) on the voice just requested.
+                const auto pitch=45875+enemyRandom_.randomIntegerSmall(19661);
+                run_.setSoundPitch(run_.soundCaller.sndsnd,downwell::AudioLevel::raw(pitch));
+            }else if(breath==Air::Breath::urgent)
+                run_.setSoundPitch(run_.soundCaller.sndsnd,downwell::AudioLevel::raw(78643));
+        }
+    }
+    // The compact contact pass will retire the last tick of immunity. Alarm 1
+    // precedes Alarm 9 in the source, so a remaining 1 no longer shields it.
+    const bool immune=run_.playerDamaged||invulnerability_>1;
+    if(!oxygen_.advanceDepletion(run_.oxygen,run_.hardMode,run_.inWater,stopped(),immune)||
+       dead()||health_<=0)return run_.effectsSucceeded;
+
+    --health_;
+    const int x=playerInstance_.x,y=playerInstance_.y;
+    const long px=player_.frameStartXFixed(),py=player_.frameStartYFixed();
+    if(!run_.contactDamageNumber(px,py,x-240,y-176,240,176)||!playPlayerHurt())
+        return run_.effectsSucceeded=false;
+    run_.setPlayerHit();
+    compactDamageSlowdown();
+    invulnerability_=241; // Alarm 1's 240 steps, after this tick's contact pass.
+    player_.forceJump(0,-128); // scrFjump(0, 0.5), including recharge.
+    run_.startRechargeSounds(player_);
+    if(!applyRechargeEffects())return false;
+    // Surviving hits create spPlayerDamageSpark at the old player globals.
+    return health_<=0||compactCosmeticEffect(Q::raw(px*256+240L*65536),
+        Q::raw(py*256+176L*65536),114,{0x3ecccccd},-100000);
+}
+
 bool GameplayWorld::stopBeforeNextArea() {
     if (!run_.effectsSucceeded || !run_.levelClearActive || !run_.nextLevelRequested ||
         run_.stage.area < 1 || run_.stage.area > 3 || run_.stage.level != 3) return false;
@@ -706,6 +745,7 @@ bool GameplayWorld::birthPlayerOwnership() {
         run_.effectsSucceeded=false;return false;
     }
     run_.playerCreated();
+    oxygen_.reset(run_.hardMode);
     resetCompactAfterImages(playerInstance_.x,playerInstance_.y);
     return createCompactCompanions(playerInstance_.x,playerInstance_.y);
 }
@@ -2526,6 +2566,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     // fxRisingText 212 Alarms 0 and 1; no RNG, no cross-family effects.
     if(shopSpeechLive_)for(unsigned index=0;index<2;++index)
         for(auto& r:shopSpeech_)if(r.rise.live&&!r.rise.alarmEvent(index))--shopSpeechLive_;
+    if(water_.present()&&playerInstance_.lifetimeId&&!advanceAquiferOxygenAlarms())return {};
     if(!reconcilePhase(PhaseBoundary::alarm))return {};
     currencyStepOrder_.clear();
     if(currencyInstances_&&currencyInstances_->size()&&(!currencyOrderCapture_||!currencyEventDispatch_||
@@ -2967,6 +3008,12 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     // while pTimeStop.
     run_.gameplayPresentationStep(enemyRandom_,stopped());
     drawCompactAfterImages();
+    if(water_.present()){
+        if(!registeredOrdinaryEndStep_)run_.playerDamageEndStep();
+        const bool wet=run_.inWater;
+        oxygen_.draw(run_.oxygen,run_.hardMode,wet&&!run_.goalStopped&&!gardenHidden_,
+            wet&&!run_.shops.noControl&&!run_.exitControlsLocked&&!run_.results.active);
+    }
     if(!reconcilePhase(PhaseBoundary::endStep))return {};
     frame.playerMotion = motion;
     DW_PROFILE_PHASE(profileHudState);

@@ -274,6 +274,7 @@ template<class Append> bool AmigaGameplayDrawList::drawCompactRoomEffects(const 
     };
     for(unsigned i=0;i<fx.noLoopCount();++i){
         const auto& e=fx.noLoop(i).effect;const unsigned turn=e.turn;
+        if(e.spriteId==114)continue; // Drowning spark draws in front of the player.
         // 603 and 605 carry offline 0 and 270 degree pages; 605 also 90
         // (W1.9: Gunpowder Blocks' upward shot splashes at its angle).
         if(turn!=0&&turn!=3&&!(turn==1&&e.spriteId==605)){failedSprite=UWORD(e.spriteId);return false;}
@@ -641,6 +642,10 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
                 playerStartY + downwell::roundGameMakerQ8(pose.yFixed) - port.cameraOffsetY(),
 #endif
                 pose.facing < 0)) return false;
+        if (const auto& air=port.oxygenHud(); air.ringSprite &&
+            !append(air.ringSprite,air.ringFrame,
+                downwellPlayfieldX+240+downwell::roundGameMakerQ8(pose.xFixed)-worldViewX,
+                176+downwell::roundGameMakerQ8(pose.yFixed)-worldViewY-4,0)) return false;
         rayVisible = port.upgrades().levels[12] && !port.goalStopped();
         if (rayVisible) {
             DW_PROFILE_SCOPE(profileLaserTrace);
@@ -1080,6 +1085,54 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
                    effect.pixelY()-worldViewY,0)) ready=false;
     });
     if(!drawCompactHudTexts(port,append,worldViewY))ready=false;
+    if(port.aquiferWater().present()){
+        // spPlayerDamageSpark's first two source frames have an opaque
+        // 320x568 backing. The bank stores only their marks and origin.
+        const auto& effects=port.compactEffects();
+        for(unsigned i=0;i<effects.noLoopCount();++i){
+            const auto& spark=effects.noLoop(i).effect;
+            if(spark.spriteId!=114)continue;
+            const int x=downwellPlayfieldX+spark.x-worldViewX,y=spark.y-worldViewY;
+            const unsigned frame=spark.drawFrame();
+            if(frame<2){
+                const int left=x-160>downwellPlayfieldX?x-160:downwellPlayfieldX;
+                const int right=x+160<downwellPlayfieldX+downwellPlayfieldWidth?
+                    x+160:downwellPlayfieldX+downwellPlayfieldWidth;
+                const int top=y-284>0?y-284:0;
+                const int bottom=y+284<downwellDisplayHeight?y+284:downwellDisplayHeight;
+                if(left<right&&top<bottom){
+                    if(count==capacity)return false;
+                    actors[count++]={gameplayBlackRectMarker,UWORD(right-left),left,top,bottom-top};
+                }
+            }
+            if(!append(114,frame,x,y,0))ready=false;
+        }
+        const auto& air=port.oxygenHud();
+        if(air.readoutVisible){
+            const auto raw=port.oxygen().v;
+            const auto magnitude=raw<0?0u-std::uint32_t(raw):std::uint32_t(raw);
+            // GameMaker string(real) keeps at most two fractional digits.
+            const unsigned fraction=((magnitude&65535u)*100+32768)>>16;
+            downwell::DamageNumberText label;
+            const int whole=int(magnitude>>16)+int(fraction==100);
+            label.formatInteger(raw<0?-whole:whole);
+            const unsigned first=raw<0&&!whole?0:1;
+            if(fraction && fraction<100){
+                label.text[label.length++]='.';
+                label.text[label.length++]=char('0'+fraction/10);
+                if(fraction%10)label.text[label.length++]=char('0'+fraction%10);
+            }
+            const int length=int(label.length-first);
+            const int x=downwellPlayfieldX+85+port.cameraShakeX();
+            const int y=downwellDisplayHeight/2-64-8;
+            for(int i=0;i<length;++i){
+                const char c=label.text[first+i];
+                const unsigned glyph=c=='.'?65114:downwell::DamageNumberText::glyph(c);
+                if(!this->glyph(glyph,x+(1-length)*4+i*8,y-5,air.warningRed()?2:1))return false;
+            }
+            if(!append(722,0,x-8-length*4,y-1,0))ready=false;
+        }
+    }
 #endif
     return ready;
 }

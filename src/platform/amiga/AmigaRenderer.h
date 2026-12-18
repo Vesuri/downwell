@@ -51,6 +51,10 @@ typedef struct AmigaRenderer {
     int gameHasBluePlane;
 } AmigaRenderer;
 
+static inline int amigaAssetHasBlueAccent(UWORD sprite) {
+    return sprite == 72 || sprite == 722 || sprite == 723 || sprite == 725 || sprite == 734;
+}
+
 void amigaRendererInit(AmigaRenderer* renderer, UBYTE* game, UBYTE* hud);
 void amigaRendererSetGameOrigin(AmigaRenderer* renderer, unsigned origin);
 void amigaRendererEnableBlitter(AmigaRenderer* renderer);

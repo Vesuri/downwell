@@ -6,7 +6,7 @@ import struct
 import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from amiga_scene_contract import require_budget, VERSION as SCENE_CONTRACT_VERSION, BANK_BUDGETS, SURFACE_ONLY_IDS
+from amiga_scene_contract import require_budget, VERSION as SCENE_CONTRACT_VERSION, BANK_BUDGETS, CPU_ONLY_IDS
 from amiga_scene_contract import BLUE_FRAME_OFFSET
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,8 +21,8 @@ def build(pack):
         r = RECORD.unpack_from(pack, 20 + i * RECORD.size)
         if r[7] != 3:  # Hardware sprite streams never pass through the BOB blitter.
             continue
-        if r[0] in SURFACE_ONLY_IDS or r[1] >= BLUE_FRAME_OFFSET:
-            # Effect-surface art and gameplay blue coverage stay in the CPU pack.
+        if r[0] in CPU_ONLY_IDS or r[1] >= BLUE_FRAME_OFFSET:
+            # Software-drawn art and gameplay blue coverage stay in the CPU pack.
             continue
         offset, length = r[8:]
         plane = (r[6] // 8) * r[5]

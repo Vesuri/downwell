@@ -78,6 +78,32 @@ Free currency applies water drag from a point query at its published position.
 Corpses use their existing area-3 movement branch. The admitted projectile
 events have no water contact branch and use the run's wet state for sound.
 
+### Oxygen
+
+`scrPlayerInit` starts Alarm 8 at 60 steps and Alarm 9 at 13 in normal mode
+or 7 in hard. Alarm 8 creates four microbubbles per breath cycle, five steps
+apart. Its fourth event requests sound 306 above
+40 oxygen, or 310 at 40 and below. Above 40 the next cycle starts after
+120 steps and the pitch draw follows the sound request. At 21–40 it starts
+after 60, and at 20 and below it starts after 40 with pitch 1.2. The compact
+port consumes the five RNG draws per microbubble Create.
+
+Alarm 9 restores air to 100 on its first dry expiry. Underwater it subtracts
+one when time-stop and damage immunity allow it. The existing Begin Step
+time-stop floor is 10. At zero or below, drowning takes one HP, starts the
+damage slowdown and 240-step immunity, and applies `scrFjump(0, 0.5)`.
+The ordinary health publication and death sequence take over on zero HP.
+`gainOxygen` clamps at 100 and resets the depletion and breath alarms to
+30 and 5. Seven visible ring Draws use the white refill sprite.
+
+The player-relative ring uses sprites 725 and 726. The view-relative
+readout uses sprite 722 and font 2. Normal's warning animates below 40
+(faster below 20), and hard's animates below 100. The ring and readout
+preserve the blue source pixels on PF1's third plane. The converter crops
+the damage spark (114) around its original anchor and the renderer fills
+the opaque backing of its first two frames. Oxygen and drowning art use
+the CPU pack.
+
 ## Bank lifetime
 
 The Amiga loads `Downwell.aquiferpatterns`, `Downwell.aquifer` and

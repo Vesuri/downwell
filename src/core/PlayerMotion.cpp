@@ -219,11 +219,16 @@ void PlayerMotion::contactKnockback(int enemyX, int enemyY)
     // airborne, xsp only for a nonzero impulse, then ysp = -2. Both arguments
     // are finite here, so its validity checks always pass.
     // Coincident points have direction zero, hence lengthdir_x(3,0)=+3.
+    forceJump(impulseX,-2*fixedOne);
+}
+
+void PlayerMotion::forceJump(long horizontalQ8, long verticalQ8)
+{
     beginSpin();
     recharge();
     grounded_=false;
-    if(impulseX)speedX_=impulseX;
-    speedY_=-2*fixedOne;gravityRemainder_=0;
+    if(horizontalQ8)speedX_=horizontalQ8;
+    speedY_=verticalQ8;gravityRemainder_=0;
 }
 
 PlayerMotionDelta PlayerMotion::step(const downwell::Input& rawInput, bool controlsLocked, bool dead,

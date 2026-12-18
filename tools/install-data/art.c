@@ -435,10 +435,28 @@ static int sprite_frames(Art* a, const Selection* sel)
     TRY(tex_sprite(a->w, id, &s));
     for (fi = 0; fi < s.nframes; ++fi) {
         Img canvas;
-        int ok = 1;
+        int ok = 1, ox = s.ox, oy = s.oy;
         if (sel->frames != 0xffffffffu && (fi >= 32 || !(sel->frames & (1u << fi)))) continue;
         TRY(frame_canvas(a, id, fi, &canvas));
-        if (id == 72 || id == 723 || id == 734) {
+        if (a->profile == P_GAME && (id == 114 || id == 722 || id == 725 || id == 726)) {
+            Img cropped;
+            int box[4];
+            if (id == 114 && fi < 2) {
+                u32 p;
+                for (p = 0; p < (u32)canvas.w * canvas.h; ++p) {
+                    u8* pixel = canvas.p + 4 * p;
+                    if (!(pixel[0] || pixel[1] || pixel[2])) pixel[3] = 0;
+                }
+            }
+            if (!img_bbox(&canvas, box)) {
+                box[0] = box[1] = 0; box[2] = box[3] = 1;
+            }
+            ok = img_crop(&cropped, &canvas, box[0], box[1], box[2], box[3]);
+            img_free(&canvas);
+            TRY(ok);
+            canvas = cropped; ox -= box[0]; oy -= box[1];
+        }
+        if (id == 72 || id == 722 || id == 723 || id == 725 || id == 734) {
             u32 p, pixels = (u32)canvas.w * canvas.h;
             u8* blue = dw_zalloc(pixels);
             int any_blue = 0;
@@ -451,7 +469,7 @@ static int sprite_frames(Art* a, const Selection* sel)
                 }
             }
             if (a->profile == P_GAME && any_blue) {
-                Rec mask = meta(id, 4096 + fi, s.ox, s.oy, canvas.w, canvas.h);
+                Rec mask = meta(id, 4096 + fi, ox, oy, canvas.w, canvas.h);
                 ok = add_pens(a, &mask, blue, canvas.w, canvas.h);
             }
             dw_free(blue);
@@ -484,7 +502,7 @@ static int sprite_frames(Art* a, const Selection* sel)
             TRY(ok);
             continue;
         }
-        if (ok) ok = add_image(a, &canvas, id, fi, s.ox, s.oy);
+        if (ok) ok = add_image(a, &canvas, id, fi, ox, oy);
         if (ok && a->profile == P_SHOP && id == 484) {
             Img turned;
             ok = img_transpose(&turned, &canvas, ROT_270);

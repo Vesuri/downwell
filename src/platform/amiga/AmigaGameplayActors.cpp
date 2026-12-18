@@ -163,7 +163,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
         // hold a few).
         const AmigaActorFrames::Frame* frame = bob.prepared;
         if (frame && !bob.flip && frame->data && frame->pack == pack &&
-            !(renderer.gameHasBluePlane && (bob.sprite==723 || bob.sprite==734))) {
+            !(renderer.gameHasBluePlane && amigaAssetHasBlueAccent(bob.sprite))) {
             if (!frame->opaque[1]) frame->findOpaque();
             if (frame->opaque[0] == 255) continue;
             frame->bounds(bob.x, bob.y, 0, x, y, width, height);
