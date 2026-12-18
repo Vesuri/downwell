@@ -27,14 +27,16 @@ static void mergeWord(UBYTE* destination,UWORD mask,UWORD paint) {
     if(value!=old){destination[0]=UBYTE(value>>8);destination[1]=UBYTE(value);}
 #endif
 }
-static void publishWord(UBYTE* row,unsigned x,UWORD alpha,UWORD low,UWORD high) {
+static void publishWord(UBYTE* row,unsigned x,UWORD alpha,UWORD low,UWORD high,bool bluePlane=false) {
     constexpr unsigned shift=downwellPlayfieldX%16;
     UBYTE* word=row+(downwellPlayfieldX/16+x/16)*2;
     mergeWord(word,UWORD(alpha>>shift),UWORD(low>>shift));
     mergeWord(word+downwellGameRingPlaneBytes,UWORD(alpha>>shift),UWORD(high>>shift));
+    if (bluePlane) mergeWord(word+downwellGameRingBytes,UWORD(alpha>>shift),0);
     if constexpr(shift){
         mergeWord(word+2,UWORD(unsigned(alpha)<<(16-shift)),UWORD(unsigned(low)<<(16-shift)));
         mergeWord(word+2+downwellGameRingPlaneBytes,UWORD(unsigned(alpha)<<(16-shift)),UWORD(unsigned(high)<<(16-shift)));
+        if (bluePlane) mergeWord(word+2+downwellGameRingBytes,UWORD(unsigned(alpha)<<(16-shift)),0);
     }
 }
 template<class Surface,class Paint>
@@ -78,8 +80,8 @@ void publish(AmigaRenderer renderer, Bitmap& display,
 void AmigaGameplayEffects::draw(AmigaRenderer renderer,Bitmap& display,unsigned buffer,
     unsigned origin,const downwell::BinaryEffectSurface<>& surface,AmigaGameplayRows& rows){
     publish(renderer,display,buffer,origin,surface,rows,
-        [](UBYTE* row,unsigned x,std::uint16_t bits){
-            publishWord(row,x,bits,bits,0);
+        [&](UBYTE* row,unsigned x,std::uint16_t bits){
+            publishWord(row,x,bits,bits,0,display.bitplanes==3);
         });
 }
 void AmigaGameplayEffects::draw(AmigaRenderer renderer,Bitmap& display,unsigned buffer,
@@ -97,7 +99,7 @@ void AmigaGameplayEffects::draw(AmigaRenderer renderer,Bitmap& display,unsigned 
             publishWord(row,x,alpha,low,high);
         });
 #endif
-    if(AmigaEffectSurface::publish(surface,display,buffer,origin,rows)){
+    if(display.bitplanes==2 && AmigaEffectSurface::publish(surface,display,buffer,origin,rows)){
 #ifdef DOWNWELL_BOB_VERIFY
         AmigaHardware::blitterDrain();++gDownwellEffectPublishChecks;
         const auto* actual=static_cast<const UWORD*>(display.data);
@@ -110,7 +112,7 @@ void AmigaGameplayEffects::draw(AmigaRenderer renderer,Bitmap& display,unsigned 
     }
 #endif
     publish(renderer,display,buffer,origin,surface,rows,
-        [](UBYTE* row,unsigned x,std::uint16_t alpha,std::uint16_t low,std::uint16_t high){
-            publishWord(row,x,alpha,low,high);
+        [&](UBYTE* row,unsigned x,std::uint16_t alpha,std::uint16_t low,std::uint16_t high){
+            publishWord(row,x,alpha,low,high,display.bitplanes==3);
         });
 }

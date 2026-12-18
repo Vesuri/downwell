@@ -78,20 +78,6 @@ admitting each family.
 
 ### A1. Gameplay and visuals
 
-2. **A1.2 Water and underwater movement.** Bind `WaterLine` (95) and its
-   `parentWater` collision geometry. At 3-1 the start pattern's `~` creates
-   the surface. At 3-2 and 3-3 `scrBuilderCreation` creates it at `(160, 0)`.
-   Use the original mask to decide wet/dry contact and source draw order for
-   the surface, normal and hard water art and splash. Preserve the source blue palette
-   class for the Aquifer tile accents alongside the water art. Port the
-   transitions in `scrCheckInWater` and the dependent movement, gravity, jump, gun recoil
-   and velocity rules at their original Step boundaries. Audit the reachable
-   water or area-dependent behavior of currency, projectiles, corpses and
-   upgrade effects as each is connected. Close with a natural 3-1 surface
-   crossing in both directions and submerged starts at 3-2 and 3-3. Compare
-   state, effects and boundary pixels as the camera scrolls, with the
-   default and alternate palettes.
-
 3. **A1.3 Oxygen and the HUD.** Implement `objPlayer_n` alarms 8 and 9,
    `gainOxygen`, the air reset, drowning through the normal damage and death
    flow, and the oxygen bar and warning animation. Check depletion at 13

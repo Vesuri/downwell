@@ -59,7 +59,7 @@ template<class Position> struct BasicGemMotion {
         homing.initialize(random);
     }
     template<class Solid, class Random>
-    bool step(long targetX, long targetY, Solid solid, Random& random, bool large=false) {
+    bool step(long targetX, long targetY, Solid solid, Random& random, bool large=false, bool wet=false) {
         bounced = false;
         if (!lifetime.advance(attracted)) return false;
         sound.begin(large?1:0,random);
@@ -76,11 +76,13 @@ template<class Position> struct BasicGemMotion {
         }
         if (vy < maximumGravity) vy += gravity;
         else vy = maximumGravity;
-        const Position nextX=x+vx;
-        if (solid(pixel(nextX), pixel(y))) vx = -vx * 7 / 10;
+        const Position startX=x,startY=y,nextX=x+vx;
+        const bool blockedX=solid(pixel(nextX), pixel(y));
+        if (blockedX) vx = -vx * 7 / 10;
         else x = nextX;
         const Position nextY=y+vy;
-        if (vy > 0 && solid(pixel(x), pixel(nextY) + 4)) {
+        const bool blockedY=vy > 0 && solid(pixel(x), pixel(nextY) + 4);
+        if (blockedY) {
             // Existing bounce approximation; source irandom_range with
             // fractional negative endpoints still needs runner verification.
             vy = -6400 - static_cast<long>(random.randomIntegerSmall(8960));
@@ -93,6 +95,14 @@ template<class Position> struct BasicGemMotion {
             dy > -radius && dy < radius) {
             attracted = true;
             homing.acquire(dx, dy);
+        }
+        // The water test uses the published position, and drag follows the
+        // collision responses and the minimum horizontal speed clamp.
+        if (wet) {
+            vx=vx*99/100;
+            vy=vy*99/100;
+            if(!blockedX)x=startX+vx;
+            if(!blockedY)y=startY+vy;
         }
         return true;
     }

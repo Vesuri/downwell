@@ -18,6 +18,8 @@ enum {
     downwellGameRingPlaneBytes =
         downwellBytesPerPlaneLine * downwellGameRingHeight,
     downwellGameRingBytes = downwellGameRingPlaneBytes * 2,
+    downwellAquiferRingBytes = downwellGameRingPlaneBytes * 3,
+    downwellBlueFrameOffset = 4096,
     /* Beam-space origin for logical x=0 of the gameplay window. Its first
        fetched word (logical x=16) appears at $81, the earliest start that
        keeps all eight sprite DMA channels (DDFSTRT $38). */
@@ -46,6 +48,7 @@ typedef struct AmigaRenderer {
     int clipWidth;
     int clipHeight;
     int blitterEnabled;
+    int gameHasBluePlane;
 } AmigaRenderer;
 
 void amigaRendererInit(AmigaRenderer* renderer, UBYTE* game, UBYTE* hud);

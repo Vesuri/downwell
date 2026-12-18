@@ -2,6 +2,7 @@
 #define DOWNWELL_CORE_GAMEPLAY_WORLD_H
 
 #include "PlayerMotion.h"
+#include "AquiferWater.h"
 #include "RunAudioBinding.h"
 #include "EncounterInput.h"
 #include "GameplayFrame.h"
@@ -2362,6 +2363,7 @@ public:
         if(command.objectId==60||command.objectId==93||command.objectId==99)
             return createGeneratedTerrain(command,terrain);
         if(!run_.effectsSucceeded)return false;
+        if(command.objectId==95&&run_.stage.area==3){water_.create(command.y);return true;}
         // rmMain has no authored water or non-platform thin walls. Retain
         // attempted unsupported births even when the provisional generator
         // handoff below has no actor implementation; absence must not be faked.
@@ -2419,6 +2421,11 @@ public:
             return run_.effectsSucceeded=shop(command,allocate)&&run_.effectsSucceeded;
         if(command.objectId==306)return registerLevelExitWithSourceIds(command.y,
             [&](int object,unsigned& id){return allocate(object,id);});
+        if(command.objectId==95&&run_.stage.area==3){
+            unsigned source=0;
+            if(!allocate(95,source))return run_.effectsSucceeded=false;
+            water_.create(command.y);return true;
+        }
         if(command.objectId==78){
             // The current run frontend admits normal cavern mode only.
             if(!spawners_||run_.stage.area!=1||run_.stage.level<1||run_.stage.level>3)
@@ -2949,6 +2956,7 @@ public:
         player_.setPlayStyle(int(style));
         setup.member = run_.upgrades.levels[14] != 0;
         builder.resetRoom(x, y, enemyRandom_, setup);
+        if (setup.area == 3 && setup.level != 1) water_.create(0);
         // scrBuilderCreation: area 2 in hard mode creates hardSpikeController
         // (alarm[0] = hardSpikeInterval 150).
         hardSpikeAlarm_=run_.stage.area==2&&run_.hardMode?150:-1;
@@ -2958,6 +2966,7 @@ public:
     const downwell::LevelClearController& levelClear() const { return run_.levelClear; }
     const downwell::LevelClearPresentation::Frame& levelClearFrame() const { return run_.levelClearFrame; }
     const downwell::RunStage& runStage() const { return run_.stage; }
+    const downwell::AquiferWater& aquiferWater() const { return water_; }
     int healthMaximum() const { return run_.combo.healthReserve.maximum; }
     const downwell::HealthReserve& healthReserve() const { return run_.combo.healthReserve; }
     const downwell::DeathResults& deathResults() const { return run_.results; }
@@ -2977,6 +2986,8 @@ public:
     std::uint64_t trajectoryDigest() const { return trajectory_.value(); }
 
 private:
+    downwell::AquiferWater water_;
+    bool checkAquiferWater(PlayerMotion& player,bool dead);
     EnemyLifecycleBinding enemyLifecycle_;
     downwell::ScriptEffectRuntimeBinding scriptEffectsBinding_;
     downwell::ScriptEffectRuntimeBinding debrisBinding_;

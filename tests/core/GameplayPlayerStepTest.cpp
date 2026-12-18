@@ -1,4 +1,5 @@
 #include "core/GameplayPlayerStep.h"
+#include "core/AquiferWater.h"
 #include <cstdlib>
 #include <iostream>
 #include <fstream>
@@ -25,6 +26,55 @@ struct Fixture {
 }
 
 int main() {
+    {
+        downwell::AquiferWater water;
+        water.create(176);
+        bool wet = false;
+        int rise = 0;
+        require(water.playerContact(0,-17*256,false,wet,rise)&&!wet,"player just above WaterLine mask");
+        require(water.playerContact(0,-16*256,false,wet,rise)&&wet&&rise==1,"inclusive player entry and splash origin");
+        require(water.point(-8,167)&&water.point(472,167)&&!water.point(473,167)&&!water.point(0,166),
+                "WaterLine retains its serialized rectangle");
+        downwell::GameMakerRandom random(2);
+        water.splash(0,-16*256,1,4*1280,true,7,random);
+        unsigned count=0;
+        unsigned remaining=water.splashCount();
+        require(water.drawSplashBefore(remaining,7,[&](int,int,unsigned){++count;return true;})&&count==0,
+                "a shot born after the splash draws first");
+        require(water.drawSplashBefore(remaining,6,[&](int x,int y,unsigned frame){
+            ++count;
+            return x>=238&&x<=242&&y==159&&frame<4;
+        })&&count==24&&random.drawCount()==144,"splash publishes 24 Create states with the source RNG draws");
+        require(water.step(false,[](const auto&,bool& hit){hit=true;return true;}),"splash wall retirement");
+        count=0;
+        remaining=water.splashCount();
+        water.drawSplashBefore(remaining,0,[&](int,int,unsigned){++count;return true;});
+        require(count==0,"wall collision removes splash before Draw");
+        PlayerMotion player(false,1000);
+        player.setWaterContact(true);
+        for(unsigned i=0;i<7;++i)player.step({});
+        require(player.speedYFifths()==1280,"seven underwater gravity Steps add one pixel of speed");
+        for(unsigned i=0;i<60;++i)player.step({});
+        require(player.speedYFifths()==6*1280,"underwater terminal speed");
+        PlayerMotion shotgun(false,1000);
+        shotgun.place(0,-15*256);
+        shotgun.setWaterContact(true);
+        shotgun.configureGun(5,-20,false,-1792);
+        shotgun.configureWaterContact([](void* source,PlayerMotion& motion,bool){
+            bool contact;
+            int rise;
+            if(!static_cast<downwell::AquiferWater*>(source)->playerContact(
+                motion.offsetXFixed(),motion.offsetYFixed(),motion.inWater(),contact,rise))return false;
+            motion.setWaterContact(contact);
+            return true;
+        },&water);
+        downwell::Input fire{};fire.fire=true;
+        for(unsigned i=0;i<8;++i)shotgun.step(fire);
+        require(shotgun.motionSucceeded()&&!shotgun.inWater()&&shotgun.shots()==1,
+                "carried shotgun recoil can take the player back through the surface");
+        water.reset();
+        require(!water.present()&&!water.point(160,180),"room retirement clears water contact");
+    }
     for(bool heldBeforeBirth:{false,true}){
         Fixture f;downwell::Input right;right.right=true;
         f.step(heldBeforeBirth?right:downwell::Input{});

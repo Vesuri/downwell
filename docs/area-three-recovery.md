@@ -62,20 +62,33 @@ families through `builderAquifer` and the common `scrBuilder` switch.
 | `G`, `J` | No creation in the Aquifer's area or common dispatch |
 | `S`, `>` | GateSwitch and shooter branches with zero placements. Neither is authored in a room, appears in the Aquifer spawner tables or has another `instance_create` call in the export |
 
-Water, coral, Clam, bubble and spawner ownership is deferred to A1.2,
-A1.4 and A1.5. The compact builder retains their Create RNG consumption
-where applicable. The later Aquifer spawner tables and underwater movement
-can introduce further bubble births at runtime.
+The compact world owns WaterLine. Coral, Clam, bubble and spawner ownership
+is deferred to A1.4 and A1.5. The builder and wet jumps consume the source
+Create draws for the deferred bubbles.
+
+### Water contact
+
+`WaterLine` uses sprite 720's inclusive rectangle, x=-8…472 and
+y=surface−9…surface+29976. The player tests mask 31 at its private position
+after gravity and before movement. Entry finds the first dry height above
+the player, emits 24 splash particles there, then clamps downward speed to
+0.5. Exit emits its splash at the current height. Gravity uses the prior wet
+state. The new state controls the current movement, jumps and sound scripts.
+Free currency applies water drag from a point query at its published position.
+Corpses use their existing area-3 movement branch. The admitted projectile
+events have no water contact branch and use the run's wet state for sound.
 
 ## Bank lifetime
 
 The Amiga loads `Downwell.aquiferpatterns`, `Downwell.aquifer` and
 `Downwell.aquiferplanes` at entry to 3-1. The CPU pack includes tile 72,
 rock debris and the shared objects and effects reachable in the shaft,
-plus the F and Q glyphs for `AQUIFER-1`. The entry mask uses the existing
-gameplay wipe. The current two-plane palette maps the Aquifer tile's blue
-pixels to the existing accent pen. This mapping also applies to its clear
-room border art.
+plus the F and Q glyphs for `AQUIFER-1`. Tile 72, the normal surface and
+blue splash frames carry a companion coverage record. The gameplay
+renderer combines this with the two base planes to select palette pen 6,
+the shader's `colorS`. BPL5 follows the PF1 ring and horizontal scroll.
+The entry and exit masks cover the picture using BPL6 on PF2. The clear
+room border continues to use its two-plane art.
 
 The old room retires before the builder pack is replaced. Aquifer patterns,
 CPU art and DMA planes stay resident through the clears for 3-2 and 3-3.

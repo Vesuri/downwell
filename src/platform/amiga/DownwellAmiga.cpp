@@ -358,9 +358,10 @@ enum {
 
 enum {
     styleCacheBytes = amigaStyleCacheBytes,
-    sceneCacheBytes = amigaSplashCacheBytes > styleCacheBytes
-                          ? amigaSplashCacheBytes : styleCacheBytes
+    sceneCacheBytes = 3 * downwellAquiferRingBytes
 };
+static_assert(sceneCacheBytes >= styleCacheBytes && sceneCacheBytes >= unsigned(amigaSplashCacheBytes),
+              "Scene storage must also hold the front-end caches");
 
 alignas(AmigaPortRuntime)
 static UBYTE portRuntimeStorage[sizeof(AmigaPortRuntime)];
@@ -525,9 +526,12 @@ static const uint16_t downwellPaletteData[32] = {
 
 // A palette remaps the build's black, white and red (scrShaderListInit).
 static uint16_t selectedPaletteData[32];
+static uint16_t aquiferPaletteData[32];
 static void selectPaletteData(unsigned shader) {
     const auto& entry = downwell::palettes::entries[shader < downwell::palettes::count ? shader : 0];
-    for (unsigned i = 0; i < 32; ++i) selectedPaletteData[i] = entry.remap(downwellPaletteData[i]);
+    for (unsigned i = 0; i < 32; ++i)
+        aquiferPaletteData[i] = selectedPaletteData[i] = entry.remap(downwellPaletteData[i]);
+    aquiferPaletteData[6] = entry.special;
 }
 
 static_assert(
@@ -2245,7 +2249,7 @@ __attribute__((noinline)) static int runDownwell(void) {
     gDownwellStartupChipFree = AvailMem(MEMF_CHIP);
     gDownwellStartupChipLargest = AvailMem(MEMF_CHIP | MEMF_LARGEST);
     gDownwellStartupAssetBytes = 0;
-    if (!memory.allocate(downwellGameRingBytes, downwellLayerBytes,
+    if (!memory.allocate(downwellAquiferRingBytes, downwellLayerBytes,
                          menuPlaneBytes, amigaMenuEntryPlaneBytes,
                          downwellCopperWords * copperListCount * sizeof(UWORD),
                          playerSpriteBytes,
@@ -2542,9 +2546,10 @@ __attribute__((noinline)) static int runDownwell(void) {
     };
     const auto acquireTerrainRaster=[&](){
         if(terrainRaster.hasStorage())return memory.terrainRaster()!=nullptr;
-        if(!memory.acquireTerrainRaster(AmigaTerrainRaster::storageBytes)||
-           !terrainRaster.bindStorage(memory.terrainRaster(),AmigaTerrainRaster::storageBytes))return false;
-        gDownwellTerrainRasterResidentBytes=AmigaTerrainRaster::storageBytes;
+        const unsigned bytes=AmigaTerrainRaster::storageBytes+
+            (entryArea()==3?AmigaTerrainRaster::blueStorageBytes:0);
+        if(!memory.acquireTerrainRaster(bytes)||!terrainRaster.bindStorage(memory.terrainRaster(),bytes))return false;
+        gDownwellTerrainRasterResidentBytes=bytes;
         return true;
     };
     const auto releaseFieldColumns=[&](){
@@ -2801,6 +2806,10 @@ __attribute__((noinline)) static int runDownwell(void) {
     selectPaletteData(saveState.shader);
     Palette palette(selectedPaletteData,
                     sizeof(selectedPaletteData) / sizeof(selectedPaletteData[0]));
+    Palette aquiferPalette(aquiferPaletteData, 32);
+    const auto gameplayPalette = [&]() -> const Palette& {
+        return gameBitmap.bitplanes==3 ? aquiferPalette : palette;
+    };
 
     amigaRendererInit(&renderer, memory.game(), memory.hud());
     amigaRendererSetGameOrigin(&renderer, port.ringOrigin());
@@ -3845,9 +3854,14 @@ __attribute__((noinline)) static int runDownwell(void) {
                         wallDamage.clear();
                         terrainCopyTarget = nullptr;
                         terrainCopyBacking = nullptr;
-                        stagedBuffer = memory.menuForeground();
+                        renderer.gameHasBluePlane = port.runStage().area == 3;
+                        gameBitmap.bitplanes = renderer.gameHasBluePlane ? 3 : 2;
+                        const unsigned ringBytes = gameBitmap.dataSize();
+                        stagedBuffer = renderer.gameHasBluePlane
+                            ? memory.sceneCache() + 2 * ringBytes : memory.menuForeground();
                         for (unsigned buffer = 0; buffer < 2; ++buffer) {
-                            gameDisplay[buffer].data = memory.sceneCache() + buffer * downwellGameRingBytes;
+                            gameDisplay[buffer].data = memory.sceneCache() + buffer * ringBytes;
+                            gameDisplay[buffer].bitplanes = gameBitmap.bitplanes;
                             gameplayScene.invalidate(buffer);
                         }
                         gameplayRows.reset();
@@ -3863,7 +3877,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                     const unsigned hudBytes = DOWNWELL_HUD_BANK_BYTES;
                     const auto storage = GameplaySceneStorage::partition(
                         menuPlaneBytes * 2 + amigaMenuEntryPlaneBytes,
-                        downwellGameRingBytes, hudBytes);
+                        renderer.gameHasBluePlane ? 0 : downwellGameRingBytes, hudBytes);
                     // The level-exit and entry cover masks load into the same middle.
                     if (!storage.valid || DOWNWELL_RESULTS_BANK_BYTES > storage.resultsCapacity ||
                         DOWNWELL_SHOP_BANK_BYTES > storage.resultsCapacity ||
@@ -3935,7 +3949,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                     if(port.compactEntryDither()&&!selectEntryMaskBank()){exitCode=downwellGameplayFailed(__LINE__);break;}
                     DW_PROFILE_PHASE(profileEntryRaster);
                     Bitmap stageClear(stagedBuffer, downwellVisibleWidth,
-                        downwellGameRingHeight, 2, false, false, downwellDmaWidth);
+                        downwellGameRingHeight, gameBitmap.bitplanes, false, false, downwellDmaWidth);
                     stageClear.clear();
                     AmigaHardware::blitterDrain();
                     if (!terrainRaster.ready)
@@ -4079,7 +4093,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                             bulletSprites + back *
                                 gameplayRegularSpriteCount,
                             gameplayRegularSpriteCount,
-                            enemySprites[back], palette,
+                            enemySprites[back], gameplayPalette(),
                             port.ringOrigin()))
                         break;
                     // The transition frame draws the just-created entry wipe
@@ -4174,8 +4188,11 @@ __attribute__((noinline)) static int runDownwell(void) {
                                 port.player().ammo(), port.player().ammoCapacity()};
                     for (unsigned buffer = 0; buffer < 2; ++buffer) {
                         gameDisplay[buffer].data = memory.sceneCache() + buffer * downwellGameRingBytes;
+                        gameDisplay[buffer].bitplanes = 2;
                         gameplayScene.invalidate(buffer);
                     }
+                    gameBitmap.bitplanes = 2;
+                    renderer.gameHasBluePlane = 0;
                 } else if (!port.nextLevelRequested()) {
                     DW_PROFILE_SCOPE(profileClearStep);
                     if (!clear.step(port, liveInput)) { exitCode=downwellGameplayFailed(__LINE__); break; }
@@ -4406,7 +4423,8 @@ __attribute__((noinline)) static int runDownwell(void) {
                         if (saveState.shader != oldShader) {
                             selectPaletteData(saveState.shader);
                             palette.assign(selectedPaletteData);
-                            gameplayScene.repaint(palette);
+                            aquiferPalette.assign(aquiferPaletteData);
+                            gameplayScene.repaint(gameplayPalette());
                         }
                     }
                     if (action == Menu::Action::none) {
@@ -5201,10 +5219,10 @@ __attribute__((noinline)) static int runDownwell(void) {
                 {
                     DW_PROFILE_SCOPE(profileLaserRestore);
                     gameplayRays[back].prepare((UBYTE*)gameDisplay[back].data, port.ringOrigin(),
-                        rayVisible ? &rayLine : nullptr, changed);
+                        rayVisible ? &rayLine : nullptr, changed, renderer.gameHasBluePlane);
                 }
             }
-            if (fieldShape.visible || gameplayFields[back].present()) {
+            if (!renderer.gameHasBluePlane && (fieldShape.visible || gameplayFields[back].present())) {
                 DW_PROFILE_SCOPE(profileGoalFieldPrepare);
                 AmigaHardware::blitterDrain();
                 if (!gameplayFields[back].prepare((UBYTE*)gameDisplay[back].data, port.ringOrigin(), fieldShape, fieldChanged,
@@ -5223,11 +5241,26 @@ __attribute__((noinline)) static int runDownwell(void) {
             if (fieldShape.visible) {
                 DW_PROFILE_SCOPE(profileGoalFieldDraw);
                 AmigaHardware::blitterDrain();
+                if (renderer.gameHasBluePlane) {
+                    AmigaRenderer field = renderer;
+                    field.game = field.target = static_cast<UBYTE*>(gameDisplay[back].data);
+                    amigaRendererSetGameOrigin(&field,port.ringOrigin());
+                    amigaRendererSetClipRect(&field,downwellPlayfieldX,0,downwellPlayfieldWidth,downwellDisplayHeight);
+                    unsigned first=downwellDisplayHeight,end=0;
+                    amigaFieldWords(fieldShape,downwellPlayfieldX,0,downwellPlayfieldX+downwellPlayfieldWidth,
+                        downwellDisplayHeight,[&](int x,int y,unsigned mask,unsigned low,unsigned high){
+                            amigaRendererDrawPlanarWord(&field,x,y,UWORD(mask),UWORD(low),UWORD(high));
+                            if(unsigned(y)<first)first=unsigned(y);
+                            if(unsigned(y)+1>end)end=unsigned(y)+1;
+                        });
+                    if(first<end)dirtyGameRows(port.ringOrigin(),first,end-first,UBYTE(1u<<back));
+                } else {
 #ifdef DOWNWELL_PREPARED_FIELDS
                 if(!gameplayFields[back].draw()){exitCode=downwellGameplayFailed(__LINE__);break;}
 #else
                 gameplayFields[back].draw();
 #endif
+                }
 #ifdef DOWNWELL_CLEAR_VERIFY
                 // Compare the retained field before BOB damage can exclude rows.
                 exposeGameplayFrame(memory, gameDisplay[back], back, port);
@@ -5251,7 +5284,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                     bulletSprites + back *
                         gameplayRegularSpriteCount,
                     gameplayRegularSpriteCount,
-                    enemySprites[back], palette, port.ringOrigin(), -port.cameraShakeX()))
+                    enemySprites[back], gameplayPalette(), port.ringOrigin(), -port.cameraShakeX()))
                 frameReady = false;
             if(!terrainPaintSucceeded){exitCode=downwellGameplayFailed(__LINE__);break;}
             if (!frameReady) {

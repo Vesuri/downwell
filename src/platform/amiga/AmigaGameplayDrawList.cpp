@@ -516,6 +516,24 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
     }
 #endif
 
+    const auto& water = port.aquiferWater();
+    unsigned splashCount = water.splashCount();
+    const auto drawSplashBefore = [&](std::uint32_t bullet){
+        return water.drawSplashBefore(splashCount,bullet,[&](int x,int y,unsigned frame){
+            return append(port.hardMode()?724:723,UWORD(frame),downwellPlayfieldX+x-worldViewX,y-worldViewY,0);
+        });
+    };
+    const auto drawWater = [&]{
+        if (!water.present()) return true;
+        if (!drawSplashBefore(0)) return false;
+        const int y = water.surface()-worldViewY;
+        if (y >= -8 && y < downwellDisplayHeight+8) {
+            for (int x = 0; x <= 480; x += 16)
+                if (!append(port.hardMode()?735:734,0,downwellPlayfieldX+x-worldViewX,y,0)) return false;
+        }
+        return true;
+    };
+
 #ifndef DOWNWELL_REPLAY_VERIFY
     // Below the room actors (enemies, player) in both world compositions.
     if(!drawCompactRoomEffects(port,append,worldViewX,worldViewY))ready=false;
@@ -985,15 +1003,18 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
         // (-100000). Bullets draw newest slot first.
         for (unsigned index = port.bulletSlotEnd(); index-- > 0;) {
             const auto& bullet = port.bulletAt(index);
+            if (!bullet.active) continue;
+            if (splashCount && !drawSplashBefore(bullet.lifetimeId)) ready = false;
             // The pack generator checks every possible nearest-pixel
             // sample over 267..273 degrees for all twelve source frames:
             // the spread-adjusted artwork equals this offline quarter
             // turn. Other angles/guns need separately verified variants.
-            if (bullet.active && !append(bullet.sprite, bullet.drawFrame(),
+            if (!append(bullet.sprite, bullet.drawFrame(),
                     downwellPlayfieldX + 80 + bullet.x - port.cameraSteadyOffsetX(),
                     playerStartY + bullet.y - port.cameraOffsetY(), 0))
                 ready = false;
         }
+        if(!drawWater())ready=false;
 #ifndef DOWNWELL_REPLAY_VERIFY
         if(!drawCompactBones())ready=false;
         unsigned char order[GameplayWorld::enemyCapacity];unsigned drawn=0;

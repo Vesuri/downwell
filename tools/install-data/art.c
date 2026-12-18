@@ -438,14 +438,23 @@ static int sprite_frames(Art* a, const Selection* sel)
         int ok = 1;
         if (sel->frames != 0xffffffffu && (fi >= 32 || !(sel->frames & (1u << fi)))) continue;
         TRY(frame_canvas(a, id, fi, &canvas));
-        if (id == 72) {
-            u32 p;
-            for (p = 0; p < (u32)canvas.w * canvas.h; ++p) {
+        if (id == 72 || id == 723 || id == 734) {
+            u32 p, pixels = (u32)canvas.w * canvas.h;
+            u8* blue = dw_zalloc(pixels);
+            int any_blue = 0;
+            if (!blue) { img_free(&canvas); return 0; }
+            for (p = 0; p < pixels; ++p) {
                 u8* pixel = canvas.p + 4 * p;
-                if (pixel[0] == 0 && pixel[1] == 126 && pixel[2] == 255) {
+                if (pixel[3] && pixel[0] == 0 && pixel[1] == 126 && pixel[2] == 255) {
+                    any_blue = blue[p] = 1;
                     pixel[0] = 255; pixel[1] = 0; pixel[2] = 0;
                 }
             }
+            if (a->profile == P_GAME && any_blue) {
+                Rec mask = meta(id, 4096 + fi, s.ox, s.oy, canvas.w, canvas.h);
+                ok = add_pens(a, &mask, blue, canvas.w, canvas.h);
+            }
+            dw_free(blue);
         }
         if (a->profile == P_CLEAR && ANY(id, CLEAR_BORDERS)) {
             /* Nine repetitions 16 rows apart, painted in order. */

@@ -16,6 +16,7 @@ from PIL import Image
 # This exporter is also loaded by path by the host pixel-oracle tests.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from amiga_scene_contract import GAME_IDS, CAVERN_IDS, CATACOMB_IDS, AQUIFER_IDS, UPGRADE_PLAYER_IDS, BANK_BUDGETS, VERSION as SCENE_CONTRACT_VERSION, require_budget
+from amiga_scene_contract import BLUE_FRAME_OFFSET
 
 
 MAGIC = b"DWAP"
@@ -103,6 +104,8 @@ SELECTIONS = {
         44: None,    # sprSelectArrow
         51: None,    # sprTile1
         72: None,    # sprTileAquifer1
+        723: None, 724: None,  # Water entry and exit splash.
+        734: [0], 735: [0],   # Normal and hard WaterLine.
         74: None,    # sprTileCtest
         76: None,    # sprTileSurface
         84: None,    # sprSmoke: all nine source animation frames
@@ -829,11 +832,15 @@ def build_records(manifest, extracted, profile, language_path=None):
             if selected_frames is not None and frame_index not in selected_frames:
                 continue
             canvas = frame_canvas(sprite, frame, items, pages)
-            if sprite_id == 72:
-                # The two-plane renderer has three visible colour classes.
-                # Keep Aquifer's blue detail in the accent class.
-                canvas.putdata([(255, 0, 0, a) if (r, g, b) == (0, 126, 255) else (r, g, b, a)
-                                for r, g, b, a in canvas.get_flattened_data()])
+            if sprite_id in (72, 723, 734):
+                pixels = list(canvas.get_flattened_data())
+                blue = [int(a != 0 and (r, g, b) == (0, 126, 255)) for r, g, b, a in pixels]
+                if profile == "game" and any(blue):
+                    stride, mask = encode_planar(blue, canvas.width, canvas.height)
+                    encoded.append((sprite, BLUE_FRAME_OFFSET + frame_index, stride, mask))
+                # Keep red as the base pen, including in two-plane Result art.
+                canvas.putdata([(255, 0, 0, a) if bit else (r, g, b, a)
+                                for bit, (r, g, b, a) in zip(blue, pixels)])
             if profile == "clear" and sprite_id in (51, 74, 72, 70, 55):
                 # The two inclusive Result Draw border loops repeat every
                 # 16 pixels. Preserve overlap painter order for the 32px area

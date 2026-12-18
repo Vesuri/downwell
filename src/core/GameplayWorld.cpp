@@ -408,7 +408,26 @@ bool GameplayWorld::retireGameplayRoom() {
     if(!run_.sideCameraLockers.clear())return run_.effectsSucceeded=false;
     if(!resetCompactScenery())return false;
     resetCompactSpawning();
+    water_.reset();
+    run_.inWater=false;
     return true;
+}
+
+bool GameplayWorld::checkAquiferWater(PlayerMotion& player,bool dead){
+    bool wet;
+    int rise;
+    if(!water_.playerContact(player.offsetXFixed(),player.offsetYFixed(),player.inWater(),wet,rise))return false;
+    if(wet==player.inWater())return true;
+    // Enter sets gInWater before the splash and sound. Exit clears it after
+    // the sound, so both requests observe the underwater sound environment.
+    if(wet)run_.inWater=true;
+    water_.splash(player.offsetXFixed(),player.offsetYFixed(),rise,player.speedYFifths(),wet,
+                  nextBulletLifetimeId_,enemyRandom_);
+    if(wet||!dead)run_.soundPlayOL(wet?307:1,85,false,true,"waterThings");
+    player.setWaterContact(wet);
+    run_.inWater=wet;
+    if(wet&&player.speedYFifths()>640)player.setVerticalSpeedFifths(640);
+    return run_.effectsSucceeded;
 }
 
 bool GameplayWorld::stopBeforeNextArea() {
@@ -2377,6 +2396,9 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     else if(jetSound_>=0){run_.stopSound(jetSound_);jetSound_=-1;}
     // The garden's napping or teleported player keeps out of the Step.
     const bool playerSteps=!gardenRoom_||gardenPlayerActive();
+    if(water_.present())player_.configureWaterContact([](void* self,PlayerMotion& player,bool dead){
+        return static_cast<GameplayWorld*>(self)->checkAquiferWater(player,dead);
+    },this);
     PlayerMotionDelta motion = !playerSteps ? PlayerMotionDelta{} : downwell::stepGameplayPlayer(player_, death_, run_,
         currencyAccount_, health_, enemyRandom_, input, 240, 176,
         cameraMotion_.pixelX() - 80, cameraMotion_.pixelY() - 142,gardenControlsLocked_,
@@ -2409,6 +2431,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
                         176+int(downwell::roundGameMakerQ8(player.frameStartYFixed())));
                 });
         });
+    if(water_.present())player_.configureWaterContact(nullptr,nullptr);
     player_.configureBreakBoxResolver(nullptr, nullptr);
     if(!run_.effectsSucceeded)return {};
     if(run_.shops.allocatedCount)createCompactShopSpeech();
@@ -2738,7 +2761,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
         const auto result = run_.collectCurrency(gem.motion, gem.large, static_cast<unsigned>(gem.amount),
             player_, currencyAccount_,
             [this](int x, int y) { return solidResolver_ && solidResolver_(solidResolverContext_, x, y); }, enemyRandom_,
-            boneViewTopQ8_-176L*256);
+            boneViewTopQ8_-176L*256,water_.point(gem.x+240,gem.y+176));
         if (result != downwell::CurrencyStepResult::alive) {
             gem.active = false;
             continue;
@@ -2803,6 +2826,9 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     // still reads the previous Draw's view, including after a Collision snap.
     const long viewTop = 34L * 4096 + generationCameraY * 16;
     if(!reconcilePhase(PhaseBoundary::step))return {};
+    if(water_.present()&&!water_.step(run_.hardMode,[this](const auto& bounds,bool& hit){
+        return compactCorpseContact(bounds,false,hit);
+    })){run_.effectsSucceeded=false;return {};}
     // Collision work follows the complete ordinary Step and membership flush.
     // These retained adapters still need replacement by the mixed source pass.
     run_.collideSmokeWalls([&](const downwell::ContactBounds& bounds,auto emit){

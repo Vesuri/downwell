@@ -33,14 +33,14 @@ template<class Math,class Publish=NoPlayerFacingPublication>
 bool applyPlayerHorizontalInput(typename Math::Number& speed, int& facing,
                                 bool grounded, bool left, bool right,
                                 bool controlsLocked = false,bool writeFacing=true,
-                                Publish publish={}) {
+                                Publish publish={},bool wet=false) {
     if (controlsLocked) {
         speed = 0; // recovered global.noControl branch
         return true;
     }
     const auto acceleration = Math::ratio(1, 5);
     const auto turnBoost = Math::ratio(grounded ? 2 : 1);
-    const auto maximum = grounded ? Math::ratio(2) : Math::ratio(5, 2);
+    const auto maximum = grounded ? Math::ratio(2) : wet ? Math::ratio(23,10) : Math::ratio(5,2);
     const auto friction = grounded ? Math::ratio(2, 5) : Math::ratio(1, 10);
     const auto threshold = Math::ratio(3, 10);
     if (left) {

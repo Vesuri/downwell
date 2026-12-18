@@ -1,4 +1,5 @@
 #include "platform/amiga/AmigaPlaneBank.h"
+#include "platform/amiga/AmigaRenderer.h"
 #include "platform/amiga/AmigaGameplayAssetAdmission.h"
 #include "../../../generated/amiga-game-planes.h"
 #include "../../../generated/amiga-cavern-planes.h"
@@ -24,7 +25,7 @@ static void check(const char* sourcePath,const char* bankPath,unsigned expectedB
     unsigned checked=0;
     for(unsigned i=0;i<u32(source.data()+8);++i){
         const auto* r=source.data()+20+i*24;
-        if(u16(r+14)!=3)continue;
+        if(u16(r+14)!=3||u16(r+2)>=downwellBlueFrameOffset)continue;
         // tools/amiga_scene_contract.py SURFACE_ONLY_IDS: CPU effect-surface
         // art that the Chip plane bank leaves out.
         static const unsigned surfaceOnly[]={463,62463,470,62470,131,526,700,701,21,22,23};

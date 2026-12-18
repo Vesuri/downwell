@@ -37,6 +37,16 @@ static void writeWord(UBYTE* data, UWORD value) {
 #endif
 }
 
+static int drawsBluePlane(const AmigaRenderer* renderer) {
+    return renderer->gameHasBluePlane && renderer->target == renderer->game;
+}
+
+static void mergePlaneWord(UBYTE* word, UWORD mask, UWORD paint) {
+    const UWORD old = readWord(word);
+    const UWORD value = (old & (UWORD)~mask) | (paint & mask);
+    if (value != old) writeWord(word, value);
+}
+
 void amigaRendererDrawPlanarWord(AmigaRenderer* renderer,int x,int y,UWORD bits,UWORD low,UWORD high) {
     int left,right,first,last,column,shift,part;
     unsigned row;
@@ -71,6 +81,7 @@ void amigaRendererDrawPlanarWord(AmigaRenderer* renderer,int x,int y,UWORD bits,
             if(value!=old)writeWord(word,value);
             word+=planeBytes;
         }
+        if (drawsBluePlane(renderer)) mergePlaneWord(word, mask, 0);
     }
 }
 
@@ -92,6 +103,7 @@ void amigaRendererDrawTextWordsPen(AmigaRenderer* r,int x,int y,
     ULONG planeBytes;
     UWORD clips[9];
     UBYTE* dest;
+    const int blue = drawsBluePlane(r);
     if(!words || words>8 || !height)return;
     if(right>downwellVisibleWidth)right=downwellVisibleWidth;
     if(bottom>downwellDisplayHeight)bottom=downwellDisplayHeight;
@@ -133,6 +145,7 @@ void amigaRendererDrawTextWordsPen(AmigaRenderer* r,int x,int y,
             if(bits) {
                 writeWord(out,(readWord(out)&(UWORD)~bits)|(pen&1u?ink&bits:0));
                 writeWord(out+planeBytes,(readWord(out+planeBytes)&(UWORD)~bits)|(pen&2u?ink&bits:0));
+                if (blue) mergePlaneWord(out+2*planeBytes,bits,pen&4u?ink:0);
             }
         }
         mask+=stride;white+=stride;
@@ -163,6 +176,10 @@ static void setPixel(AmigaRenderer* renderer, int x, int y, unsigned pen) {
     row[planeBytes + (x >> 3)] &= (UBYTE)~mask;
     if (pen & 1u) row[x >> 3] |= mask;
     if (pen & 2u) row[planeBytes + (x >> 3)] |= mask;
+    if (drawsBluePlane(renderer)) {
+        UBYTE* blue = row + 2*planeBytes + (x >> 3);
+        *blue = (*blue & (UBYTE)~mask) | (pen & 4u ? mask : 0);
+    }
 }
 
 static UBYTE sourceSpanByte(const UBYTE* row, int planeBytes, int sourceX) {
@@ -223,6 +240,7 @@ static void drawAssetNormal(AmigaRenderer* renderer,
     int lastY;
     int y;
     ULONG destinationPlaneBytes;
+    const int blue = drawsBluePlane(renderer);
 
     if (clipLeft < 0) clipLeft = 0;
     if (clipTop < 0) clipTop = 0;
@@ -279,7 +297,7 @@ static void drawAssetNormal(AmigaRenderer* renderer,
        W3.12: without the blitter (the Fast RAM scratch layers) wide assets
        take its word loop too, not the byte loop below: the open shop
        menu's whole-box redraws cost about 120 ms an update that way. */
-    if (((width <= 32 && (lastY-firstY <= 24 || planeBytes == 2)) || !renderer->blitterEnabled) &&
+    if (((width <= 32 && (lastY-firstY <= 24 || planeBytes == 2)) || !renderer->blitterEnabled || blue) &&
         !(planeBytes & 1)) {
         const int firstWord = clipLeft >> 4, lastWord = (clipRight-1) >> 4;
         const UWORD firstMask = (UWORD)(0xffffu >> (clipLeft & 15));
@@ -320,6 +338,7 @@ static void drawAssetNormal(AmigaRenderer* renderer,
                         writeWord(target, (UWORD)((readWord(target) & (UWORD)~m) | (UWORD)(low >> 16)));
                         writeWord(target + destinationPlaneBytes,
                             (UWORD)((readWord(target + destinationPlaneBytes) & (UWORD)~m) | (UWORD)(high >> 16)));
+                        if (blue) mergePlaneWord(target+2*destinationPlaneBytes,m,pen>=0&&(pen&4)?m:0);
                     }
                     if (mask & 0xffffu) {
                         UBYTE* target = targetRow + baseWord * 2 + 2;
@@ -327,6 +346,7 @@ static void drawAssetNormal(AmigaRenderer* renderer,
                         writeWord(target, (UWORD)((readWord(target) & (UWORD)~m) | (UWORD)low));
                         writeWord(target + destinationPlaneBytes,
                             (UWORD)((readWord(target + destinationPlaneBytes) & (UWORD)~m) | (UWORD)high));
+                        if (blue) mergePlaneWord(target+2*destinationPlaneBytes,m,pen>=0&&(pen&4)?m:0);
                     }
                 }
                 source += 2; targetRow += downwellBytesPerPlaneLine;
@@ -372,6 +392,7 @@ static void drawAssetNormal(AmigaRenderer* renderer,
                         writeWord(target, (readWord(target) & (UWORD)~mask) | (low & mask));
                         writeWord(target+destinationPlaneBytes,
                             (readWord(target+destinationPlaneBytes) & (UWORD)~mask) | (high & mask));
+                        if (blue) mergePlaneWord(target+2*destinationPlaneBytes,mask,outputPen>=0&&(outputPen&4)?mask:0);
                     }
                 }
                 source += planeBytes; targetRow += downwellBytesPerPlaneLine;
@@ -396,6 +417,7 @@ static void drawAssetNormal(AmigaRenderer* renderer,
                 writeWord(target, (readWord(target) & (UWORD)~mask) | (low & mask));
                 writeWord(target+destinationPlaneBytes,
                     (readWord(target+destinationPlaneBytes) & (UWORD)~mask) | (high & mask));
+                if (blue) mergePlaneWord(target+2*destinationPlaneBytes,mask,outputPen>=0&&(outputPen&4)?mask:0);
             }
             source += planeBytes; targetRow += downwellBytesPerPlaneLine;
             if (++targetY == targetHeight) {
@@ -405,7 +427,7 @@ static void drawAssetNormal(AmigaRenderer* renderer,
         }
         return;
     }
-    if (renderer->blitterEnabled) {
+    if (renderer->blitterEnabled && !blue) {
         const ULONG sourcePlaneBytes = (ULONG)(UWORD)planeBytes * (UWORD)height;
         int remaining = lastY - firstY;
         int sourceY = firstY - top;
@@ -478,6 +500,10 @@ static void drawAssetNormal(AmigaRenderer* renderer,
                                (plane0 & opaque));
             *target1 = (UBYTE)((*target1 & (UBYTE)~opaque) |
                                (plane1 & opaque));
+            if (blue) {
+                UBYTE* target2 = target1 + destinationPlaneBytes;
+                *target2 = (*target2 & (UBYTE)~opaque) | (outputPen>=0&&(outputPen&4)?opaque:0);
+            }
         }
     }
 }
@@ -530,6 +556,7 @@ void amigaRendererInit(AmigaRenderer* renderer, UBYTE* game, UBYTE* hud) {
     renderer->hud = hud;
     renderer->gameOrigin = 0;
     renderer->blitterEnabled = 0;
+    renderer->gameHasBluePlane = 0;
     amigaRendererClearClipRect(renderer);
 }
 
@@ -550,7 +577,7 @@ void amigaRendererClear(AmigaRenderer* renderer, unsigned pen) {
     int savedWidth = renderer->clipWidth;
     int savedHeight = renderer->clipHeight;
     if (renderer->blitterEnabled && pen == 0 &&
-        amigaBlitterClearPlanar(renderer->game, downwellGameRingHeight, 2) &&
+        amigaBlitterClearPlanar(renderer->game, downwellGameRingHeight, renderer->gameHasBluePlane ? 3 : 2) &&
         amigaBlitterClearPlanar(renderer->hud, downwellDisplayHeight, 2))
         return;
     for (index = 0; index < downwellGameRingPlaneBytes; ++index) {
@@ -560,6 +587,8 @@ void amigaRendererClear(AmigaRenderer* renderer, unsigned pen) {
     }
     for (index = 0; index < downwellLayerBytes; ++index)
         renderer->hud[index] = 0;
+    if (renderer->gameHasBluePlane)
+        memset(renderer->game+downwellGameRingBytes,pen&4u?0xff:0,downwellGameRingPlaneBytes);
     renderer->target = savedTarget;
     renderer->clipX = savedX;
     renderer->clipY = savedY;
@@ -572,6 +601,7 @@ void amigaRendererClearGameRows(AmigaRenderer* renderer,
     int y;
     const UBYTE low = (pen & 1u) ? 0xff : 0;
     const UBYTE high = (pen & 2u) ? 0xff : 0;
+    const unsigned planes = renderer->gameHasBluePlane ? 3 : 2;
     if (firstY < 0) { height += firstY; firstY = 0; }
     if (firstY + height > downwellDisplayHeight)
         height = downwellDisplayHeight - firstY;
@@ -582,14 +612,14 @@ void amigaRendererClearGameRows(AmigaRenderer* renderer,
         unsigned first = count;
         unsigned plane;
         if (first > downwellGameRingHeight - row) first = downwellGameRingHeight - row;
-        for (plane = 0; plane < 2; ++plane) {
+        for (plane = 0; plane < planes; ++plane) {
             UBYTE* base = renderer->game + plane * downwellGameRingPlaneBytes;
             if (!amigaBlitterClearPlanar(base + row * downwellBytesPerPlaneLine, first, 1))
                 break;
             if (first < count && !amigaBlitterClearPlanar(base, count - first, 1))
                 break;
         }
-        if (plane == 2) return;
+        if (plane == planes) return;
     }
     for (y = firstY; y < firstY + height; ++y) {
         unsigned physicalY;
@@ -604,6 +634,8 @@ void amigaRendererClearGameRows(AmigaRenderer* renderer,
             renderer->game[offset + byte] = low;
             renderer->game[downwellGameRingPlaneBytes + offset + byte] = high;
         }
+        if (renderer->gameHasBluePlane)
+            memset(renderer->game+downwellGameRingBytes+offset,pen&4u?0xff:0,downwellBytesPerPlaneLine);
     }
 }
 
@@ -683,6 +715,7 @@ void amigaRendererFillRect(AmigaRenderer* renderer,
     const UBYTE lastMask = (UBYTE)(0xffu << (7 - ((right - 1) & 7)));
     const UBYTE low = (pen & 1) ? 0xff : 0;
     const UBYTE high = (pen & 2) ? 0xff : 0;
+    const int blue = drawsBluePlane(renderer);
     for (py = top; py < bottom; ++py) {
         unsigned targetY = (unsigned)py;
         ULONG rowOffset;
@@ -704,6 +737,10 @@ void amigaRendererFillRect(AmigaRenderer* renderer,
                                (low & mask));
             *target1 = (UBYTE)((*target1 & (UBYTE)~mask) |
                                (high & mask));
+            if (blue) {
+                UBYTE* target2 = target1 + destinationPlaneBytes;
+                *target2 = (*target2 & (UBYTE)~mask) | (pen&4?mask:0);
+            }
         }
     }
     }
@@ -1175,6 +1212,7 @@ void amigaRendererDrawBorderGlyph(AmigaRenderer* renderer, const UBYTE rows[10],
     ULONG planeBytes, clip;
     UBYTE* dest;
     const UWORD low = (UWORD)(pen & 1u ? 0xffffu : 0), high = (UWORD)(pen & 2u ? 0xffffu : 0);
+    const int blue = drawsBluePlane(renderer);
     if (right > downwellVisibleWidth) right = downwellVisibleWidth;
     if (bottom > downwellDisplayHeight) bottom = downwellDisplayHeight;
     if (originX > left) left = originX;
@@ -1209,12 +1247,14 @@ void amigaRendererDrawBorderGlyph(AmigaRenderer* renderer, const UBYTE rows[10],
             const UWORD m = (UWORD)(bits >> 16), i = (UWORD)(ink >> 16);
             writeWord(word, (UWORD)((readWord(word) & (UWORD)~m) | (i & low)));
             writeWord(word + planeBytes, (UWORD)((readWord(word + planeBytes) & (UWORD)~m) | (i & high)));
+            if (blue) mergePlaneWord(word+2*planeBytes,m,pen&4u?i:0);
         }
         if (bits & 0xffffu) {
             UBYTE* word = dest + base * 2 + 2;
             const UWORD m = (UWORD)bits, i = (UWORD)ink;
             writeWord(word, (UWORD)((readWord(word) & (UWORD)~m) | (i & low)));
             writeWord(word + planeBytes, (UWORD)((readWord(word + planeBytes) & (UWORD)~m) | (i & high)));
+            if (blue) mergePlaneWord(word+2*planeBytes,m,pen&4u?i:0);
         }
         dest += downwellBytesPerPlaneLine;
         if (++physical == ringHeight) { physical = 0; dest -= planeBytes; }
@@ -1626,6 +1666,7 @@ void amigaRendererDrawWordRows(AmigaRenderer* renderer, const UWORD* rows,
     int clipRight = renderer->clipX + renderer->clipWidth;
     int clipBottom = renderer->clipY + renderer->clipHeight;
     const int game = renderer->target == renderer->game;
+    const int blue = drawsBluePlane(renderer);
     const ULONG planeBytes = game ? downwellGameRingPlaneBytes : downwellPlaneBytes;
     const unsigned targetHeight = game ? downwellGameRingHeight : downwellDisplayHeight;
     int y, shift, baseWord, from, to;
@@ -1661,12 +1702,14 @@ void amigaRendererDrawWordRows(AmigaRenderer* renderer, const UWORD* rows,
                 writeWord(targetRow, (UWORD)((readWord(targetRow) & (UWORD)~m) | (UWORD)(low >> 16)));
                 writeWord(targetRow + planeBytes,
                     (UWORD)((readWord(targetRow + planeBytes) & (UWORD)~m) | (UWORD)(high >> 16)));
+                if (blue) mergePlaneWord(targetRow+2*planeBytes,m,0);
             }
             if (mask & 0xffffu) {
                 const UWORD m = (UWORD)mask;
                 writeWord(targetRow + 2, (UWORD)((readWord(targetRow + 2) & (UWORD)~m) | (UWORD)low));
                 writeWord(targetRow + 2 + planeBytes,
                     (UWORD)((readWord(targetRow + 2 + planeBytes) & (UWORD)~m) | (UWORD)high));
+                if (blue) mergePlaneWord(targetRow+2+2*planeBytes,m,0);
             }
         }
         targetRow += downwellBytesPerPlaneLine;
@@ -1708,10 +1751,7 @@ void amigaRendererDrawAsset(AmigaRenderer* renderer,
     if (!flipX) {
         drawAssetNormal(renderer, data, originX, originY,
                         width, height, planeBytes, anchorX, anchorY, -1);
-        return;
-    }
-
-    for (y = 0; y < height; ++y) {
+    } else for (y = 0; y < height; ++y) {
         const ULONG sourcePlaneBytes = (ULONG)planeBytes * (ULONG)height;
         const UBYTE* row = data + y * planeBytes;
         for (x = 0; x < width; ++x) {
@@ -1725,6 +1765,9 @@ void amigaRendererDrawAsset(AmigaRenderer* renderer,
             }
         }
     }
+    if (drawsBluePlane(renderer) && (sprite==72 || sprite==723 || sprite==734))
+        amigaRendererDrawAssetPen(renderer,pack,packEnd,sprite,frame+downwellBlueFrameOffset,
+                                  anchorX,anchorY,flipX,6);
 }
 
 int amigaRendererDrawAssetOutlined(AmigaRenderer* renderer,
@@ -1843,7 +1886,7 @@ void amigaRendererDrawAssetPen(AmigaRenderer* renderer,
         return;
     if (!flipX) {
         drawAssetNormal(renderer, data, originX, originY,
-                        width, height, planeBytes, anchorX, anchorY, (int)(outputPen & 3));
+                        width, height, planeBytes, anchorX, anchorY, (int)(outputPen & 7));
         return;
     }
     for (y = 0; y < height; ++y) {

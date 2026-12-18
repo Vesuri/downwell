@@ -39,7 +39,6 @@ void AreaOneBuilder::reset(int x, int y, GameMakerRandom& random, const Setup& s
         aquiferSplash_ = setup.level == 1;
         generationCount_ = aquiferSplash_ ? -10 : -1;
         levelLength_ = (setup.hard ? 4 : 5) + setup.level;
-        if (!aquiferSplash_) ++deferredCreates_; // WaterLine at (160, 0), A1.2.
     } else {
         levelLength_ = (area_ == 1 ? 15 : 13) + setup.level;
     }
@@ -498,7 +497,7 @@ bool AreaOneBuilder::emitLiteralText(const std::uint8_t* text, std::uint32_t len
     const bool ok = traversal.run(text, length, extraRows,
         [&](char symbol, int x, int y) {
             if (area_ == 3) {
-                // The later owners are admitted in A1.2, A1.4 and A1.5.
+                // The later owners are admitted in A1.4 and A1.5.
                 // Preserve the synchronous Create draws at each birth.
                 switch (symbol) {
                 case 'A': // coralSpike chooses its initial frame.
@@ -519,7 +518,7 @@ bool AreaOneBuilder::emitLiteralText(const std::uint8_t* text, std::uint32_t len
                         ++deferredCreates_;
                     }
                     break;
-                case '~': ++deferredCreates_; break; // WaterLine Create has no RNG.
+                case '~': return emitObject(95,160,y,random,emit,context);
                 default: break;
                 }
                 return true;

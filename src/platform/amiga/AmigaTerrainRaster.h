@@ -17,7 +17,9 @@ public:
     static constexpr unsigned ringRows = 1024;
 private:
     using PixelColumn = UWORD[ringRows][2][AmigaGameplayRows::terrainWords];
+    using BlueColumn = UWORD[ringRows][AmigaGameplayRows::terrainWords];
     PixelColumn* pixels_=nullptr;
+    BlueColumn* blue_=nullptr;
     // World row + 1 whose pixels each slot holds; 0 when none.
     UWORD owner_[3][ringRows]{};
     static unsigned slot(unsigned y){return (y+8)&(ringRows-1);}
@@ -54,11 +56,14 @@ public:
     static constexpr unsigned bandStorageBytes=512*sizeof(AmigaPatternRow);
 #endif
     static constexpr unsigned storageBytes = 3*sizeof(PixelColumn)+bandStorageBytes;
+    static constexpr unsigned blueStorageBytes = 3*sizeof(BlueColumn);
     // Borrow gameplay-only ordinary memory. A live lease cannot be replaced;
     // retirement invalidates every cached/borrowed row before storage is freed.
     bool bindStorage(void* storage,unsigned bytes){
-        if(!storage||bytes!=storageBytes||pixels_)return false;
+        if(!storage||pixels_||(bytes!=storageBytes&&bytes!=storageBytes+blueStorageBytes))return false;
         pixels_=static_cast<PixelColumn*>(storage);
+        blue_=bytes==storageBytes ? nullptr : reinterpret_cast<BlueColumn*>(
+            static_cast<UBYTE*>(storage)+storageBytes);
         bands_=bandStorageBytes?reinterpret_cast<AmigaPatternRow*>(pixels_+3):nullptr;
         initial_=nullptr;patternBorrowed_=false;ready=false;
         prepareFirst_=rows;prepareEnd_=0;
@@ -69,7 +74,7 @@ public:
         for(auto& revision:shopRevision_)revision=0;
         return true;
     }
-    void releaseStorage(){ready=false;initial_=nullptr;pixels_=nullptr;bands_=nullptr;patternBorrowed_=false;
+    void releaseStorage(){ready=false;initial_=nullptr;pixels_=nullptr;blue_=nullptr;bands_=nullptr;patternBorrowed_=false;
         prepareFirst_=rows;prepareEnd_=0;fallbackFirst_=rows;fallbackEnd_=0;}
     bool hasStorage()const{return pixels_!=nullptr;}
     static constexpr unsigned x = AmigaGameplayRows::terrainX;

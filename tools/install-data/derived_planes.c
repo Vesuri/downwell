@@ -135,7 +135,7 @@ int derived_plane_bank(Context* c, const Buf* pack, const char* name)
         DwapRecord r;
         u32 plane, k;
         dwap_record(pack, i, &r);
-        if (r.flags != 3) continue;
+        if (r.flags != 3 || r.frame >= 4096) continue; /* Blue coverage is CPU-only. */
         for (k = 0; k < sizeof surfaceOnly / sizeof surfaceOnly[0] && surfaceOnly[k] != r.sprite; ++k) continue;
         if (k < sizeof surfaceOnly / sizeof surfaceOnly[0]) continue;
         plane = (u32)(r.stride / 8) * r.height;

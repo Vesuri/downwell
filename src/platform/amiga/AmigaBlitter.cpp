@@ -1,6 +1,7 @@
 #include "framework/AmigaHardware.h"
 #include "framework/Bitmap.h"
 #include "AmigaPlaneBank.h"
+#include "AmigaRenderer.h"
 #ifdef DOWNWELL_PREPARED_FIELDS
 #include "AmigaFieldBands.h"
 #include "AmigaFieldComposite.h"
@@ -267,7 +268,8 @@ int amigaBlitterVerifyGamePlanes(const UBYTE* pack,UBYTE* target){
     static UBYTE expected[2][8*48];
     const unsigned count=number(pack+8);
     for(unsigned i=0;i<count;++i){
-        const UBYTE* r=pack+20+i*24;if(word(r+14)!=3)continue;
+        const UBYTE* r=pack+20+i*24;
+        if(word(r+14)!=3||word(r+2)>=downwellBlueFrameOffset)continue;
         const unsigned width=word(r+8),height=word(r+10),stride=word(r+12)/8;
         const unsigned plane=stride*height;
         const UBYTE* source=pack+number(r+16);

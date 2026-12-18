@@ -60,6 +60,7 @@ private:
     unsigned planeOffset_ = 0, wrapWaitOffset_ = 0, overlayOffset_ = 0, scrollOffset_ = 0;
     unsigned lead_ = 0;
     unsigned exitModeOffset_, exitMaskOffset_;
+    unsigned worldPlanes_ = 2;
     const UBYTE* exitMaskData_ = nullptr;
     const void* gameData_ = nullptr;
 };

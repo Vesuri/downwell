@@ -70,12 +70,13 @@ struct RunSession {
     // Script fields for owners that keep none of their own (the compact
     // world's objects); nothing reads them back across calls.
     SoundPlayState soundCaller;
+    bool inWater = false;
     SoundRequestAudio audio(int category=-1,bool cut=false){
         return SoundRequestAudio(voices,soundRequests).context(category,cut);
     }
     // soundPlay(asset, priority, loop, cut): the new voice (sndsnd).
     int soundPlay(int asset,int priority,bool loop,bool cut){
-        SoundPlayEnvironment env;auto a=audio(-1,cut);int result=-1;
+        SoundPlayEnvironment env;env.inWater=inWater;auto a=audio(-1,cut);int result=-1;
         SoundPlayScript::plain(soundCaller,env,a,asset,priority,loop,cut,result,effectsSucceeded);
         return result;
     }
@@ -84,11 +85,11 @@ struct RunSession {
     // which also needs the caller's y and the view: the overload below).
     // The gunshot channel's bgmDuck is music (WM).
     int soundPlayOL(int asset,int priority,bool loop,bool cut,const char* channel){
-        SoundPlayEnvironment env;return soundPlayOL(asset,priority,loop,cut,channel,env);
+        SoundPlayEnvironment env;env.inWater=inWater;return soundPlayOL(asset,priority,loop,cut,channel,env);
     }
     int soundPlayOL(int asset,int priority,bool loop,bool cut,const char* channel,
         Fixed16 y,Fixed16 viewY,Fixed16 viewHeight){
-        SoundPlayEnvironment env;env.y=y;env.viewY=viewY;env.viewHeight=viewHeight;
+        SoundPlayEnvironment env;env.inWater=inWater;env.y=y;env.viewY=viewY;env.viewHeight=viewHeight;
         return soundPlayOL(asset,priority,loop,cut,channel,env);
     }
     int soundPlayOL(int asset,int priority,bool loop,bool cut,const char* channel,SoundPlayEnvironment& env){
@@ -561,12 +562,12 @@ struct RunSession {
     template<class Solid, class Random>
     CurrencyStepResult collectCurrency(GemMotion& motion, bool large, unsigned amount,
         PlayerMotion& player, CurrencyAccount& currency, Solid solid, Random& random,
-        long viewTopQ8=0x7fffffffL) {
+        long viewTopQ8=0x7fffffffL, bool currencyWet=false) {
         const bool attracted=motion.attracted;
         const auto result = stepCurrency(motion, large, amount,
             player.frameStartXFixed(), player.frameStartYFixed(),
             player.offsetXFixed(), player.offsetYFixed(), currency, solid, random,
-            upgrades.levels[20] != 0);
+            upgrades.levels[20] != 0, currencyWet);
         if(result==CurrencyStepResult::expired){
             if(!attracted)soundPlay(166,30,false,true);
             return result;
@@ -885,6 +886,10 @@ struct RunSession {
                 random.chooseIndexSmall(1); // soundPlay(choose(86), 80, 0, 1)
                 soundPlay(86,80,false,true);
                 break;
+            case Event::waterJump:
+                soundPlayOL(313+random.chooseIndexSmall(2),80,false,true,"waterThings");
+                random.advance(10); // two airBubbleMicro Creates, whose lives belong to A1.4
+                break;
             case Event::land:
                 soundLand(random,material(),dead);
                 break;
@@ -1034,6 +1039,7 @@ struct RunSession {
     void reset(const RunRecords& saved = {}) {
         fallDepth={};
         oxygen=Fixed16::fromInteger(100);
+        inWater=false;
         for(auto& sound:overlapSounds)sound=0;
         fieldWind={};
         audio().stopAll();

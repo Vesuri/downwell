@@ -17,6 +17,7 @@ volatile unsigned amigaAmmoFactoredMode=DOWNWELL_AMMO_FACTORED;
 #include "core/EffectMaskAssets.h"
 #include "platform/amiga/AmigaShopMenu.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
@@ -775,6 +776,36 @@ int main(int argc, char** argv) {
         std::istreambuf_iterator<char>(input),
         std::istreambuf_iterator<char>()};
     require(!gamePack.empty(), "Amiga game pack can be read");
+    {
+        UBYTE world[downwellAquiferRingBytes] = {}, hud[downwellLayerBytes] = {};
+        AmigaRenderer aquifer;
+        amigaRendererInit(&aquifer,world,hud);
+        aquifer.gameHasBluePlane=1;
+        amigaRendererSetGameOrigin(&aquifer,318);
+        amigaRendererSetClipRect(&aquifer,0,0,downwellVisibleWidth,downwellDisplayHeight);
+        const auto* data=gamePack.data();
+        const auto* end=data+gamePack.size();
+        amigaRendererDrawAsset(&aquifer,data,end,734,0,128,6,0);
+        amigaRendererDrawAsset(&aquifer,data,end,735,0,144,6,0);
+        unsigned blue=0,red=0;
+        for (unsigned at=0;at<downwellGameRingPlaneBytes;++at) {
+            blue+=world[downwellGameRingBytes+at]!=0;
+            red+=(world[downwellGameRingPlaneBytes+at]&~world[downwellGameRingBytes+at])!=0;
+        }
+        require(blue&&red,"Aquifer can publish both surface colors across a circular ring wrap");
+        amigaRendererFillRect(&aquifer,120,0,16,6,2);
+        require(std::all_of(world+downwellGameRingBytes,world+downwellAquiferRingBytes,
+            [](UBYTE byte){return byte==0;}),"an opaque red overlay clears the blue plane across the wrap");
+        amigaRendererClearGameRows(&aquifer,0,24,0);
+        amigaRendererDrawAsset(&aquifer,data,end,72,0,128,8,0);
+        amigaRendererDrawAsset(&aquifer,data,end,72,16,144,8,0);
+        blue=red=0;
+        for (unsigned at=0;at<downwellGameRingPlaneBytes;++at) {
+            blue+=world[downwellGameRingBytes+at]!=0;
+            red+=(world[downwellGameRingPlaneBytes+at]&~world[at]&~world[downwellGameRingBytes+at])!=0;
+        }
+        require(blue&&red,"Aquifer tiles retain independent red and blue pens");
+    }
     const unsigned runtimeSprites[][2] = {
         {0, 2}, {1, 8}, {3, 4}, {12, 8}, {27, 8}, {31, 4}, {37, 5},
         {127, 1}, {133, 4}, {134, 4}, {139, 2}, {153, 4}, {154, 1}, {157, 4}, {162, 4},

@@ -164,8 +164,10 @@ bool DownwellGameplayCopperList::build(
     unsigned actorCount, const Sprite& overflowSprite,
     const Palette& palette, unsigned ringOrigin, int shiftX)
 {
+    worldPlanes_ = game.bitplanes;
+    if (worldPlanes_ != 2 && worldPlanes_ != 3) return false;
     if (!beginCroppedDisplay(*this) ||
-        !move(bplcon0, 0x4401) ||
+        !move(bplcon0, worldPlanes_ == 3 ? 0x5401 : 0x4401) ||
         !move(bplcon2, 0x0044) || // PF2 HUD above sprites; sprites above PF1 world
         !move(bplcon1, 0) ||
         !move(bpl1mod, downwellFetchModulo) ||
@@ -184,9 +186,9 @@ bool DownwellGameplayCopperList::build(
         return false;
 
     exitModeOffset_ = moveOffset(bplcon0);
+    // With three PF1 planes, BPL5 follows the world ring. BPL6 alone can
+    // cover the entire picture using the foreground PF2 pens 12..15.
     exitMaskOffset_ = size();
-    // The same high-bit cover masks both playfields. PF2 keeps its HUD and
-    // sprite priority; pens 4..7 and 12..15 are black. No world repaint.
     if (!pointer(bpl5pth, nullptr) || !pointer(bpl6pth, nullptr)) return false;
     exitMaskData_ = nullptr;
 
@@ -196,7 +198,7 @@ bool DownwellGameplayCopperList::build(
     wrapWaitOffset_ = size();
     // Fixed shape, including the PAL line-255 bridge, permits word patches.
     if (!wait(255, 0xdf) || !wait(downwellDisplayVStartCropped + downwellDisplayHeight - 1, 0xdf) ||
-        !showBitmap(game, 1, 2, downwellFetchCropBytes * 8, 0, 2) || !finish())
+        !showBitmap(game, 1, 2, downwellFetchCropBytes * 8, 0, worldPlanes_) || !finish())
         return false;
     gameData_ = nullptr;
     return update(game, ringOrigin, shiftX);
@@ -206,23 +208,26 @@ bool DownwellGameplayCopperList::updateExitMask(const UBYTE* mask)
 {
     if (mask == exitMaskData_) return true;
     const UBYTE* fetch = mask ? mask + downwellFetchCropBytes : nullptr;
-    const bool ok = patchPointer(exitMaskOffset_, fetch) &&
+    const bool ok = (worldPlanes_ == 3 || patchPointer(exitMaskOffset_, fetch)) &&
         patchPointer(exitMaskOffset_ + 4, fetch) &&
-        patchMove(exitModeOffset_, mask ? 0x6401 : 0x4401);
+        patchMove(exitModeOffset_, mask ? 0x6401 : worldPlanes_ == 3 ? 0x5401 : 0x4401);
     if (ok) exitMaskData_ = mask;
     return ok;
 }
 
 bool DownwellGameplayCopperList::update(const Bitmap& game, unsigned ringOrigin, int shiftX)
 {
-    if (ringOrigin >= downwellGameRingHeight || shiftX < -15 || shiftX > 15) return false;
+    if (game.bitplanes != worldPlanes_ || ringOrigin >= downwellGameRingHeight ||
+        shiftX < -15 || shiftX > 15) return false;
     // A right shift delays PF1; a left one fetches a word further on and
     // delays by the rest. The playfield is far from both fetch edges.
     const unsigned lead = shiftX < 0 ? 2 : 0;
     if (gameData_ != game.data || lead_ != lead) {
         const UBYTE* base = (const UBYTE*)game.data + downwellFetchCropBytes + lead;
         if (!patchPointer(wrapWaitOffset_ + 4, base) ||
-            !patchPointer(wrapWaitOffset_ + 8, base + downwellGameRingPlaneBytes)) return false;
+            !patchPointer(wrapWaitOffset_ + 8, base + downwellGameRingPlaneBytes) ||
+            (worldPlanes_ == 3 && !patchPointer(wrapWaitOffset_ + 12, base + downwellGameRingBytes)))
+            return false;
         gameData_ = game.data;
         lead_ = lead;
     }
@@ -238,6 +243,7 @@ bool DownwellGameplayCopperList::update(const Bitmap& game, unsigned ringOrigin,
     // of the boundary and before line 256's first fetch at DDFSTRT.
     return patchPointer(planeOffset_, data) &&
            patchPointer(planeOffset_ + 4, data + downwellGameRingPlaneBytes) &&
+           (worldPlanes_ == 2 || patchPointer(exitMaskOffset_, data + downwellGameRingBytes)) &&
            patchWait(wrapWaitOffset_, line < 255 ? line : 255, 0xdf) &&
            patchWait(wrapWaitOffset_ + 2, line == 255 ? 0 : line,
                      line == 255 ? 0x01 : 0xdf);

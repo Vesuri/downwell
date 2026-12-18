@@ -347,10 +347,13 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
     const AmigaTerrainDecoration* decorations, unsigned decorationCount,
     const GameplayWorld* runtime, const UBYTE* pack, const UBYTE* end,
     int viewX, int viewY, int clipX, int clipY, int clipWidth, int clipHeight) {
+#ifdef DOWNWELL_TERRAIN_BATCH
+    const bool batchEnabled = useTerrainBatch && !renderer->gameHasBluePlane;
+#endif
 #ifdef DOWNWELL_TERRAIN_BATCH_VERIFY
     alignas(UWORD) static UBYTE expected[downwellGameRingBytes];
     AmigaRenderer oracle=*renderer;
-    if(useTerrainBatch&&!directSurface){
+    if(batchEnabled&&!directSurface){
         AmigaHardware::blitterDrain();
         std::memcpy(expected,renderer->game,sizeof expected);
         oracle.game=oracle.target=expected;
@@ -360,7 +363,7 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
     unsigned index;
     const int firstWorldY = viewY + clipY;
     const int finalWorldY = firstWorldY + clipHeight;
-    const auto drawGameAsset = [pack, end](AmigaRenderer* target, UWORD sprite,
+    const auto drawGameAsset = [&](AmigaRenderer* target, UWORD sprite,
         UWORD frame, int x, int y, int flip) {
         DW_PROFILE_SCOPE(profileTerrainAsset);
         if(directSurface){
@@ -377,7 +380,7 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
             return;
         }
 #ifdef DOWNWELL_TERRAIN_BATCH
-        if(useTerrainBatch){
+        if(batchEnabled){
             if(sprite==wallSprite && !flip && amigaRendererBatchTerrainTile(&terrainBatch,frame,x,y))return;
             amigaRendererFlushTerrainBatch(&terrainBatch);
         }
@@ -388,7 +391,7 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
         const downwell::RoomPack& rooms, const downwell::PackedRoom& room,
         int viewX, int viewY, int clipX, int clipY, int width, int height) {
 #ifdef DOWNWELL_TERRAIN_BATCH
-        if(useTerrainBatch&&terrainBatch.scratch){paintIndexedBatch(*terrainIndex,viewX,viewY);return;}
+        if(batchEnabled&&terrainBatch.scratch){paintIndexedBatch(*terrainIndex,viewX,viewY);return;}
 #endif
         const int firstX = viewX + clipX - downwellPlayfieldX;
         const int firstY = viewY + clipY;
@@ -400,7 +403,7 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
     };
     amigaRendererSetClipRect(renderer, clipX, clipY, clipWidth, clipHeight);
 #ifdef DOWNWELL_TERRAIN_BATCH
-    if(useTerrainBatch){
+    if(batchEnabled){
         if(directSurface){
             terrainBatch.left=clipX;terrainBatch.right=clipX+clipWidth;
             terrainBatch.top=clipY;terrainBatch.bottom=clipY+clipHeight;
@@ -514,11 +517,11 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
             drawGameAsset(renderer, sprite, frame, downwellPlayfieldX + x - viewX, y - viewY, 0);
     });
 #ifdef DOWNWELL_TERRAIN_BATCH
-    if(useTerrainBatch&&!directSurface)amigaRendererFlushTerrainBatch(&terrainBatch);
+    if(batchEnabled&&!directSurface)amigaRendererFlushTerrainBatch(&terrainBatch);
 #endif
     amigaRendererClearClipRect(renderer);
 #ifdef DOWNWELL_TERRAIN_BATCH_VERIFY
-    if(useTerrainBatch&&!directSurface){
+    if(batchEnabled&&!directSurface){
         AmigaHardware::blitterDrain();
         useTerrainBatch=false;
         const bool ok=paint(&oracle,rooms,room,terrainIndex,terrainTiles,decorations,

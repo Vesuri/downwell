@@ -159,7 +159,7 @@ public:
             previous=key;
             if(sprite>=63000&&hardware==directoryEnd)hardware=r;
 #endif
-            if(sprite>=sprites||surfaceOnly(sprite))continue;
+            if(sprite>=sprites||surfaceOnly(sprite)||frame>=downwellBlueFrameOffset)continue;
             if(frame>=pages*256)return false;
             auto& span=base_[sprite*pages+frame/256+1];
             if(span<=frame%256)span=frame%256+1;
@@ -179,6 +179,7 @@ public:
 #endif
             if(surfaceOnly(sprite))continue;
             const unsigned frame=word(r+2);
+            if(frame>=downwellBlueFrameOffset)continue;
             const unsigned index=base_[sprite*pages+frame/256]+frame%256;
             auto& f=frames_[index];
             if(f.pack)return false;

@@ -11,13 +11,13 @@ class AmigaLaserSight {
     struct ByteChange { UWORD offset; UBYTE mask, bits; };
     static_assert(sizeof(ByteChange) == 4, "ray damage entries must stay compact");
     // A monotonic integer line clipped to 160x284 visits at most 443 pixels.
-    // At most two changed plane bytes per pixel. Retain actual bits and an
+    // At most one changed byte per plane per pixel. Retain actual bits and an
     // absolute plane offset, so restoration does not decode colours/planes.
-    ByteChange saved_[2 * (downwellPlayfieldWidth + downwellDisplayHeight)];
+    ByteChange saved_[3 * (downwellPlayfieldWidth + downwellDisplayHeight)];
     unsigned count_ = 0, origin_ = 0;
     UBYTE* target_ = nullptr;
     downwell::LaserSightLine line_{};
-    bool valid_ = false, pending_ = false;
+    bool valid_ = false, pending_ = false, bluePlane_ = false;
     static bool same(const downwell::LaserSightLine& a, const downwell::LaserSightLine& b) {
         return a.x0 == b.x0 && a.y0 == b.y0 && a.x1 == b.x1 && a.y1 == b.y1;
     }
@@ -54,13 +54,13 @@ public:
     __attribute__((noinline))
 #endif
     bool prepare(UBYTE* target, unsigned origin, const downwell::LaserSightLine* line,
-                 bool underlyingChanged) {
+                 bool underlyingChanged, bool bluePlane = false) {
         lastByteWrites = 0;
         origin = UWORD(origin) % downwellGameRingHeight; // the caller passes the ring origin (<320)
-        if (target != target_) {
+        if (target != target_ || bluePlane != bluePlane_) {
             // Different storage is a new scene, not permission to write into
             // the old allocation. Caller owns restoration before reusing it.
-            count_ = 0; valid_ = false; target_ = target;
+            count_ = 0; valid_ = false; target_ = target; bluePlane_ = bluePlane;
         }
         if (line && matches(target, origin, *line) && !underlyingChanged) {
             pending_ = false;
@@ -102,6 +102,14 @@ public:
             if (!(previousHigh & mask)) {
                 *next++ = {static_cast<UWORD>(offset + downwellGameRingPlaneBytes), mask, 0};
                 high = previousHigh | mask;
+            }
+            if (bluePlane_) {
+                const UWORD blueOffset = offset + downwellGameRingBytes;
+                UBYTE& blue = target_[blueOffset];
+                if (blue & mask) {
+                    *next++ = {blueOffset,mask,mask};
+                    blue &= (UBYTE)~mask;
+                }
             }
         });
         // Every newly saved entry corresponds to exactly one changed-byte

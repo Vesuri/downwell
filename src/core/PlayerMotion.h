@@ -30,6 +30,12 @@ public:
     void configureMovementBoundary(ComboCompletion callback, void* context) {
         movementBoundary_ = callback; movementBoundaryContext_ = context;
     }
+    void configureWaterContact(bool (*contact)(void*,PlayerMotion&,bool), void* context) {
+        waterContact_ = contact;
+        waterContext_ = context;
+    }
+    bool inWater() const { return inWater_; }
+    void setWaterContact(bool wet) { inWater_ = wet; }
     // Coordinates use fifths of Q8, matching FixedCollisionMath.
     // Return success separately from the collision result. A query failure
     // stops the step without rolling back earlier movement/script effects.
@@ -165,7 +171,7 @@ public:
     // scrRecharge (sfxGunRecharge), also from stompBounce/contactKnockback;
     // the owner drains those with takeRechargeSounds().
     // rocket: scrJump's pugRocket block, which precedes the jump sound.
-    enum class SoundEvent : unsigned char { jump, wallKick, land, footstep, hardLandTurn, rocket };
+    enum class SoundEvent : unsigned char { jump, wallKick, land, footstep, hardLandTurn, rocket, waterJump };
     // Rocket Jump (upgrade 18): scrPlayerInit's jumpsp 5, and scrJump's blast
     // at the instance x/y of the last jump (Q8, offset space).
     void setRocketJump(bool value) { rocketJump_ = value; }
@@ -204,6 +210,10 @@ private:
     void addSound(SoundEvent event) { if (soundEventCount_ < 4) soundEvents_[soundEventCount_++] = event; }
     void setFacing(int value);
     SoundEvent soundEvents_[4] = {};
+    bool (*waterContact_)(void*,PlayerMotion&,bool) = nullptr;
+    void* waterContext_ = nullptr;
+    bool inWater_ = false;
+    unsigned waterGravityRemainder_ = 0;
     unsigned soundEventCount_ = 0, pendingRecharges_ = 0;
     // scrPlayerInit: airstatus = 1, hardLand = hardLandJump = 0,
     // tinyJumpThreshold = 0. The two counters are alarm[6] and alarm[10].

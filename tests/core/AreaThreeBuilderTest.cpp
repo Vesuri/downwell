@@ -14,7 +14,7 @@ void require(bool condition, const char* message) {
 }
 
 struct Births {
-    unsigned walls = 0, boxes = 0, exits = 0, rooms = 0, shops = 0;
+    unsigned walls = 0, boxes = 0, exits = 0, rooms = 0, shops = 0, surfaces = 0;
     static bool record(void* context, const DeferredCreateInstance& command) {
         auto& self = *static_cast<Births*>(context);
         switch (command.objectId) {
@@ -24,6 +24,10 @@ struct Births {
             require(command.integerImageIndex == 16 || command.integerImageIndex == 17,
                     "Aquifer box gem chance was overridden");
             ++self.boxes;
+            break;
+        case 95:
+            require(command.x==160,"WaterLine is centred at the source's fixed x");
+            ++self.surfaces;
             break;
         case 277: ++self.shops; break;
         case 306: ++self.exits; break;
@@ -166,6 +170,7 @@ void level(const BuilderPatternPack& pack, unsigned number, bool hard, unsigned 
     require(starts == 1 && births.walls && births.boxes && births.exits == 1 && fillers,
             "complete Aquifer layout");
     require(births.rooms == builder.rightRoomsMade() && births.shops <= 1, "Aquifer side-room births");
+    require(births.surfaces == unsigned(number==1),"only the splash pattern contains a WaterLine birth");
     require(builder.deferredCreates() > 1, "Aquifer builder sees deferred actor placements");
 }
 }

@@ -53,6 +53,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
 #endif
     renderer.game = (UBYTE*)display.data;
     renderer.target = renderer.game;
+    renderer.gameHasBluePlane = display.bitplanes == 3;
     amigaRendererSetGameOrigin(&renderer, origin);
     amigaRendererSetClipRect(&renderer, downwellPlayfieldX, 0,
                              downwellPlayfieldWidth, downwellDisplayHeight);
@@ -64,6 +65,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
     AmigaRenderer oracle = renderer;
     oracle.game = oracle.target = expected;
     oracle.blitterEnabled = 0;
+    oracle.gameHasBluePlane = 0;
 #endif
     for (unsigned i = 0; i < count; ++i) {
         const GameplayBob& bob = bobs[i];
@@ -160,7 +162,8 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
         // only its opaque rows are composed (the shards' 24x24 canvases
         // hold a few).
         const AmigaActorFrames::Frame* frame = bob.prepared;
-        if (frame && !bob.flip && frame->data && frame->pack == pack) {
+        if (frame && !bob.flip && frame->data && frame->pack == pack &&
+            !(renderer.gameHasBluePlane && (bob.sprite==723 || bob.sprite==734))) {
             if (!frame->opaque[1]) frame->findOpaque();
             if (frame->opaque[0] == 255) continue;
             frame->bounds(bob.x, bob.y, 0, x, y, width, height);

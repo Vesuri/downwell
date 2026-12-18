@@ -166,9 +166,13 @@ void PlayerMotion::jump(const downwell::Input& input, int x, int y)
         // scrPlayerInit: style 3's jumpsp *= 0.85 (3.74 = 4787.2 fifths).
         if (playStyle_ == 3) setVerticalSpeedFifths(-4787);
     }
-    addSound(SoundEvent::jump); // soundPlay(choose(86), 80, 0, 1)
-    // objJumpFx at the instance x/y.
-    addDust(true, long(x) * fixedOne, long(y) * fixedOne, 0);
+    if (inWater_) {
+        setVerticalSpeedFifths(-4864); // -3.8
+        addSound(SoundEvent::waterJump);
+    } else {
+        addSound(SoundEvent::jump);
+        addDust(true, long(x) * fixedOne, long(y) * fixedOne, 0);
+    }
     jumpShootLocked_ = true;
     grounded_ = false;
     hardLandJump_ = false;
@@ -244,7 +248,12 @@ PlayerMotionDelta PlayerMotion::step(const downwell::Input& rawInput, bool contr
         --shotDelay_;
     // Gravity precedes horizontal movement/support checks in the recovered
     // player Step. Walking off an edge must start falling this same frame.
-    if (playStyle_ == 3) {
+    if (inWater_) {
+        // 0.2/1.4 = 1/7 pixel per Step. Carry the sub-fifth remainder.
+        const unsigned gravity = 1280 + waterGravityRemainder_;
+        setVerticalSpeedFifths(speedYFifths() + gravity / 7);
+        waterGravityRemainder_ = gravity % 7;
+    } else if (playStyle_ == 3) {
         // scrGravity_n: global.grav / 1.5 = 512/3 fifths of Q8 per Step.
         setVerticalSpeedFifths(speedYFifths() + (gravityThirds_ < 2 ? 171 : 170));
         gravityThirds_ = gravityThirds_ < 2 ? gravityThirds_ + 1 : 0;
@@ -256,10 +265,14 @@ PlayerMotionDelta PlayerMotion::step(const downwell::Input& rawInput, bool contr
         }
     }
     // scrGravity_n: a held Heart Balloon (global.ballooning) lowers maxgrav by 1.
-    const long fallLimit = ballooning_ ? fallMaximum - fixedOne : fallMaximum;
+    const long fallLimit = (inWater_ ? 6*fixedOne : fallMaximum) - (ballooning_ ? fixedOne : 0);
     if (speedY_ >= fallLimit) {
         speedY_ = fallLimit;
         gravityRemainder_ = 0;
+    }
+    if (waterContact_ && !waterContact_(waterContext_,*this,dead)) {
+        motionSucceeded_ = false;
+        return {};
     }
     // scrPlMovement calls scrUpButtonFunctions only when noControl is false.
     // Input edges still advance globally while locked; do not replay a release
@@ -299,7 +312,7 @@ PlayerMotionDelta PlayerMotion::step(const downwell::Input& rawInput, bool contr
             addDust(false, x_, y_, input.left ? -1 : 1);
         if(!downwell::applyPlayerHorizontalInput<downwell::FixedPlayerMath>(
             speedX_, facing_, grounded_, input.left, input.right, controlsLocked,!spinJumping_,
-            [this](int value){return !facingPublication_||facingPublication_(facingPublicationContext_,value);})){
+            [this](int value){return !facingPublication_||facingPublication_(facingPublicationContext_,value);},inWater_)){
             motionSucceeded_=false;return {};
         }
     }
@@ -476,7 +489,7 @@ PlayerMotionDelta PlayerMotion::step(const downwell::Input& rawInput, bool contr
                 // spinJumping = 1 is cleared again by this block.
                 recharge();
                 grounded_ = false;
-                speedY_ = -fixedOne;
+                speedY_ = inWater_ ? -3*fixedOne/4 : -fixedOne;
                 gravityRemainder_ = 0;
                 hardLandJump_ = true;
                 hardLandAlarm_ = 15;

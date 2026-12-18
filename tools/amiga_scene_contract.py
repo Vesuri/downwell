@@ -12,10 +12,12 @@ VERSION = 'amiga-scene-admission/v1'
 # Admit its offline DMA records explicitly, never the gameplay catalogue.
 # W1.49 the spin's wall pose sprPlayerWall (20) too.
 UPGRADE_PLAYER_IDS = frozenset({1, 3, 15, 20, 27, 31, 37})
+BLUE_FRAME_OFFSET = 4096
 
 GAME_IDS = frozenset({
     # Aquifer and Catacomb wall tiles (scrInitialize).
     72, 74,
+    723, 724, 734, 735,  # Aquifer splash and surface, normal and hard.
     # C1.2 the catacomb scenery: spike traps (and rusty), catacombThings,
     # cobwebs and chains; the cobweb and the things face either way.
     573, 574, 575, 580, 581, 62575, 62580,
@@ -252,7 +254,7 @@ BANK_BUDGETS.update({'catacomb': 516 * 1024, 'game': 530 * 1024,
 # reference game banks already held this art.
 BANK_BUDGETS.update({'catacomb': 528 * 1024, 'catacomb-planes': 212 * 1024})
 BANK_BUDGETS.update({'catacomb': 550 * 1024, 'catacomb-planes': 228 * 1024,
-                     'game': 554 * 1024, 'game-planes': 231 * 1024})
+                     'game': 558 * 1024, 'game-planes': 231 * 1024})
 
 
 # The source selects Aquifer tile 72 and rock debris 115. Cavern-only
@@ -260,7 +262,7 @@ BANK_BUDGETS.update({'catacomb': 550 * 1024, 'catacomb-planes': 228 * 1024,
 AQUIFER_ROOTS = (CAVERN_ROOTS - {51, 655, 656,
                                 158, 165, 168, 170, 172, 173, 175, 176, 177,
                                 178, 179, 181, 182, 183, 184, 185, 186, 187, 188,
-                                281, 337, 550, 551, 568}) | {72, 493}
+                                281, 337, 550, 551, 568}) | {72, 493, 723, 724, 734, 735}
 AQUIFER_IDS = frozenset({root + offset for root in AQUIFER_ROOTS for offset in (0, 62000, 63000)} |
                        {ident for ident in CAVERN_IDS if ident >= 65000} | {65125, 65136}) & GAME_IDS
 BANK_BUDGETS.update({'aquifer': BANK_BUDGETS['cavern'],

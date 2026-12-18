@@ -208,6 +208,12 @@ void AmigaTerrainRaster::transfer(AmigaRenderer* renderer, unsigned column,
                 }
             }else
                 copyTerrainRows68000(cachedRow, row, row + downwellGameRingPlaneBytes, count);
+            if (blue_ && renderer->gameHasBluePlane) {
+                const unsigned first = slot(unsigned(worldY));
+                for (unsigned y = 0; y < count; ++y)
+                    std::memcpy(row + downwellGameRingBytes + y * downwellBytesPerPlaneLine,
+                                blue_[column][first+y], words * sizeof(UWORD));
+            }
             if (pipeline) {
                 // These completed rows are immutable while the CPU prepares
                 // the next disjoint chunk. DMA copies them concurrently.
@@ -224,6 +230,10 @@ void AmigaTerrainRaster::transfer(AmigaRenderer* renderer, unsigned column,
     }
     for (int y = 0; y < height; ++y) {
         UWORD* const cachedRow = writeRows(column, unsigned(worldY + y), 1);
+        if (blue_ && renderer->gameHasBluePlane)
+            std::memcpy(blue_[column][slot(unsigned(worldY+y))], renderer->game +
+                downwellGameRingBytes + physical * downwellBytesPerPlaneLine + x / 8,
+                words * sizeof(UWORD));
         for (unsigned plane = 0; plane < 2; ++plane) {
             UWORD* chip = (UWORD*)(renderer->game + plane * downwellGameRingPlaneBytes +
                 physical * downwellBytesPerPlaneLine + x / 8);
