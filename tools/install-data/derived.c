@@ -210,5 +210,10 @@ int stage_derived(Context* c)
         ok = ctx_read_output(c, "Downwell.catacomb", &catacomb);
         if (ok) { ok = derived_plane_bank(c, &catacomb, "Downwell.catacombplanes"); buf_free(&catacomb); }
     }
+    if (ok) {
+        Buf aquifer;
+        ok = ctx_read_output(c, "Downwell.aquifer", &aquifer);
+        if (ok) { ok = derived_plane_bank(c, &aquifer, "Downwell.aquiferplanes"); buf_free(&aquifer); }
+    }
     return ok;
 }

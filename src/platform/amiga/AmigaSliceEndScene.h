@@ -3,8 +3,8 @@
 #include "DownwellCopperLists.h"
 #include "framework/Bitmap.h"
 
-// Port boundary after the catacomb clear. Reuses the clear screen's retired
-// storage and the credits copper slot. The aquifer gameplay banks stay unloaded.
+// Port boundary after the Aquifer clear. Reuses the clear screen's retired
+// storage and the credits copper slot. The Limbo gameplay banks stay unloaded.
 class AmigaSliceEndScene {
     DownwellSplashCopperList list_;
 public:

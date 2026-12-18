@@ -22,7 +22,14 @@ enum class BuilderPatternFamily : std::uint16_t {
     areaTwoEnd = 8,
     areaTwoLeft = 9,
     areaTwoRight = 10,
-    areaTwoShop = 11
+    areaTwoShop = 11,
+    areaThreeSplash = 12,
+    areaThreeStart = 13,
+    areaThreeMain = 14,
+    areaThreeFiller = 15,
+    areaThreeEnd = 16,
+    areaThreeRight = 17,
+    areaThreeShop = 18
 };
 
 struct PackedBuilderPattern {
@@ -34,7 +41,7 @@ struct PackedBuilderPattern {
 class BuilderPatternPack {
 public:
     static constexpr std::uint16_t formatVersion = 4;
-    // Catacomb literal rows only; no cavern-specific prepared terrain programs.
+    // Catacomb and Aquifer literal rows; no cavern-specific prepared terrain programs.
     static constexpr std::uint16_t literalFormatVersion = 5;
     static constexpr std::uint32_t manifestSchema = 3;
     static constexpr std::uint64_t sourceHashPrefix = 0xe00a94be5faf7dc0ULL;

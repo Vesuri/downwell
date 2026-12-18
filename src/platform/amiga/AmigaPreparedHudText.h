@@ -79,7 +79,9 @@ public:
              unsigned(gameEnd-game)==downwellHudPrepared::cavernBytes||
              unsigned(gameEnd-game)==downwellHudPrepared::cavernChipBytes||
              unsigned(gameEnd-game)==downwellHudPrepared::catacombBytes||
-             unsigned(gameEnd-game)==downwellHudPrepared::catacombChipBytes);
+             unsigned(gameEnd-game)==downwellHudPrepared::catacombChipBytes||
+             unsigned(gameEnd-game)==downwellHudPrepared::aquiferBytes||
+             unsigned(gameEnd-game)==downwellHudPrepared::aquiferChipBytes);
     }
     bool currency(AmigaRenderer* renderer,unsigned value){
         if(!valid_||!renderer||!renderer->hud)return false;

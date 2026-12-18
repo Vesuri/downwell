@@ -169,7 +169,7 @@ public:
         unsigned level = 1, style = 0;
         bool member = false, firstBoot = true;
         bool hard = false; // global.hardMode (builderCavern)
-        unsigned area = 1; // 1 the caverns (scrLevelPat1), 2 the catacombs (scrLevelPat2)
+        unsigned area = 1; // Caverns, Catacombs, Aquifer
     };
     void reset(int x, int y, GameMakerRandom& random, const Setup& setup);
     // W1.10: the first boot's 1-1 checkpoint is captured before style select.
@@ -180,8 +180,7 @@ public:
         if (area_ == 1 && levelLength_ == 16) shopMade_ = style_ != 4;
     }
     unsigned area() const { return area_; }
-    // Unimplemented Creates requested by the area-2 builder. None of the
-    // shipped catacomb patterns or their spawner Create is deferred.
+    // Source Creates whose owners have yet to be connected.
     std::uint32_t deferredCreates() const { return deferredCreates_; }
     void restoreInitialCheckpoint(int x, int y, int generationCount,
                                   int firstRightRoom, int secondRightRoom);
@@ -254,13 +253,13 @@ private:
     bool emitObject(std::int32_t objectId, int x, int y,
                     GameMakerRandom& random, EmitFunction emit,
                     void* context);
-    bool emitCatacombText(const std::uint8_t* text, std::uint32_t length,
+    bool emitLiteralText(const std::uint8_t* text, std::uint32_t length,
                           bool reversed, unsigned extraRows, GameMakerRandom& random,
                           EmitFunction emit, void* context, std::uint32_t& advancedRows);
-    bool emitCatacombCommon(char symbol, int x, int y,
+    bool emitCommonSymbol(char symbol, int x, int y,
                             GameMakerRandom& random, EmitFunction emit, void* context,
                             DeferredCreateInstance& terrainCommand);
-    bool stepCatacomb(const BuilderPatternPack& patterns, GameMakerRandom& random,
+    bool stepLiteral(const BuilderPatternPack& patterns, GameMakerRandom& random,
                       EmitFunction emit, void* context, AreaOneBuilderStep& result);
     bool emitPattern(const BuilderPatternPack& patterns,
                      const PackedBuilderPattern& pattern, bool reversed,
@@ -275,6 +274,8 @@ private:
 
     unsigned area_ = 1;
     int catacombSpawnChance_ = 0;
+    int buildFiller_ = -1;
+    bool aquiferSplash_ = false;
     std::uint32_t deferredCreates_ = 0;
     int x_ = 0;
     int y_ = 704;

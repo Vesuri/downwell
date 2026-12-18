@@ -82,7 +82,7 @@ in cavern two rather than forcing a shop into cavern one. Source: local UTMT
 entry checkpoint after 330 WELL draws. `world-two` continues the caverns'
 `upgrade-0-18-v196` route with the recorded catacomb inputs. `world-two-hard`
 starts in hard mode and carries Youth, Drone and Laser Sight into 2-1. Both
-tapes clear 2-3, select the final upgrade and stop at the 3-1 handoff. The
+tapes clear 2-3 and select the final upgrade at the 3-1 boundary. The
 other `UPGRADE_ROUTES` play 780 more updates in 2-1 with their selected
 upgrades. The host gate compares both ownership modes' state, sound requests
 and draw lists and checks the promoted currency against the raster
@@ -94,7 +94,11 @@ then run `tools/verify-world-two-native.sh` or
 `tools/verify-world-two-native.sh world-two-hard`. The launcher uses the
 host tapes and witnesses under `tmp/world-two-routes`. It boots from the
 menus, drives joystick inputs and checks the Paula banks, voice starts and
-handoff on `MACHINE=a1200-4m`.
+handoff on `MACHINE=a1200-4m`. After checking the pinned 0.5 endpoint,
+the verifier releases the joystick and continues into 3-1. It checks the
+resident Aquifer banks, carryover, entry wipe and title and captures the live
+room. The currency check accounts for a carried combo's gem reward at the
+first landing.
 The hard replay seeds only the hard-mode unlock and option in its save.
 The launcher prints its private evidence directory with the debugger log
 and the final screenshot. `DOWNWELL_AMIGA_OUT` selects the build to replay

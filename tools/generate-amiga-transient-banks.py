@@ -18,7 +18,7 @@ VERSION = 'generate-amiga-transient-banks/v9'
 # W1.44's HUD icons (the upgrades' frame 1, 6,540) take the upgrade source
 # (ordinary memory) from 187,708 to 226,256 bytes.
 BANKS = {'results': 28672, 'shop': 16384, 'pause': 12288, 'clear': 224 * 1024,
-         'patterns': 72 * 1024, 'catacombpatterns': 28 * 1024, 'exitmask': 31104, 'selectionmask': 14256,
+         'patterns': 72 * 1024, 'catacombpatterns': 28 * 1024, 'aquiferpatterns': 26 * 1024, 'exitmask': 31104, 'selectionmask': 14256,
          'hud': 14976, 'entrymask': 31104, 'terrain': 384 * 1024}
 
 
@@ -27,8 +27,10 @@ def bank_path(name):
         return 'generated/amiga-pattern-terrain.bin'
     if name == 'patterns':
         return 'generated/downwell-builder-patterns.dwbp'
-    if name == 'catacombpatterns':  # C1.1: area two's builder pack
+    if name == 'catacombpatterns':
         return 'generated/downwell-area-two-patterns.dwbp'
+    if name == 'aquiferpatterns':
+        return 'generated/downwell-area-three-patterns.dwbp'
     if name in ('exitmask', 'selectionmask', 'entrymask'):
         return f'generated/amiga-game.{name[:-4]}-mask'
     return f'generated/amiga-{name}.dwap'
@@ -49,7 +51,7 @@ def main():
                   f'#define DOWNWELL_{name.upper()}_BANK_BUDGET {budget}u']
         banks[name] = {'bytes': len(payload), 'budget': budget,
                        'owner': ('gameplay' if name in ('entrymask', 'terrain') else
-                                 'terrain-lifetimes' if name in ('patterns', 'catacombpatterns') else
+                                 'terrain-lifetimes' if name in ('patterns', 'catacombpatterns', 'aquiferpatterns') else
                                  'upgrade' if name in ('clear', 'selectionmask') else name),
                        'sha256': hashlib.sha256(payload).hexdigest()}
     manifest = {'tool': VERSION, 'banks': banks,

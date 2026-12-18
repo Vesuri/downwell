@@ -19,7 +19,7 @@ export FSUAE_RUN="$RUN"
 
 ROM="${1:-$KICKSTART}"
 [ -f "$ROM" ] || { echo "Kickstart ROM not found: $ROM"; exit 1; }
-PARTS="exe boot front planes game cavern cavernplanes catacomb catacombplanes results shop pause clear fields columns patterns catacombpatterns exitmask selectionmask hud entrymask terrain encountermasks sndrun sndfront sndresults sndclear tables"
+PARTS="exe boot front planes game cavern cavernplanes catacomb catacombplanes aquifer aquiferplanes results shop pause clear fields columns patterns catacombpatterns aquiferpatterns exitmask selectionmask hud entrymask terrain encountermasks sndrun sndfront sndresults sndclear tables"
 
 # The verification and profile scripts clean and rebuild out/ in their own
 # configurations while they hold tmp/amiga.lock, and restore the playable

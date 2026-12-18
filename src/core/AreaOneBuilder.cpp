@@ -15,7 +15,7 @@ void AreaOneBuilder::reset(int x, int y, GameMakerRandom& random) {
 
 void AreaOneBuilder::reset(int x, int y, GameMakerRandom& random, const Setup& setup) {
     *this = AreaOneBuilder{};
-    area_ = setup.area == 2 ? 2 : 1;
+    area_ = setup.area >= 1 && setup.area <= 3 ? setup.area : 1;
     x_ = x;
     y_ = y;
     generationCount_ = area_ == 1 && setup.level == 1 && setup.firstBoot ? -30 : -10;
@@ -34,8 +34,15 @@ void AreaOneBuilder::reset(int x, int y, GameMakerRandom& random, const Setup& s
     shopsGenerated_ = 0;
     rightRoomsMade_ = 0;
     shopMade_ = area_ == 1 && setup.level == 1 && setup.style != 4;
-    // scrLevelPat1: 15 + level; scrLevelPat2: 13 + level.
-    levelLength_ = (area_ == 1 ? 15 : 13) + setup.level;
+    // scrLevelPat1, scrLevelPat2 and scrLevelPat4.
+    if (area_ == 3) {
+        aquiferSplash_ = setup.level == 1;
+        generationCount_ = aquiferSplash_ ? -10 : -1;
+        levelLength_ = (setup.hard ? 4 : 5) + setup.level;
+        if (!aquiferSplash_) ++deferredCreates_; // WaterLine at (160, 0), A1.2.
+    } else {
+        levelLength_ = (area_ == 1 ? 15 : 13) + setup.level;
+    }
     style_ = setup.style;
     member_ = setup.member;
     hard_ = setup.hard;
@@ -47,6 +54,12 @@ void AreaOneBuilder::reset(int x, int y, GameMakerRandom& random, const Setup& s
     if (area_ == 1) {
         rightRoomCount_ = random.chooseIndexSmall(3) == 2 ? 3 : 2;
         if (shopMade_) rightRoomCount_ = 2;
+    } else if (area_ == 3) {
+        // Both choices consume a WELL word, including choose(2). Common
+        // builder setup overwrites leftRoomAmt with zero.
+        random.chooseIndexSmall(1);
+        rightRoomCount_ = 2;
+        random.chooseIndexSmall(4);
     } else {
         // scrLevelPat2's choose(2, 2) still draws; level 3 overrides it.
         random.chooseIndexSmall(2);
@@ -95,7 +108,7 @@ bool AreaOneBuilder::emitObject(std::int32_t objectId, int x, int y,
                                 EmitFunction emit, void* context) {
     DW_GENERATION_SCOPE(profileBuilderCommand);
     if(objectId==92&&breakableEmitter_){
-        auto created=GeneratedBreakableCreate::evaluate(random);
+        auto created=GeneratedBreakableCreate::evaluate(random, area_ != 3);
         // objBox_n Create: choose(171..174) in area 1, choose(175..178) in area 2.
         if(area_==2)created.sound+=4;
         return breakableEmitter_(breakableContext_,x,y,created);
@@ -112,7 +125,7 @@ bool AreaOneBuilder::emitObject(std::int32_t objectId, int x, int y,
 #ifndef DOWNWELL_FREESTANDING
         command.imageIndex = static_cast<float>(command.integerImageIndex);
 #endif
-        if (random.irandomSmall(50) < 1) {
+        if (random.irandomSmall(50) < 1 && area_ != 3) {
             random.chooseIndexSmall(2);
             haveGem=2;
             command.integerImageIndex = 22;
@@ -470,11 +483,8 @@ template<bool Runs> bool AreaOneBuilder::emitPatternMode(
     return true;
 }
 
-// scrBuilder's character loop over an original catacomb string, with
-// builderCatacomb before the common symbol switch and the newline and
-// extraColumn pillars. Coordinates and row publication follow the source
-// (BuilderStringTraversal); the Create commands are those area 1 emits.
-bool AreaOneBuilder::emitCatacombText(const std::uint8_t* text, std::uint32_t length,
+// scrBuilder runs the area dispatch before the common symbol switch.
+bool AreaOneBuilder::emitLiteralText(const std::uint8_t* text, std::uint32_t length,
     bool reversed, unsigned extraRows, GameMakerRandom& random,
     EmitFunction emit, void* context, std::uint32_t& advancedRows) {
     DeferredCreateInstance terrainCommand{60, 0, 0};
@@ -487,6 +497,33 @@ bool AreaOneBuilder::emitCatacombText(const std::uint8_t* text, std::uint32_t le
     std::uint32_t rows = 0;
     const bool ok = traversal.run(text, length, extraRows,
         [&](char symbol, int x, int y) {
+            if (area_ == 3) {
+                // The later owners are admitted in A1.2, A1.4 and A1.5.
+                // Preserve the synchronous Create draws at each birth.
+                switch (symbol) {
+                case 'A': // coralSpike chooses its initial frame.
+                    random.irandomSmall(4); // sprCoral has five frames.
+                    ++deferredCreates_;
+                    break;
+                case 'T':
+                    if (!hard_) {
+                        random.chooseIndexSmall(1);
+                        random.irandomSmall(3); // Clam's tankType.
+                        ++deferredCreates_;
+                    }
+                    break;
+                case '`':
+                    for (unsigned i = 0; i < 4; ++i) {
+                        // Position (2), then the child's rates, choose and frame (5).
+                        random.advance(7);
+                        ++deferredCreates_;
+                    }
+                    break;
+                case '~': ++deferredCreates_; break; // WaterLine Create has no RNG.
+                default: break;
+                }
+                return true;
+            }
             return area.cell(symbol, x, y, level, hard_, random, [&](int object, int cx, int cy) {
                 switch (object) {
                 // C1.2: spike traps, catacombThings, cobwebs and chains;
@@ -500,7 +537,7 @@ bool AreaOneBuilder::emitCatacombText(const std::uint8_t* text, std::uint32_t le
             });
         },
         [&](char symbol, int x, int y) {
-            return emitCatacombCommon(symbol, x, y, random, emit, context, terrainCommand);
+            return emitCommonSymbol(symbol, x, y, random, emit, context, terrainCommand);
         },
         [&](int x, int y) {
             terrainCommand.objectId = 60; terrainCommand.x = x; terrainCommand.y = y;
@@ -516,9 +553,8 @@ bool AreaOneBuilder::emitCatacombText(const std::uint8_t* text, std::uint32_t le
     return ok && area.succeeded;
 }
 
-// scrBuilder's common switch as the catacombs reach it: the same Create
-// commands as area 1's emitPatternMode, without builderCavern's draws.
-bool AreaOneBuilder::emitCatacombCommon(char symbol, int x, int y,
+// The common scrBuilder switch also used by the cavern builder.
+bool AreaOneBuilder::emitCommonSymbol(char symbol, int x, int y,
     GameMakerRandom& random, EmitFunction emit, void* context,
     DeferredCreateInstance& terrainCommand) {
     auto terrain = [&](int object, int cx) {
@@ -564,17 +600,21 @@ bool AreaOneBuilder::emitCatacombCommon(char symbol, int x, int y,
     return emitObject(objectId, x, y, random, emit, context);
 }
 
-// scrBuilder's Step for area 2 (scrLevelPat2's tables, families 6-11).
-bool AreaOneBuilder::stepCatacomb(const BuilderPatternPack& patterns,
+// scrBuilder's Step for the two literal packs.
+bool AreaOneBuilder::stepLiteral(const BuilderPatternPack& patterns,
     GameMakerRandom& random, EmitFunction emit, void* context, AreaOneBuilderStep& result) {
     static const std::uint8_t filler[] = "\r\n.........\r\n.........";
     // partX[100]: each table's maximum index.
-    enum { startMax = 3, mainMax = 28, endMax = 4, rightMax = 6, shopMax = 2, extraRows = 4 };
+    const bool aquifer = area_ == 3;
+    const unsigned mainMax = aquifer ? 14 : 28, endMax = aquifer ? 3 : 4;
+    const unsigned shopMax = aquifer ? 1 : 2, extraRows = aquifer ? 5 : 4;
+    constexpr unsigned rightMax = 6;
+    const auto main = aquifer ? BuilderPatternFamily::areaThreeMain : BuilderPatternFamily::areaTwoMain;
     const int patternY = y_;
     if (generationCount_ < -1) {
         const bool reversed = random.chooseIndexSmall(2) != 0;
         std::uint32_t rows = 0;
-        if (!emitCatacombText(filler, sizeof filler - 1, reversed, 0, random, emit, context, rows))
+        if (!emitLiteralText(filler, sizeof filler - 1, reversed, 0, random, emit, context, rows))
             return false;
         ++generationCount_;
         rowsGenerated_ += rows;
@@ -585,17 +625,19 @@ bool AreaOneBuilder::stepCatacomb(const BuilderPatternPack& patterns,
         return false;
     std::uint16_t selected = 0;
     bool sideRoom = false, makeShop = false;
-    BuilderPatternFamily family = BuilderPatternFamily::areaTwoMain;
+    BuilderPatternFamily family = main;
     if (generationCount_ == -1) {
-        selected = static_cast<std::uint16_t>(random.irandomSmall(startMax));
-        family = BuilderPatternFamily::areaTwoStart;
+        selected = static_cast<std::uint16_t>(random.irandomSmall(aquiferSplash_ ? 0 : 3));
+        family = aquiferSplash_ ? BuilderPatternFamily::areaThreeSplash :
+                 aquifer ? BuilderPatternFamily::areaThreeStart : BuilderPatternFamily::areaTwoStart;
         ++generationCount_;
     } else if (generationCount_ > static_cast<int>(levelLength_)) {
         selected = static_cast<std::uint16_t>(random.irandomSmall(endMax));
-        family = BuilderPatternFamily::areaTwoEnd;
+        family = aquifer ? BuilderPatternFamily::areaThreeEnd : BuilderPatternFamily::areaTwoEnd;
     } else {
         if (!spawnerMade_) {
-            if (!emitObject(78, x_ - 100, y_, random, emit, context)) return false;
+            if (aquifer) ++deferredCreates_; // A1.5. Spawner Create sets up its channels.
+            else if (!emitObject(78, x_ - 100, y_, random, emit, context)) return false;
             spawnerMade_ = true;
         }
         unsigned sideIndex = 0;
@@ -610,10 +652,10 @@ bool AreaOneBuilder::stepCatacomb(const BuilderPatternPack& patterns,
                 if (member_) makeShop = true;
             }
             if (makeShop) {
-                family = BuilderPatternFamily::areaTwoShop;
+                family = aquifer ? BuilderPatternFamily::areaThreeShop : BuilderPatternFamily::areaTwoShop;
                 selected = static_cast<std::uint16_t>(random.irandomSmall(shopMax));
             } else {
-                family = BuilderPatternFamily::areaTwoRight;
+                family = aquifer ? BuilderPatternFamily::areaThreeRight : BuilderPatternFamily::areaTwoRight;
                 unsigned attempts = 0;
                 bool repeat;
                 do {
@@ -625,11 +667,18 @@ bool AreaOneBuilder::stepCatacomb(const BuilderPatternPack& patterns,
                 } while (repeat && attempts <= 60);
                 sideRoomLog_[sideIndex] = selected;
             }
+        } else if (aquifer && buildFiller_ > 0) {
+            // In this runner -1 is false (conv.v.b); filler does not
+            // advance genCount or replace prvstr, even across a side room.
+            family = BuilderPatternFamily::areaThreeFiller;
+            selected = static_cast<std::uint16_t>(random.irandomSmall(11));
+            buildFiller_ = hard_ && buildFiller_ == 1 ? 2 : -1;
         } else {
             do selected = static_cast<std::uint16_t>(random.irandomSmall(mainMax));
             while (selected == lastMainPattern_);
+            if (aquifer) buildFiller_ = 1;
         }
-        ++generationCount_;
+        if (family != BuilderPatternFamily::areaThreeFiller) ++generationCount_;
     }
     const bool reversed = makeShop ? false : random.chooseIndexSmall(2) != 0;
     PackedBuilderPattern pattern;
@@ -640,19 +689,25 @@ bool AreaOneBuilder::stepCatacomb(const BuilderPatternPack& patterns,
     std::uint32_t length = 0;
     if (id == patterns.patternCount() || !patterns.literalData(id, text, length)) return false;
     std::uint32_t advancedRows = 0;
-    if (!emitCatacombText(text, length, reversed, generationCount_ > 0 ? extraRows : 0,
+    if (!emitLiteralText(text, length, reversed, generationCount_ > 0 ? extraRows : 0,
                           random, emit, context, advancedRows))
         return false;
     lastPatternReversed_ = reversed;
     switch (family) {
+    case BuilderPatternFamily::areaThreeSplash:
+    case BuilderPatternFamily::areaThreeStart:
     case BuilderPatternFamily::areaTwoStart:
         startPattern_ = selected; startReversed_ = reversed; startRowsGenerated_ = advancedRows; break;
+    case BuilderPatternFamily::areaThreeEnd:
     case BuilderPatternFamily::areaTwoEnd:
         endPattern_ = selected; endReached_ = true; break;
+    case BuilderPatternFamily::areaThreeShop:
     case BuilderPatternFamily::areaTwoShop:
         lastShopPattern_ = selected; ++shopsGenerated_; shopMade_ = true; break;
+    case BuilderPatternFamily::areaThreeRight:
     case BuilderPatternFamily::areaTwoRight:
         lastRightPattern_ = selected; ++sideRoomsGenerated_; break;
+    case BuilderPatternFamily::areaThreeFiller: break;
     default:
         lastMainPattern_ = selected; ++mainPatternsGenerated_; break;
     }
@@ -684,8 +739,8 @@ bool AreaOneBuilder::step(const BuilderPatternPack& patterns,
     result = AreaOneBuilderStep{};
     if (endReached_)
         return true;
-    if (area_ == 2)
-        return stepCatacomb(patterns, random, emit, context, result);
+    if (area_ >= 2)
+        return stepLiteral(patterns, random, emit, context, result);
     if (generationCount_ < -1) {
         // choose(2) and the 19 cell draws: no caller reads their values.
         random.advance(20);

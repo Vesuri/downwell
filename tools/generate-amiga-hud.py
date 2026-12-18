@@ -15,7 +15,7 @@ from pathlib import Path
 from PIL import Image
 # This exporter is also loaded by path by the host pixel-oracle tests.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from amiga_scene_contract import GAME_IDS, CAVERN_IDS, CATACOMB_IDS, UPGRADE_PLAYER_IDS, BANK_BUDGETS, VERSION as SCENE_CONTRACT_VERSION, require_budget
+from amiga_scene_contract import GAME_IDS, CAVERN_IDS, CATACOMB_IDS, AQUIFER_IDS, UPGRADE_PLAYER_IDS, BANK_BUDGETS, VERSION as SCENE_CONTRACT_VERSION, require_budget
 
 
 MAGIC = b"DWAP"
@@ -102,7 +102,8 @@ SELECTIONS = {
         43: None,    # sprLocked
         44: None,    # sprSelectArrow
         51: None,    # sprTile1
-        74: None,    # sprTileCtest: area two's wall tile (C1.1)
+        72: None,    # sprTileAquifer1
+        74: None,    # sprTileCtest
         76: None,    # sprTileSurface
         84: None,    # sprSmoke: all nine source animation frames
         85: None,    # sprFxSmokeball: six bone-impact frames
@@ -350,7 +351,7 @@ TEXT_SELECTIONS["game"][65120 + ord("V") - ord("A")] = "V"
 # W1.8 merchant speech (English shopSold, shopGreet*, shopBye*, shopPoor,
 # shopWhat*, and the literal "?"): D, K and W are the letters still missing.
 TEXT_SELECTIONS["game"][65113] = "?"
-TEXT_SELECTIONS["game"].update({65120 + ord(letter) - ord("A"): letter for letter in "DKW"})
+TEXT_SELECTIONS["game"].update({65120 + ord(letter) - ord("A"): letter for letter in "DFKQW"})
 
 # The original 320x800 style-transition sprites are almost entirely opaque
 # black.  Only the 160x80 gradient edge that crosses the logical playfield
@@ -666,10 +667,9 @@ def clear_texts(language_path):
     # Source upgrade caps are at most one; Result Draw appends owned+1.
     for upgrade in range(23):
         texts[64600 + upgrade] = texts[64100 + upgrade] + " 2"
-    # Destination preview at the deliberate world-2 slice boundary (C1.1),
-    # not a fabricated area-3 room or a levelNumber instance running early.
-    texts[64700] = english["area3"].strip() + "-1"
-    texts[64701] = "WORLD 2 COMPLETE\nEND OF SLICE\n\nESC TO QUIT"
+    # Destination preview at the Aquifer slice boundary.
+    texts[64700] = english["area4"].strip() + "-1"
+    texts[64701] = "WORLD 3 COMPLETE\nEND OF SLICE\n\nESC TO QUIT"
     return texts
 
 
@@ -829,6 +829,11 @@ def build_records(manifest, extracted, profile, language_path=None):
             if selected_frames is not None and frame_index not in selected_frames:
                 continue
             canvas = frame_canvas(sprite, frame, items, pages)
+            if sprite_id == 72:
+                # The two-plane renderer has three visible colour classes.
+                # Keep Aquifer's blue detail in the accent class.
+                canvas.putdata([(255, 0, 0, a) if (r, g, b) == (0, 126, 255) else (r, g, b, a)
+                                for r, g, b, a in canvas.get_flattened_data()])
             if profile == "clear" and sprite_id in (51, 74, 72, 70, 55):
                 # The two inclusive Result Draw border loops repeat every
                 # 16 pixels. Preserve overlap painter order for the 32px area
@@ -1520,7 +1525,7 @@ def main():
                 "sceneAdmissionSha256": hashlib.sha256(
                     Path(__file__).with_name("amiga_scene_contract.py").read_bytes()).hexdigest(),
                 "bankBudgetBytes": BANK_BUDGETS[profile]}
-               if profile in ("game", "boot", "front", "cavern", "catacomb") else {}),
+               if profile in ("game", "boot", "front", "cavern", "catacomb", "aquifer") else {}),
         }, indent=2).encode() + b"\n"
         if args.check:
             require(packing_path.read_bytes() == packing_provenance, "packing provenance differs")
@@ -1535,6 +1540,8 @@ def main():
         emit("cavern", args.output.with_name("amiga-cavern.dwap"), cavern)
         catacomb = pack_records([r for r in banks["game"] if r[0]["id"] in CATACOMB_IDS])
         emit("catacomb", args.output.with_name("amiga-catacomb.dwap"), catacomb)
+        aquifer = pack_records([r for r in banks["game"] if r[0]["id"] in AQUIFER_IDS])
+        emit("aquifer", args.output.with_name("amiga-aquifer.dwap"), aquifer)
         front = pack_records(banks["front"], live_prefix=True)
         live_end = max(r[8] + r[9] for r in
             (RECORD.unpack_from(front, HEADER.size + i * RECORD.size)
@@ -1555,6 +1562,8 @@ def main():
                    f"#define DOWNWELL_CAVERN_BANK_BUDGET {BANK_BUDGETS['cavern']}UL\n"
                    f"#define DOWNWELL_CATACOMB_BANK_BYTES {len(catacomb)}UL\n"
                    f"#define DOWNWELL_CATACOMB_BANK_BUDGET {BANK_BUDGETS['catacomb']}UL\n"
+                   f"#define DOWNWELL_AQUIFER_BANK_BYTES {len(aquifer)}UL\n"
+                   f"#define DOWNWELL_AQUIFER_BANK_BUDGET {BANK_BUDGETS['aquifer']}UL\n"
                    f"#define DOWNWELL_GAME_BANK_BUDGET {BANK_BUDGETS['game']}UL\n"
                    f"#define DOWNWELL_FRONT_BANK_BYTES {len(front)}UL\n"
                    f"#define DOWNWELL_FRONT_LIVE_BYTES {live_end}UL\n"

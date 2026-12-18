@@ -37,6 +37,7 @@ extern "C" { volatile unsigned gDownwellSceneAdmissionFailure; }
 #endif
 #include "../../../generated/amiga-cavern-planes.h"
 #include "../../../generated/amiga-catacomb-planes.h"
+#include "../../../generated/amiga-aquifer-planes.h"
 #ifdef DOWNWELL_INSTALLED_TABLES
 #include "../../../generated/installed/downwell-area-titles.h" // WI.3: bound from Downwell.tables
 #else
@@ -789,7 +790,7 @@ extern "C" __attribute__((noinline, used)) void downwellWorldOneComplete(void) {
     __asm__ volatile("" ::: "memory");
 }
 
-// C1.1: the slice's end screen after 2-3's clear (native checks break here).
+// The 2-3 upgrade is applied and the run has advanced to 3-1.
 extern "C" __attribute__((noinline, used)) void downwellWorldTwoComplete(void) {
     __asm__ volatile("" ::: "memory");
 }
@@ -1895,6 +1896,8 @@ static const DownwellDataFile downwellDataFiles[] = {
     {AmigaDataFile::cavernPlanes, DOWNWELL_CAVERN_PLANE_BYTES},
     {AmigaDataFile::catacomb, DOWNWELL_CATACOMB_BANK_BYTES},
     {AmigaDataFile::catacombPlanes, DOWNWELL_CATACOMB_PLANE_BYTES},
+    {AmigaDataFile::aquifer, DOWNWELL_AQUIFER_BANK_BYTES},
+    {AmigaDataFile::aquiferPlanes, DOWNWELL_AQUIFER_PLANE_BYTES},
 #endif
     {AmigaDataFile::results, DOWNWELL_RESULTS_BANK_BYTES},
     {AmigaDataFile::shop, DOWNWELL_SHOP_BANK_BYTES},
@@ -1905,6 +1908,7 @@ static const DownwellDataFile downwellDataFiles[] = {
     {AmigaDataFile::entryMask, DOWNWELL_ENTRYMASK_BANK_BYTES},
     {AmigaDataFile::patterns, DOWNWELL_PATTERNS_BANK_BYTES},
     {AmigaDataFile::catacombPatterns, DOWNWELL_CATACOMBPATTERNS_BANK_BYTES},
+    {AmigaDataFile::aquiferPatterns, DOWNWELL_AQUIFERPATTERNS_BANK_BYTES},
     {AmigaDataFile::hud, DOWNWELL_HUD_BANK_BYTES},
 #ifdef DOWNWELL_PREPARED_FIELDS
     {AmigaDataFile::fields, downwell::fieldBandBytes},
@@ -2267,7 +2271,8 @@ __attribute__((noinline)) static int runDownwell(void) {
     UBYTE* const shadeChip=memory.assets()+shadeChipOffset;
     downwell::BuilderPatternPack builders(nullptr,0);
     static_assert(DOWNWELL_PATTERNS_BANK_BYTES<=DOWNWELL_PATTERNS_BANK_BUDGET&&
-        DOWNWELL_CATACOMBPATTERNS_BANK_BYTES<=DOWNWELL_CATACOMBPATTERNS_BANK_BUDGET,
+        DOWNWELL_CATACOMBPATTERNS_BANK_BYTES<=DOWNWELL_CATACOMBPATTERNS_BANK_BUDGET&&
+        DOWNWELL_AQUIFERPATTERNS_BANK_BYTES<=DOWNWELL_AQUIFERPATTERNS_BANK_BUDGET,
         "Builder pattern residency budget");
     // Front-end restarts can still be at stage 0 when requesting assets.
 #ifdef DOWNWELL_START_AREA
@@ -2276,10 +2281,8 @@ __attribute__((noinline)) static int runDownwell(void) {
     constexpr int firstRunArea=1;
 #endif
     const auto entryArea=[&]{const int area=port.runStage().area;return area==0?firstRunArea:area;};
-    // C1.1: each area's builder reads its own pack (area one's prepared
-    // cavern programs, area two's literal catacomb strings). Only one is
-    // resident; an area change swaps it once the old room's terrain, which
-    // borrows its bytes, has retired.
+    // The builder swaps area packs after the old room's terrain, which
+    // borrows their bytes, has retired.
     int builderArea=0;
     const auto acquireBuilderPatterns=[&](){
         const int area=entryArea();
@@ -2291,15 +2294,23 @@ __attribute__((noinline)) static int runDownwell(void) {
             memory.releaseBuilderPatterns();gDownwellBuilderPatternBytes=0;
             ++gDownwellBuilderPatternReleases;
         }
-        const bool catacombs=area==2;
-        const ULONG bytes=catacombs?DOWNWELL_CATACOMBPATTERNS_BANK_BYTES:DOWNWELL_PATTERNS_BANK_BYTES;
+        using Family=downwell::BuilderPatternFamily;
+        struct AreaPatterns { DownwellDataFile file; Family firstFamily; };
+        static constexpr AreaPatterns packs[] = {
+            {{AmigaDataFile::patterns, DOWNWELL_PATTERNS_BANK_BYTES}, Family::areaOneStart},
+            {{AmigaDataFile::catacombPatterns, DOWNWELL_CATACOMBPATTERNS_BANK_BYTES}, Family::areaTwoStart},
+            {{AmigaDataFile::aquiferPatterns, DOWNWELL_AQUIFERPATTERNS_BANK_BYTES}, Family::areaThreeSplash},
+        };
+        if(area<1||area>3)return false;
+        const auto& pack=packs[area-1];
+        const ULONG bytes=pack.file.bytes;
         if(!memory.acquireBuilderPatterns(bytes))return false;
-        if(platform.loadData(catacombs?AmigaDataFile::catacombPatterns:AmigaDataFile::patterns,
-                memory.builderPatterns(),bytes)!=LONG(bytes)){
+        if(platform.loadData(pack.file.name,memory.builderPatterns(),bytes)!=LONG(bytes)){
             memory.releaseBuilderPatterns();return false;
         }
         builders=downwell::BuilderPatternPack(memory.builderPatterns(),bytes);
-        if(!builders.valid()){
+        downwell::PackedBuilderPattern first;
+        if(!builders.pattern(0,first)||first.family!=pack.firstFamily){
             builders=downwell::BuilderPatternPack(nullptr,0);
             memory.releaseBuilderPatterns();return false;
         }
@@ -2520,7 +2531,8 @@ __attribute__((noinline)) static int runDownwell(void) {
     static_assert(DOWNWELL_GAME_BANK_BYTES<=DOWNWELL_GAME_BANK_BUDGET,"Reference art admission budget");
 #else
     static_assert(DOWNWELL_CAVERN_BANK_BYTES<=DOWNWELL_CAVERN_BANK_BUDGET&&
-        DOWNWELL_CATACOMB_BANK_BYTES<=DOWNWELL_CATACOMB_BANK_BUDGET,"Area art admission budget");
+        DOWNWELL_CATACOMB_BANK_BYTES<=DOWNWELL_CATACOMB_BANK_BUDGET&&
+        DOWNWELL_AQUIFER_BANK_BYTES<=DOWNWELL_AQUIFER_BANK_BUDGET,"Area art admission budget");
 #endif
     int artArea=0;
     gDownwellGameArtExpectedBytes=0;
@@ -2604,12 +2616,23 @@ __attribute__((noinline)) static int runDownwell(void) {
         // C1.1: each area's level dependencies, never the full catalogue.
         const int area=entryArea();
         if(!AmigaGameplayAssetAdmission::production(area))return false;
-        const bool catacombs=area==2;
-        const ULONG cpuBytes=catacombs?DOWNWELL_CATACOMB_BANK_BYTES:DOWNWELL_CAVERN_BANK_BYTES;
-        const ULONG planeBytes=catacombs?DOWNWELL_CATACOMB_PLANE_BYTES:DOWNWELL_CAVERN_PLANE_BYTES;
-        const char* cpuPath=catacombs?AmigaDataFile::catacomb:AmigaDataFile::cavern;
-        const char* planePath=catacombs?AmigaDataFile::catacombPlanes:AmigaDataFile::cavernPlanes;
-        const auto* planeHash=catacombs?downwellCatacombPlaneSourceHash:downwellCavernPlaneSourceHash;
+        struct AreaArt {
+            DownwellDataFile cpu, planes;
+            const UBYTE* hash;
+        };
+        static constexpr AreaArt banks[] = {
+            {{AmigaDataFile::cavern, DOWNWELL_CAVERN_BANK_BYTES},
+             {AmigaDataFile::cavernPlanes, DOWNWELL_CAVERN_PLANE_BYTES}, downwellCavernPlaneSourceHash},
+            {{AmigaDataFile::catacomb, DOWNWELL_CATACOMB_BANK_BYTES},
+             {AmigaDataFile::catacombPlanes, DOWNWELL_CATACOMB_PLANE_BYTES}, downwellCatacombPlaneSourceHash},
+            {{AmigaDataFile::aquifer, DOWNWELL_AQUIFER_BANK_BYTES},
+             {AmigaDataFile::aquiferPlanes, DOWNWELL_AQUIFER_PLANE_BYTES}, downwellAquiferPlaneSourceHash},
+        };
+        const auto& bank=banks[(area>0?area:1)-1];
+        const ULONG cpuBytes=bank.cpu.bytes,planeBytes=bank.planes.bytes;
+        const char* cpuPath=bank.cpu.name;
+        const char* planePath=bank.planes.name;
+        const auto* planeHash=bank.hash;
         if(gDownwellGameArtResidentBytes&&artArea!=area)releaseGameplayArt();
         artArea=area;
 #endif
@@ -4126,7 +4149,14 @@ __attribute__((noinline)) static int runDownwell(void) {
                     overlayBank.release();
                     gDownwellResultsPack = gDownwellShopPack = nullptr;
                     gDownwellResultsAssetBytes = gDownwellShopAssetBytes = 0;
-                    releaseGameplayArt();
+                    // Aquifer's first two clears keep their area art. Retire
+                    // gameplay scratch while the clear uses the scene overlay.
+                    if (port.runStage().area == 3 && port.runStage().level < 3) {
+                        releaseFieldColumns();
+                        releaseTerrainRaster();
+                    } else {
+                        releaseGameplayArt();
+                    }
                     soundBanks.scene(downwell::AmigaSoundBanks::clear); // in the atlas's room
 #ifdef DOWNWELL_CLEAR_VERIFY
                     if(!clearOracle.acquire()){exitCode=downwellGameplayFailed(__LINE__);break;}
@@ -4150,8 +4180,8 @@ __attribute__((noinline)) static int runDownwell(void) {
                     DW_PROFILE_SCOPE(profileClearStep);
                     if (!clear.step(port, liveInput)) { exitCode=downwellGameplayFailed(__LINE__); break; }
                 }
-                if (port.nextLevelRequested() && port.runStage().area == 2 && port.runStage().level == 3) {
-                    // C1.1: the slice ends at the 2-3 clear, before the aquifer.
+                if (port.nextLevelRequested() && port.runStage().area == 3 && port.runStage().level == 3) {
+                    // The slice ends at the 3-3 clear, before Limbo.
                     // Finish Result's original Alarm 1 before stopping at the
                     // port boundary. Retire DMA before reusing its bitplanes.
                     splashBlankList.reset(); splashBlankList.move(bplcon0,0);
@@ -4159,9 +4189,9 @@ __attribute__((noinline)) static int runDownwell(void) {
                     splashBlankList.finish(); platform.publish(splashBlankList); platform.waitVblank();
                     AmigaHardware::blitterDrain();
                     clear.invalidateDisplay();
-                    const UBYTE* bank=memory.menuForeground()+clear.assets.layout.resultsOffset;
+                    const auto source=upgradeSource.view();
                     if (!port.stopBeforeNextArea() ||
-                        !sliceEnd.prepare(memory.game(),memory.hud(),gameBitmap,bank,clear.assets.bankBytes,nullSprite,palette)) {
+                        !sliceEnd.prepare(memory.game(),memory.hud(),gameBitmap,source.data,source.bytes,nullSprite,palette)) {
                         exitCode=downwellGameplayFailed(__LINE__);break;
                     }
                     // The slice ends the run here: record it as saveStats would.
@@ -4174,12 +4204,11 @@ __attribute__((noinline)) static int runDownwell(void) {
                     upgradeSource.release();
                     if (!encounterFrame.finish()) break;
                     platform.waitVblank();
-                    downwellWorldTwoComplete();
                     continue;
                 }
-                if (port.nextLevelRequested() && (port.runStage().area == 1 ||
-                        (port.runStage().area == 2 && port.runStage().level < 3))) {
+                if (port.nextLevelRequested()) {
                     const bool caverns = port.runStage().area == 1 && port.runStage().level == 3;
+                    const bool catacombs = port.runStage().area == 2 && port.runStage().level == 3;
                     // W3.25: the HUD stays up while the next level is prepared.
                     levelHudHeld = holdHud();
                     if (!levelHudHeld) publishBlank();
@@ -4197,6 +4226,7 @@ __attribute__((noinline)) static int runDownwell(void) {
                     // World one ends here: 1-3's clear has advanced the run to
                     // 2-1 (the native world-one replay stops at this hook).
                     if (caverns) downwellWorldOneComplete();
+                    if (catacombs) downwellWorldTwoComplete();
                     clear.presented = false;
                     newRunWorldPending = true; sceneResetRequested = true;
 #ifdef DOWNWELL_CLEAR_VERIFY

@@ -31,10 +31,6 @@ struct AmigaClearBank {
         for (unsigned i = 1; i < sourceCount; ++i)
             if (longword(source + 20 + (i-1)*24) >= longword(source + 20 + i*24)) return 0;
         unsigned ids[41] = {stageLabel, 64001}, frames[41] = {}, count = 2;
-        if (area == 2 && level == 3) { // C1.1: the slice's end screen texts
-            ids[count++] = 64700;
-            ids[count++] = 64701;
-        }
         if (preparedHeadings) {
             if (!outlined) return 0;
             const unsigned titles[] = {stageLabel, 64001u};

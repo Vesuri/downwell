@@ -13,7 +13,11 @@ int main(int argc, char** argv) {
     const std::vector<std::uint8_t> bytes((std::istreambuf_iterator<char>(stream)), {});
     using namespace downwell;
     const BuilderPatternPack pack(bytes.data(), bytes.size());
-    require(pack.valid() && pack.patternCount() == 50 && pack.rowCount() == 722 && pack.cellCount() == 8078);
+    require(pack.valid());
+    const bool aquifer = pack.patternCount() == 45;
+    require(pack.patternCount() == (aquifer ? 45 : 50) &&
+            pack.rowCount() == (aquifer ? 656 : 722) &&
+            pack.cellCount() == (aquifer ? 7125 : 8078));
     require(!pack.preparedPillars(false) && !pack.preparedPillars(true));
     for (unsigned id = 0; id < pack.patternCount(); ++id) {
         PackedBuilderPattern p{}, found{};
@@ -47,19 +51,19 @@ int main(int argc, char** argv) {
     require(!pack.findPattern(BuilderPatternFamily::areaTwoMain, 29, p));
     const std::uint8_t* literal = nullptr;
     std::uint32_t length = 123;
-    require(!pack.literalData(50, literal, length) && !literal && length == 123);
+    require(!pack.literalData(pack.patternCount(), literal, length) && !literal && length == 123);
     // Every truncation, as well as appended prepared data, must fail closed.
     for (std::size_t n = 0; n < bytes.size(); ++n)
         require(!BuilderPatternPack(bytes.data(), n).valid());
     auto invalid = bytes;
     invalid.push_back(255);
     require(!BuilderPatternPack(invalid.data(), invalid.size()).valid());
-    for (auto change : {std::pair<unsigned, unsigned>{4, 4}, {32, 1}, {32, 12}, {34, 1}, {40, 255}}) {
+    for (auto change : {std::pair<unsigned, unsigned>{4, 4}, {32, 1}, {32, aquifer ? 6u : 12u}, {34, 1}, {40, 255}}) {
         invalid = bytes;
         invalid[change.first] = change.second;
         require(!BuilderPatternPack(invalid.data(), invalid.size()).valid());
     }
-    const unsigned extension=32+50*20+722*8+8078;
+    const unsigned extension=32+pack.patternCount()*20+pack.rowCount()*8+pack.cellCount();
     for (auto change : {std::pair<unsigned, unsigned>{extension, 0},
                        {extension+4, 1}, {extension+8, 0xff},
                        {unsigned(bytes.size()-1), 0}, {unsigned(bytes.size()-1), 0xff}}) {

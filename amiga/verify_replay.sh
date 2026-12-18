@@ -36,7 +36,7 @@ cp -f out/Downwell.planes "$DH1/Downwell.planes"
 cp -f out/Downwell.game "$DH1/Downwell.game"
 cp -f out/Downwell.cavern "$DH1/Downwell.cavern"
 cp -f out/Downwell.cavernplanes "$DH1/Downwell.cavernplanes"
-for bank in catacomb catacombplanes results shop pause clear fields columns patterns catacombpatterns exitmask selectionmask hud entrymask terrain encountermasks sndrun sndfront sndresults sndclear tables; do
+for bank in catacomb catacombplanes aquifer aquiferplanes results shop pause clear fields columns patterns catacombpatterns aquiferpatterns exitmask selectionmask hud entrymask terrain encountermasks sndrun sndfront sndresults sndclear tables; do
   cp -f "out/Downwell.$bank" "$DH1/Downwell.$bank"
 done
 rm -f "$RUN"/state/*.uss "$RUN/gdb-out.log" "$RUN/fsuae-replay.log" \

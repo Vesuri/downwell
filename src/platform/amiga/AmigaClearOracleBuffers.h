@@ -3,8 +3,7 @@
 #include "AmigaRenderer.h"
 #include <exec/memory.h>
 #include <proto/exec.h>
-// Verification-only CPU framebuffers. Never resident alongside gameplay's
-// banks: acquire after their retirement, release before next-room admission.
+// Verification-only CPU framebuffers, released before next-room admission.
 class AmigaClearOracleBuffers {
     UBYTE* bytes_=nullptr;
 public:

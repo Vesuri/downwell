@@ -1,9 +1,10 @@
 {
   "schemaVersion": 1,
-  "description": "WR.4, widened by C1.1: the shipping build carries world one (the caverns) and the parts of world two (the catacombs) already ported. tools/audit-amiga-world-one.py fails when a sized code or data symbol of a family not yet ported links into a build without the collision owner (DOWNWELL_WORLD_ONE_ONLY). Since C1.4 the compact skeleton and bone (SkeletonThrower, BoneShot) ship; the registered binary64 skeleton and bone owners stay out.",
+  "description": "The shipping build carries the Caverns, Catacombs and the Aquifer content already ported. tools/audit-amiga-world-one.py fails when a sized code or data symbol of a family not yet ported links into a build without the collision owner (DOWNWELL_WORLD_ONE_ONLY). Since C1.4 the compact skeleton and bone (SkeletonThrower, BoneShot) ship; the registered binary64 skeleton and bone owners stay out.",
   "areas": [
     1,
-    2
+    2,
+    3
   ],
   "levels": [
     1,

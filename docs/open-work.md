@@ -45,6 +45,7 @@ numbered 3 for Limbo. The Aquifer tables admit `enmMohawkmon` (128), `enmTurtle`
 (129), `enmRedJelly` (130), `enmSquid` (132) and the two bubble families
 (380–381). Trace their child objects and conditional replacements as part of
 admitting each family.
+[Aquifer generation and area assets](area-three-recovery.md)
 
 ### How to work W
 
@@ -77,40 +78,13 @@ admitting each family.
 
 ### A1. Gameplay and visuals
 
-1. **A1.1 Generate the Aquifer and enter 3-1.** Recover the 45 literals in
-   `scrStartPat4Splash`, `scrStartPat4`, `scrLevelPat4`, `scrAquiferFiller`,
-   `scrEndPat4`, `scrRightPat4` and `scrShopPat4` from VM assembly. Reuse the
-   catacomb literal-pack checks, preserving the raw CR/LF and tabs, string
-   IDs and irregular row widths. Record input hashes and extraction tool
-   versions. Implement the area 3 setup
-   (`extraColumn=4`, `levelLength=5+level` in normal mode and `4+level` in
-   hard, the 3-1 splash start), the filler cadence, side-room placement, and
-   the duplicate and singleton choices in their VM order. Check the WELL
-   state even for draws whose values are subsequently overwritten. Record
-   live symbol and object reachability, including room instances and nested
-   Create calls. `G` appears in the main patterns and is a no-op in
-   `builderAquifer`. `S` and `>` have `GateSwitch` and `enmShooter` branches
-   with zero placements in these literals. Check other creation paths before
-   admitting either object. [Catacomb builder precedent](area-two-recovery.md#builder-integration-contract)
-
-   Extend the area-bank load to the Aquifer's CPU art, masks, DMA planes and
-   patterns, and render its tiles, scenery, title and entry wipe. Validate
-   source, extent and format at the same boundaries as the existing banks.
-   Retire the catacomb data safely at the handoff, use the common level
-   transition for 3-2 and 3-3, and keep the Aquifer bank across those changes.
-   Add the matching player-data converter outputs as assets are admitted.
-   Extend the debug `START_AREA` option to `3` for direct starts at 3-1. Close
-   when the 0.5 input route carries its real player state through the 2-3
-   upgrade into a generated, playable 3-1 on the normal executable. Check 3-2
-   and 3-3 starts in bounded generation fixtures. Move the slice endpoint to
-   the 4-1 handoff.
-
 2. **A1.2 Water and underwater movement.** Bind `WaterLine` (95) and its
    `parentWater` collision geometry. At 3-1 the start pattern's `~` creates
    the surface. At 3-2 and 3-3 `scrBuilderCreation` creates it at `(160, 0)`.
    Use the original mask to decide wet/dry contact and source draw order for
-   the surface, normal and hard water art and splash. Port the transitions
-   in `scrCheckInWater` and the dependent movement, gravity, jump, gun recoil
+   the surface, normal and hard water art and splash. Preserve the source blue palette
+   class for the Aquifer tile accents alongside the water art. Port the
+   transitions in `scrCheckInWater` and the dependent movement, gravity, jump, gun recoil
    and velocity rules at their original Step boundaries. Audit the reachable
    water or area-dependent behavior of currency, projectiles, corpses and
    upgrade effects as each is connected. Close with a natural 3-1 surface

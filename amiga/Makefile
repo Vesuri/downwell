@@ -79,7 +79,7 @@ TERRAIN_BATCH ?= 0
 TERRAIN_DIRECT ?= 1
 TERRAIN_BATCH_VERIFY ?= 0
 SKIP_LEVEL ?= 0
-# Debug: START_AREA=2 begins every new run at 2-1 instead of 1-1 (the first
+# Debug: START_AREA=2 or 3 begins every new run in that area (the first
 # boot's 1-1 is discarded as Retry would). Never in the shipping build.
 START_AREA ?= 1
 # Debug: INVULNERABLE=1 keeps the player's health through every hit, so a
@@ -414,8 +414,8 @@ endif
 ifeq ($(SKIP_LEVEL),1)
 CFLAGS += -DDOWNWELL_SKIP_LEVEL
 endif
-ifeq ($(filter $(START_AREA),1 2),)
-$(error START_AREA must be 1 or 2)
+ifeq ($(filter $(START_AREA),1 2 3),)
+$(error START_AREA must be 1, 2 or 3)
 endif
 ifneq ($(START_AREA),1)
 ifeq ($(STRIP),1)
@@ -608,7 +608,7 @@ endif
 
 .PHONY: all check clean audit
 
-all: check $(OUT).exe $(OUT).boot $(OUT).front $(OUT).game $(OUT).planes $(OUT).cavern $(OUT).cavernplanes $(OUT).catacomb $(OUT).catacombplanes $(OUT).results $(OUT).shop $(OUT).pause $(OUT).clear $(OUT).fields $(OUT).columns $(OUT).patterns $(OUT).catacombpatterns $(OUT).exitmask $(OUT).selectionmask $(OUT).hud $(OUT).entrymask $(OUT).terrain $(OUT).encountermasks $(OUT).sndrun $(OUT).sndfront $(OUT).sndresults $(OUT).sndclear $(OUT).tables
+all: check $(OUT).exe $(OUT).boot $(OUT).front $(OUT).game $(OUT).planes $(OUT).cavern $(OUT).cavernplanes $(OUT).catacomb $(OUT).catacombplanes $(OUT).aquifer $(OUT).aquiferplanes $(OUT).results $(OUT).shop $(OUT).pause $(OUT).clear $(OUT).fields $(OUT).columns $(OUT).patterns $(OUT).catacombpatterns $(OUT).aquiferpatterns $(OUT).exitmask $(OUT).selectionmask $(OUT).hud $(OUT).entrymask $(OUT).terrain $(OUT).encountermasks $(OUT).sndrun $(OUT).sndfront $(OUT).sndresults $(OUT).sndclear $(OUT).tables
 
 $(OUT).entrymask: $(AMIGA_ENTRY_MASK)
 	@mkdir -p $(@D)
@@ -637,6 +637,13 @@ $(OUT).catacombpatterns: $(REPO)/generated/downwell-area-two-patterns.dwbp
 
 $(REPO)/generated/downwell-area-two-patterns.dwbp: $(REPO)/tools/export-area-two-patterns.py
 	cd $(REPO) && python3 tools/export-area-two-patterns.py
+
+$(OUT).aquiferpatterns: $(REPO)/generated/downwell-area-three-patterns.dwbp
+	@mkdir -p $(@D)
+	cp $< $@
+
+$(REPO)/generated/downwell-area-three-patterns.dwbp: $(REPO)/tools/export-area-two-patterns.py
+	cd $(REPO) && python3 tools/export-area-two-patterns.py --area 3
 
 $(OUT).terrain: $(REPO)/generated/amiga-pattern-terrain.bin
 	cp $< $@
@@ -674,7 +681,15 @@ $(OUT).catacombplanes: $(REPO)/generated/amiga-catacomb.planes
 	@mkdir -p $(@D)
 	cp -f $< $@
 
-$(REPO)/generated/amiga-catacomb.planes $(REPO)/generated/amiga-catacomb-planes.h: $(REPO)/generated/amiga-game.planes
+$(OUT).aquifer: $(REPO)/generated/amiga-aquifer.dwap
+	@mkdir -p $(@D)
+	cp $< $@
+
+$(OUT).aquiferplanes: $(REPO)/generated/amiga-aquifer.planes
+	@mkdir -p $(@D)
+	cp $< $@
+
+$(REPO)/generated/amiga-catacomb.planes $(REPO)/generated/amiga-catacomb-planes.h $(REPO)/generated/amiga-aquifer.planes $(REPO)/generated/amiga-aquifer-planes.h: $(REPO)/generated/amiga-game.planes
 	@test -f $@ || python3 $(REPO)/tools/generate-amiga-plane-bank.py
 
 $(REPO)/generated/amiga-cavern.planes: $(REPO)/generated/amiga-game.planes
@@ -683,7 +698,7 @@ $(REPO)/generated/amiga-cavern.planes: $(REPO)/generated/amiga-game.planes
 $(REPO)/generated/amiga-cavern-planes.h: $(REPO)/generated/amiga-cavern.planes
 	@test -f $@ || python3 $(REPO)/tools/generate-amiga-plane-bank.py
 
-obj/DownwellAmiga.o: $(REPO)/generated/amiga-cavern-planes.h $(REPO)/generated/amiga-catacomb-planes.h
+obj/DownwellAmiga.o: $(REPO)/generated/amiga-cavern-planes.h $(REPO)/generated/amiga-catacomb-planes.h $(REPO)/generated/amiga-aquifer-planes.h
 
 $(REPO)/generated/downwell-area-titles.h: $(REPO)/tools/generate-area-titles.py $(REPO)/data/language.ini
 	python3 $(REPO)/tools/generate-area-titles.py --output $@
@@ -702,7 +717,7 @@ $(OUT).game: $(AMIGA_GAME)
 	@mkdir -p $(@D)
 	cp -f $< $@
 
-$(REPO)/generated/amiga-transient-banks.h: $(AMIGA_RESULTS) $(AMIGA_SHOP) $(AMIGA_PAUSE) $(AMIGA_CLEAR) $(AMIGA_HUD) $(AMIGA_EXIT_MASK) $(AMIGA_ENTRY_MASK) $(AMIGA_SELECTION_MASK) $(REPO)/generated/downwell-builder-patterns.dwbp $(REPO)/generated/downwell-area-two-patterns.dwbp $(REPO)/generated/amiga-pattern-terrain.bin $(REPO)/tools/generate-amiga-transient-banks.py
+$(REPO)/generated/amiga-transient-banks.h: $(AMIGA_RESULTS) $(AMIGA_SHOP) $(AMIGA_PAUSE) $(AMIGA_CLEAR) $(AMIGA_HUD) $(AMIGA_EXIT_MASK) $(AMIGA_ENTRY_MASK) $(AMIGA_SELECTION_MASK) $(REPO)/generated/downwell-builder-patterns.dwbp $(REPO)/generated/downwell-area-two-patterns.dwbp $(REPO)/generated/downwell-area-three-patterns.dwbp $(REPO)/generated/amiga-pattern-terrain.bin $(REPO)/tools/generate-amiga-transient-banks.py
 	python3 $(REPO)/tools/generate-amiga-transient-banks.py
 
 obj/DownwellAmiga.o: $(REPO)/generated/amiga-transient-banks.h
@@ -723,7 +738,7 @@ $(OUT).clear: $(AMIGA_CLEAR)
 	@mkdir -p $(@D)
 	cp -f $< $@
 
-$(REPO)/generated/amiga-game.planes: $(AMIGA_GAME) $(REPO)/generated/amiga-cavern.dwap $(REPO)/generated/amiga-catacomb.dwap $(REPO)/tools/generate-amiga-plane-bank.py $(REPO)/tools/amiga_scene_contract.py
+$(REPO)/generated/amiga-game.planes: $(AMIGA_GAME) $(REPO)/generated/amiga-cavern.dwap $(REPO)/generated/amiga-catacomb.dwap $(REPO)/generated/amiga-aquifer.dwap $(REPO)/tools/generate-amiga-plane-bank.py $(REPO)/tools/amiga_scene_contract.py
 	python3 $(REPO)/tools/generate-amiga-plane-bank.py
 
 $(REPO)/generated/amiga-game-planes.h: $(REPO)/generated/amiga-game.planes
@@ -867,7 +882,7 @@ obj/DownwellAmiga.o: $(AMIGA_SRC)/DownwellAmiga.cpp \
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) -c -o $@ $<
 
-$(REPO)/generated/amiga-hud-text.h: $(REPO)/tools/generate-amiga-hud-text.cpp $(REPO)/tools/generate-amiga-hud-text.py $(AMIGA_SRC)/AmigaHudText.h $(AMIGA_SRC)/AmigaRenderer.h $(AMIGA_HUD) $(AMIGA_GAME) $(REPO)/generated/amiga-cavern.dwap $(REPO)/generated/amiga-catacomb.dwap
+$(REPO)/generated/amiga-hud-text.h: $(REPO)/tools/generate-amiga-hud-text.cpp $(REPO)/tools/generate-amiga-hud-text.py $(AMIGA_SRC)/AmigaHudText.h $(AMIGA_SRC)/AmigaRenderer.h $(AMIGA_HUD) $(AMIGA_GAME) $(REPO)/generated/amiga-cavern.dwap $(REPO)/generated/amiga-catacomb.dwap $(REPO)/generated/amiga-aquifer.dwap
 	$(MAKE) -C $(REPO) generated/amiga-hud-text.h
 
 $(REPO)/generated/amiga-health-art.h: $(REPO)/tools/generate-amiga-health-art.cpp $(REPO)/tools/generate-amiga-health-art.py $(AMIGA_SRC)/AmigaRenderer.h $(AMIGA_SRC)/AmigaRenderer.c $(REPO)/src/core/HudNumbers.h $(AMIGA_HUD)
@@ -895,7 +910,7 @@ obj/AmigaWindAudio.o: $(AMIGA_SRC)/AmigaWindAudio.cpp $(AMIGA_SRC)/AmigaWindAudi
 obj/DownwellAmiga.o: $(REPO)/generated/amiga-encounter-masks.h
 $(REPO)/generated/amiga-encounter-masks.h: $(REPO)/tools/generate-encounter-masks.py $(REPO)/generated/downwell-sprite-masks.dwsm
 	cd $(REPO) && python3 tools/generate-encounter-masks.py
-out/Downwell.encountermasks: $(REPO)/generated/amiga-encounter-masks.h
+$(OUT).encountermasks: $(REPO)/generated/amiga-encounter-masks.h
 	@mkdir -p $(@D)
 	cp $(REPO)/generated/downwell-encounter-masks.dwsm $@
 
@@ -1228,7 +1243,7 @@ $(AMIGA_ENTRY_MASK): $(AMIGA_GAME)
 $(AMIGA_SELECTION_MASK): $(AMIGA_GAME)
 	@test -f $@ || $(MAKE) -C $(REPO) generate-amiga-game
 
-$(AMIGA_BOOT_BANK) $(AMIGA_FRONT_BANK) $(AMIGA_SCENE_BANKS) $(REPO)/generated/amiga-cavern.dwap $(REPO)/generated/amiga-catacomb.dwap: $(AMIGA_GAME)
+$(AMIGA_BOOT_BANK) $(AMIGA_FRONT_BANK) $(AMIGA_SCENE_BANKS) $(REPO)/generated/amiga-cavern.dwap $(REPO)/generated/amiga-catacomb.dwap $(REPO)/generated/amiga-aquifer.dwap: $(AMIGA_GAME)
 	@test -f $@ || $(MAKE) -C $(REPO) generate-amiga-game
 
 $(AMIGA_EFFECT_STAMPS): $(AMIGA_GAME) $(REPO)/tools/generate-effect-stamps.py

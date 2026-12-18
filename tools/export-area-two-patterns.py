@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
-"""Export auditable catacomb pattern literals from pinned UTMT VM assembly.
+"""Export auditable Catacomb and Aquifer literals from pinned UTMT VM assembly.
 
-This is data recovery, not an area-two gameplay implementation. No GML is
-evaluated and no original game file is modified.
+No GML is evaluated and no original game file is modified.
 """
 import argparse
 import hashlib
@@ -14,9 +13,17 @@ import struct
 import tempfile
 
 SOURCE_SHA256 = "c07daf5fbe940ae0a19503b5ba5137a56ee492753b1cea34b276a5cf7545fdb8"
-FAMILIES = (("Start", "partStart", 4), ("Level", "partMain", 29),
-            ("End", "partEnd", 5), ("Left", "partLeft", 2),
-            ("Right", "partRight", 7), ("Shop", "partShopR", 3))
+FAMILIES = {
+    2: (("scrStartPat2", "partStart", 4), ("scrLevelPat2", "partMain", 29),
+        ("scrEndPat2", "partEnd", 5), ("scrLeftPat2", "partLeft", 2),
+        ("scrRightPat2", "partRight", 7), ("scrShopPat2", "partShopR", 3)),
+    3: (("scrStartPat4Splash", "partStart", 1), ("scrStartPat4", "partStart", 4),
+        ("scrLevelPat4", "partMain", 15), ("scrAquiferFiller", "partFiller", 12),
+        ("scrEndPat4", "partEnd", 4), ("scrRightPat4", "partRight", 7),
+        ("scrShopPat4", "partShopR", 2)),
+}
+FIRST_FAMILY = {2: 6, 3: 12}
+AREA_NAME = {2: "two", 3: "three"}
 STORE = re.compile(r'^push\.s "((?:\\.|[^"\\\n])*)"@(\d+)\n'
                    r'conv\.s\.v\npushi\.e -1\npush\.v self\.i\nconv\.v\.i\n'
                    r'pop\.v\.v \[array\]self\.(\w+)$', re.MULTILINE)
@@ -70,7 +77,7 @@ def parse_vm(source, array, expected_count):
     return result
 
 
-def build(root):
+def build(root, area=2):
     export = root / "extracted/utmt-0.9.2.0"
     manifest_bytes = (export / "manifest.json").read_bytes()
     manifest = json.loads(manifest_bytes)
@@ -79,9 +86,9 @@ def build(root):
             "unexpected manifest/bytecode format")
     require(manifest["extractor"]["version"] == "0.9.2.0", "unexpected extractor version")
     families, inputs = [], []
-    for script, array, count in FAMILIES:
-        name = f"gml_GlobalScript_scr{script}Pat2.asm"
-        definitions = [s for s in manifest["resources"]["scripts"] if s["name"] == f"scr{script}Pat2"]
+    for script, array, count in FAMILIES[area]:
+        name = f"gml_GlobalScript_{script}.asm"
+        definitions = [s for s in manifest["resources"]["scripts"] if s["name"] == script]
         require(len(definitions) == 1 and definitions[0]["codeName"] == name[:-4],
                 f"{array}: script/code identity differs from the manifest")
         definition = definitions[0]
@@ -91,9 +98,9 @@ def build(root):
         families.append({"array": array, "script": name,
                          "scriptId": definition["id"], "codeId": definition["codeId"], "maximumIndex": count-1,
                          "patterns": patterns})
-    return {"schemaVersion": 1, "area": 2, "source": manifest["source"],
+    return {"schemaVersion": 1, "area": area, "source": manifest["source"],
             "extractor": manifest["extractor"], "bytecodeVersion": 17,
-            "exporter": {"name": Path(__file__).name, "version": 2,
+            "exporter": {"name": Path(__file__).name, "version": 3,
                          "sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest()},
             "manifestSha256": hashlib.sha256(manifest_bytes).hexdigest(),
             "inputs": inputs, "families": families}
@@ -101,13 +108,14 @@ def build(root):
 
 def runtime_pack(result):
     """DWBP v5: source literal rows, explicitly without cavern DWPR programs."""
-    require(result["source"]["sha256"] == SOURCE_SHA256 and result["area"] == 2,
+    area = result["area"]
+    require(result["source"]["sha256"] == SOURCE_SHA256 and area in FAMILIES,
             "unexpected runtime pack source")
     records, rows, cells = bytearray(), bytearray(), bytearray()
     literal_offsets, literals = bytearray(), bytearray()
     pattern_count = row_count = 0
-    require(len(result["families"]) == len(FAMILIES), "unexpected family count")
-    for family_id, (family, (_, array, count)) in enumerate(zip(result["families"], FAMILIES), 6):
+    require(len(result["families"]) == len(FAMILIES[area]), "unexpected family count")
+    for family_id, (family, (_, array, count)) in enumerate(zip(result["families"], FAMILIES[area]), FIRST_FAMILY[area]):
         require(family["array"] == array and len(family["patterns"]) == count,
                 "unexpected runtime family")
         for index, pattern in enumerate(family["patterns"]):
@@ -154,14 +162,18 @@ def publish(path, payload, check):
 def main():
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=root / "generated/downwell-area-two-patterns.json")
-    parser.add_argument("--pack-output", type=Path, default=root / "generated/downwell-area-two-patterns.dwbp")
+    parser.add_argument("--area", type=int, choices=FAMILIES, default=2)
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--pack-output", type=Path)
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
+    stem = root / "generated" / f"downwell-area-{AREA_NAME[args.area]}-patterns"
+    args.output = args.output or stem.with_suffix(".json")
+    args.pack_output = args.pack_output or stem.with_suffix(".dwbp")
     for path in (args.output, args.pack_output):
         require(not path.resolve().is_relative_to((root / "data").resolve()), "data/ is read-only")
     require(args.output.resolve() != args.pack_output.resolve(), "output paths must differ")
-    result = build(root)
+    result = build(root, args.area)
     packed = runtime_pack(result)
     result["runtimePack"] = {"format": "DWBP", "version": 5, "bytes": len(packed),
                              "sha256": hashlib.sha256(packed).hexdigest(), "preparedTerrain": False}
@@ -169,7 +181,7 @@ def main():
     publish(args.pack_output, packed, args.check)
     publish(args.output, payload, args.check)
     patterns = [p for family in result["families"] for p in family["patterns"]]
-    print(f"Area two: {len(patterns)} patterns, {sum(len(p['rows']) for p in patterns)} rows, "
+    print(f"Area {AREA_NAME[args.area]}: {len(patterns)} patterns, {sum(len(p['rows']) for p in patterns)} rows, "
           f"{sum(sum(p['rowWidths']) for p in patterns)} cells; sha256 {hashlib.sha256(payload).hexdigest()}")
     for family in result["families"]:
         print(f"{family['array']}: {len(family['patterns'])} patterns; widths "

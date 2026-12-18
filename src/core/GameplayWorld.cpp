@@ -413,7 +413,7 @@ bool GameplayWorld::retireGameplayRoom() {
 
 bool GameplayWorld::stopBeforeNextArea() {
     if (!run_.effectsSucceeded || !run_.levelClearActive || !run_.nextLevelRequested ||
-        run_.stage.area < 1 || run_.stage.area > 2 || run_.stage.level != 3) return false;
+        run_.stage.area < 1 || run_.stage.area > 3 || run_.stage.level != 3) return false;
     if (!retireGameplayRoom()) return false;
     // scrNextLevel advances globals before room_goto. Do not create the
     // next area's builder, player, title instance or audio voice here: those
@@ -422,9 +422,10 @@ bool GameplayWorld::stopBeforeNextArea() {
 }
 
 bool GameplayWorld::prepareNextLevel(const downwell::Input& input, unsigned initialRingOrigin) {
-    // The caverns' three levels lead on to the catacombs' three.
-    if (!run_.levelClearActive || !run_.nextLevelRequested || run_.stage.level < 1 ||
-        !(run_.stage.area == 1 || (run_.stage.area == 2 && run_.stage.level < 3))) return false;
+    if (!run_.levelClearActive || !run_.nextLevelRequested ||
+        run_.stage.level < 1 || run_.stage.level > 3 ||
+        run_.stage.area < 1 || run_.stage.area > 3 ||
+        (run_.stage.area == 3 && run_.stage.level == 3)) return false;
     if(!retireGameplayRoom())return false;
     if (!run_.advanceAfterLevelClear()) return false;
     // Do not reconstruct this large runtime or copy RunSession onto the task

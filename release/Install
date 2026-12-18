@@ -38,12 +38,12 @@
 ; The converted data: the files DownwellInstallData writes (all must be there).
 (set #complete 1)
 (set #n 0)
-(while (and #complete (< #n 25))
+(while (and #complete (< #n 28))
   ((if (= 0 (exists (tackon #data
       (select #n "Downwell.boot" "Downwell.front" "Downwell.game" "Downwell.planes"
-        "Downwell.cavern" "Downwell.cavernplanes" "Downwell.catacomb" "Downwell.catacombplanes"
+        "Downwell.cavern" "Downwell.cavernplanes" "Downwell.catacomb" "Downwell.catacombplanes" "Downwell.aquifer" "Downwell.aquiferplanes"
         "Downwell.results" "Downwell.shop"
-        "Downwell.pause" "Downwell.clear" "Downwell.hud" "Downwell.patterns" "Downwell.catacombpatterns"
+        "Downwell.pause" "Downwell.clear" "Downwell.hud" "Downwell.patterns" "Downwell.catacombpatterns" "Downwell.aquiferpatterns"
         "Downwell.exitmask" "Downwell.entrymask" "Downwell.selectionmask" "Downwell.terrain"
         "Downwell.encountermasks" "Downwell.sndrun" "Downwell.sndfront" "Downwell.sndresults"
         "Downwell.sndclear" "Downwell.tables"))))

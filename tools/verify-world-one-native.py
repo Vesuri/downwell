@@ -69,6 +69,12 @@ def main():
     # A world-two tape includes the caverns prefix and ends at the aquifer
     # boundary. Its host replay supplies the full-run witnesses and endpoint.
     worldTwo=os.environ.get('DOWNWELL_ROUTE_WORLD_TWO')=='1'
+    aquiferEntered=False
+    aquiferWipe=False
+    entryUpgrades=None
+    entryCombo=0
+    aquiferBanks=tuple(Path(f'out/Downwell.{part}').stat().st_size
+                       for part in ('aquiferpatterns','aquifer','aquiferplanes')) if worldTwo else ()
     endpoint=Path(base+'.end').read_text().split() if worldTwo else []
     deathRoute=os.environ.get('DOWNWELL_ROUTE_DEATH')=='1'
     retryRoute=deathRoute and os.environ.get('DOWNWELL_ROUTE_RETRY')=='1'
@@ -152,6 +158,7 @@ def main():
         # executable's load, so add its hunks for the footprint.
         memoryRegions=[]
         memoryLow={}
+        memoryPeak=0
         if os.environ.get('DOWNWELL_MEMORY_SAMPLE')=='1':
             node=int(checked('printf "%lu\\n", *(unsigned long*)(*(unsigned long*)4+322)').split()[-1])
             while int(checked(f'printf "%lu\\n", *(unsigned long*){node}').split()[-1]):
@@ -176,13 +183,17 @@ def main():
             values=re.search(r'TERRAIN (\d+) (\d+) (\d+)',checked(terrainFormat))
             for i in range(3): terrainPeak[i]=max(terrainPeak[i],int(values[i+1]))
         def sampleMemory(tick,scene):
+            nonlocal memoryPeak
             if tick%32==0: sampleTerrain()
             if not memoryRegions: return
             free=list(map(int,re.search(r'FREE ([\d ]+)',checked(memoryFormat))[1].split()))
+            used=0
             for (node,attributes),value in zip(memoryRegions,free):
                 low=memoryLow.get(node)
                 if low is None: memoryLow[node]=[value,value,tick,scene,attributes]
                 elif value<low[1]: low[1:4]=value,tick,scene
+                used+=memoryLow[node][0]-value
+            memoryPeak=max(memoryPeak,used)
         def reportMemory():
             if terrainPeak is not None:
                 print(f'TERRAIN peak runs={terrainPeak[0]} records={terrainPeak[1]} cells={terrainPeak[2]}',flush=True)
@@ -194,12 +205,12 @@ def main():
                 print(f'MEMORY {kind} region={node:08x} first={first} low={low} use={first-low} at tick={tick} scene={scene}',flush=True)
             chipNeed=int(checked('printf "%lu\\n", downwellChipRequirement').split()[-1])
             publicNeed=int(checked('printf "%lu\\n", downwellPublicRequirement').split()[-1])
-            print(f"MEMORY peak chip={use['chip']} other={use['other']} declared chip={chipNeed} public={publicNeed}",flush=True)
-            # Region low-water marks need not coincide, so their sum bounds
-            # the peak from above. With Fast present Chip holds DMA data only.
+            print(f"MEMORY peak chip={use['chip']} other={use['other']} combined={memoryPeak} declared chip={chipNeed} public={publicNeed}",flush=True)
+            # The combined requirement applies to allocations live at the
+            # same sample. Regional low-water marks can occur in different scenes.
             if use['other'] and use['chip']>chipNeed:
                 raise RuntimeError('Chip use exceeds downwellChipRequirement')
-            if use['chip']+use['other']>chipNeed+publicNeed:
+            if memoryPeak>chipNeed+publicNeed:
                 raise RuntimeError('memory use exceeds the declared requirements')
         # DOWNWELL_MEMORY_LEDGER=1: every exec AllocMem/FreeMem, attributed
         # to the game function that asked (operator new's caller for new),
@@ -348,11 +359,10 @@ def main():
                         raise RuntimeError('wrong aquifer handoff')
                     dumpCensus()
                     checkSounds()
-                    checked('delete breakpoints')
-                    shot('world-two-end')
-                    print('DOWNWELL_WORLD_TWO_READY',flush=True)
-                    Path('.run/gdb-ready.marker').touch()
-                    return
+                    entryUpgrades=checked('print /x $w->run_.upgrades.levels').partition('=')[2].strip()
+                    entryCombo=int(checked('printf "%u\\n", $w->run_.combo.state.count').splitlines()[-1])
+                    aquiferEntered=True
+                    continue
                 if 'downwellWorldOneComplete' in stop:
                     state=checked('printf "END %d %d %u %d %u\\n", $w->run_.stage.area,$w->run_.stage.level,$w->tick_,$w->health_,(unsigned)$w->enemyRandom_.drawCount_')
                     print(state,flush=True)
@@ -400,6 +410,40 @@ def main():
                     if gardenShot and gardenX>=272:
                         gardenShot=False;shot('garden-jump')
                 elif scene==2: packed=4 if sceneFrame==120 else 0
+                elif aquiferEntered:
+                    if (area,level)!=(3,1) or not good or hp!=int(endpoint[3]):
+                        raise RuntimeError('Aquifer gameplay failed: '+state)
+                    packed=0
+                    if tick>len(tape):
+                        details=checked('printf "AQUIFER %u %u %u %u %u %d %d %d %ld %u\\n", gDownwellBuilderPatternBytes,gDownwellGameArtResidentBytes,gDownwellGamePlaneResidentBytes,$w->currencyAccount_.currency,$w->run_.upgrades.count,$w->compactEntryLive_,titleView.length,$w->compactTitle_.shown,$w->player_.y_,$w->run_.combo.state.count')
+                        values=re.search(r'^AQUIFER ([\d -]+)$',details,re.M)
+                        if not values: raise RuntimeError('Aquifer state read: '+details)
+                        patterns,art,planes,gems,upgrades,wipe,title,shown,y,combo=map(int,values[1].split())
+                        aquiferWipe |= bool(wipe)
+                        if (patterns,art,planes)!=aquiferBanks or upgrades!=int(endpoint[6]):
+                            raise RuntimeError('Aquifer did not load its banks and preserve upgrades: '+details)
+                        # scrNextLevel keeps the previous level's combo. Its
+                        # first landing pays the eight-kill gem milestone.
+                        expectedGems=int(endpoint[5])+(100 if entryCombo>=8 and combo==0 else 0)
+                        if combo not in (entryCombo,0) or gems!=expectedGems:
+                            raise RuntimeError(f'Aquifer combo/currency differs from the carried combo {entryCombo}: '+details)
+                        if title>=9 and shown==title and aquiferWipe and y>0 and tick>=len(tape)+30:
+                            expectedTitle='AQUIFER-H1' if endpoint[7]=='1' else 'AQUIFER-1'
+                            name=checked('printf "AQUIFER TITLE %s\\n", $w->compactTitle_.text+1')
+                            if 'AQUIFER TITLE '+expectedTitle not in name.splitlines():
+                                raise RuntimeError('wrong Aquifer title: '+name)
+                            upgradesNow=checked('print /x $w->run_.upgrades.levels').partition('=')[2].strip()
+                            if not entryUpgrades or upgradesNow!=entryUpgrades:
+                                raise RuntimeError('Aquifer upgrade inventory differs from the 2-3 handoff')
+                            print(state+'\n'+details+f'\nENTRY COMBO {entryCombo}',flush=True)
+                            reportMemory()
+                            checked('delete breakpoints')
+                            shot('world-two-aquifer')
+                            print('DOWNWELL_WORLD_TWO_READY',flush=True)
+                            Path('.run/gdb-ready.marker').touch()
+                            return
+                    if tick>len(tape)+600:
+                        raise RuntimeError('Aquifer entry wipe or generated landing/title missing')
                 elif retrySamples>=0:
                     # DOWNWELL_ROUTE_RETRY=1: after the results bar, fire takes
                     # the default RETRY (cursor 0); the new run must reach 1-1

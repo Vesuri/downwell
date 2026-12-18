@@ -438,6 +438,15 @@ static int sprite_frames(Art* a, const Selection* sel)
         int ok = 1;
         if (sel->frames != 0xffffffffu && (fi >= 32 || !(sel->frames & (1u << fi)))) continue;
         TRY(frame_canvas(a, id, fi, &canvas));
+        if (id == 72) {
+            u32 p;
+            for (p = 0; p < (u32)canvas.w * canvas.h; ++p) {
+                u8* pixel = canvas.p + 4 * p;
+                if (pixel[0] == 0 && pixel[1] == 126 && pixel[2] == 255) {
+                    pixel[0] = 255; pixel[1] = 0; pixel[2] = 0;
+                }
+            }
+        }
         if (a->profile == P_CLEAR && ANY(id, CLEAR_BORDERS)) {
             /* Nine repetitions 16 rows apart, painted in order. */
             Img repeated;
@@ -687,16 +696,16 @@ static int texts(Art* a)
             TRY(text_record(a, 64600 + i, text));
         }
         {
-            /* C1.1: the slice ends at the aquifer's first level. */
-            const char* v = ini_get(a, "area3");
+            /* The slice ends at Limbo's first level. */
+            const char* v = ini_get(a, "area4");
             u32 n;
-            REQUIRE(v, "language.ini lacks area3");
+            REQUIRE(v, "language.ini lacks area4");
             n = strlen(v);
             REQUIRE(n + 3 < sizeof text, "a language.ini text is longer than expected");
             memcpy(text, v, n); memcpy(text + n, "-1", 3);
             TRY(text_record(a, 64700, text));
         }
-        return text_record(a, 64701, "WORLD 2 COMPLETE\nEND OF SLICE\n\nESC TO QUIT");
+        return text_record(a, 64701, "WORLD 3 COMPLETE\nEND OF SLICE\n\nESC TO QUIT");
     }
     if (a->profile == P_GAME) {
         for (i = 0; i < COUNT(TEXT_GAME); ++i) TRY(text_record(a, TEXT_GAME[i].id, TEXT_GAME[i].text));
@@ -883,7 +892,7 @@ static int build_records(Art* a, const Selection* sel, u32 nsel)
     for (i = 0; i < nsel; ++i) TRY(sprite_frames(a, &sel[i]));
     if (a->profile == P_HUD) TRY(hud_glyphs(a));
     if (a->profile == P_GAME) {
-        static const char digits[] = "-0123456789+ABCEGHILMNOPRSTUY";
+        static const char digits[] = "-0123456789+ABCEFGHILMNOPQRSTUY";
         for (i = 0; digits[i]; ++i) {
             const Glyph* g = font_glyph(a->font, (u8)digits[i]);
             REQUIRE(g && g->shift == 8 && !g->kernings, "native numeric text requires eight-pixel advances without kerning");
@@ -961,6 +970,8 @@ static int game_banks(Art* a)
     /* C1.1 catacomb: area two's set (tile 74 and debris 116 for 51 and 115). */
     for (i = 0, nc = 0; i < ng; ++i) if (IN(a->rs.r[game[i]].id, CATACOMB_IDS)) boot[nb + nc++] = game[i];
     if (!write_bank(a, "Downwell.catacomb", boot + nb, 0, nc, BUDGET_CATACOMB, 0)) goto done;
+    for (i = 0, nc = 0; i < ng; ++i) if (IN(a->rs.r[game[i]].id, AQUIFER_IDS)) boot[nb + nc++] = game[i];
+    if (!write_bank(a, "Downwell.aquifer", boot + nb, 0, nc, BUDGET_CAVERN, 0)) goto done;
     if (!write_bank(a, "Downwell.boot", boot, 0, nb, BUDGET_BOOT, 0)) goto done;
     for (i = 0; i < nf; ++i) {
         const Rec* r = &a->rs.r[front[i]];

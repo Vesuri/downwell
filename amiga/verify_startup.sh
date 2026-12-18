@@ -93,7 +93,7 @@ else
 # an installed-layout run would shadow the banks copied beside it.
 if [ "$DATA" = "$GAME" ] && [ -d "$GAME/data" ]; then find "$GAME/data" -delete; fi
 cp -f "$VERIFY_PROGRAM.exe" "$GAME/Downwell"
-for bank in boot front planes game cavern cavernplanes catacomb catacombplanes results shop pause clear fields columns patterns catacombpatterns exitmask selectionmask hud entrymask terrain encountermasks sndrun sndfront sndresults sndclear tables; do
+for bank in boot front planes game cavern cavernplanes catacomb catacombplanes aquifer aquiferplanes results shop pause clear fields columns patterns catacombpatterns aquiferpatterns exitmask selectionmask hud entrymask terrain encountermasks sndrun sndfront sndresults sndclear tables; do
   cp -f "out/Downwell.$bank" "$DATA/Downwell.$bank"
 done
 # WI.6 refusals: VERIFY_DATA_MISSING=bank leaves Downwell.bank out of the

@@ -97,16 +97,18 @@ class PatternTests(unittest.TestCase):
         self.assertEqual(actual.splitlines(), expected)
 
     def test_shared_runtime_reader_matches_all_vm_rows(self):
-        result = exporter.build(ROOT)
-        expected = []
-        for family_id, family in enumerate(result["families"], 6):
-            for pattern in family["patterns"]:
-                expected.append(f"{family_id} {pattern['sourceIndex']} {max(pattern['rowWidths'])} {len(pattern['rows'])}")
-                expected.append(pattern["text"].encode("ascii").hex())
-                expected.extend(pattern["rows"])
-        actual = subprocess.check_output([ROOT / "build/area-two-pattern-pack-test",
-                                          ROOT / "generated/downwell-area-two-patterns.dwbp"], text=True)
-        self.assertEqual(actual.splitlines(), expected)
+        for area in (2, 3):
+            with self.subTest(area=area):
+                result = exporter.build(ROOT, area)
+                expected = []
+                for family_id, family in enumerate(result["families"], exporter.FIRST_FAMILY[area]):
+                    for pattern in family["patterns"]:
+                        expected.append(f"{family_id} {pattern['sourceIndex']} {max(pattern['rowWidths'])} {len(pattern['rows'])}")
+                        expected.append(pattern["text"].encode("ascii").hex())
+                        expected.extend(pattern["rows"])
+                path = ROOT / f"generated/downwell-area-{exporter.AREA_NAME[area]}-patterns.dwbp"
+                actual = subprocess.check_output([ROOT / "build/area-two-pattern-pack-test", path], text=True)
+                self.assertEqual(actual.splitlines(), expected)
 
     def test_preserves_ids_raw_text_and_irregular_rows(self):
         result = exporter.parse_vm(fixture(), "partMain", 2)
@@ -139,22 +141,33 @@ class PatternTests(unittest.TestCase):
             exporter.parse_vm("", "partMain", 0)
 
     def test_pinned_export_and_independent_gml_view(self):
-        result = exporter.build(ROOT)
-        patterns = [p for f in result["families"] for p in f["patterns"]]
-        self.assertEqual(len(patterns), 50)
-        self.assertEqual(sum(len(p["rows"]) for p in patterns), 722)
-        self.assertEqual(sum(sum(p["rowWidths"]) for p in patterns), 8078)
-        self.assertEqual(result["extractor"]["version"], "0.9.2.0")
-        self.assertEqual(result["source"]["sha256"], exporter.SOURCE_SHA256)
-        for family in result["families"]:
-            self.assertIsInstance(family["scriptId"], int)
-            self.assertIsInstance(family["codeId"], int)
-            gml = (ROOT / "extracted/utmt-0.9.2.0/CodeEntries" /
-                   family["script"].replace(".asm", ".gml")).read_text()
-            # JSON string decoding is independent of the VM escape decoder.
-            literals = re.findall(rf'{family["array"]}\[i\]\s*=\s*("(?:\\.|[^"\\])*");', gml)
-            self.assertEqual([json.loads(value) for value in literals],
-                             [p["text"] for p in family["patterns"]])
+        for area, counts in ((2, (50, 722, 8078)), (3, (45, 656, 7125))):
+            result = exporter.build(ROOT, area)
+            patterns = [p for f in result["families"] for p in f["patterns"]]
+            self.assertEqual((len(patterns), sum(len(p["rows"]) for p in patterns),
+                              sum(sum(p["rowWidths"]) for p in patterns)), counts)
+            self.assertEqual(result["extractor"]["version"], "0.9.2.0")
+            self.assertEqual(result["source"]["sha256"], exporter.SOURCE_SHA256)
+            for family in result["families"]:
+                self.assertIsInstance(family["scriptId"], int)
+                self.assertIsInstance(family["codeId"], int)
+                gml = (ROOT / "extracted/utmt-0.9.2.0/CodeEntries" /
+                       family["script"].replace(".asm", ".gml")).read_text()
+                # JSON string decoding is independent of the VM escape decoder.
+                literals = re.findall(rf'{family["array"]}\[i\]\s*=\s*("(?:\\.|[^"\\])*");', gml)
+                self.assertEqual([json.loads(value) for value in literals],
+                                 [p["text"] for p in family["patterns"]])
+
+    def test_aquifer_unreachable_builder_branches(self):
+        export = ROOT / "extracted/utmt-0.9.2.0"
+        resources = json.loads((export / "manifest.json").read_text())["resources"]
+        objects = {obj["name"]: obj["id"] for obj in resources["objects"]}
+        literals = "".join(p["text"] for f in exporter.build(ROOT, 3)["families"] for p in f["patterns"])
+        self.assertEqual(literals.count("G"), 8)
+        for symbol, name in (("S", "GateSwitch"), (">", "enmShooter")):
+            self.assertNotIn(symbol, literals)
+            for room in resources["rooms"]:
+                self.assertFalse(any(i["objectId"] == objects[name] for i in room["instances"]), room["name"])
 
 
 if __name__ == "__main__":

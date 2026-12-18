@@ -7,7 +7,7 @@ namespace downwell {
 // Keep the original command executor as the differential oracle.
 struct GeneratedBreakableCreate {
     unsigned frame,sound,gems;
-    static GeneratedBreakableCreate evaluate(GameMakerRandom& random){
+    static GeneratedBreakableCreate evaluate(GameMakerRandom& random, bool allowGem=true){
         std::uint32_t words[4];
         random.nextWords(words,4);
         GeneratedBreakableCreate result{16+(words[1]&1u),171+(words[0]&3u),0};
@@ -16,7 +16,7 @@ struct GeneratedBreakableCreate {
         auto remainder=SmallUnsignedRemainder::full(words[3]&0x7fffffffU,51);
         remainder=SmallUnsignedRemainder::append(remainder,std::uint16_t(words[2]>>16),51);
         remainder=SmallUnsignedRemainder::append(remainder,std::uint16_t(words[2]),51);
-        if(!remainder){
+        if(!remainder && allowGem){
             random.chooseIndexSmall(2);
             result.gems=2;result.frame=22;
         }

@@ -85,3 +85,4 @@ if __name__ == '__main__':
     emit('game', 'game-planes', 'DOWNWELL_GAME_PLANE_BYTES', 'downwellGamePlaneSourceHash')
     emit('cavern', 'cavern-planes', 'DOWNWELL_CAVERN_PLANE_BYTES', 'downwellCavernPlaneSourceHash')
     emit('catacomb', 'catacomb-planes', 'DOWNWELL_CATACOMB_PLANE_BYTES', 'downwellCatacombPlaneSourceHash')
+    emit('aquifer', 'aquifer-planes', 'DOWNWELL_AQUIFER_PLANE_BYTES', 'downwellAquiferPlaneSourceHash')

@@ -178,7 +178,7 @@ public:
     // Debug START_AREA only (never in a shipping build): a fresh run's stage
     // moves from 1-1 to the first level of the given area before its room loads.
     bool startRunAtArea(int area) {
-        if (area < 1 || area > 2 || run_.stage.area != 1 || run_.stage.level != 1) return false;
+        if (area < 1 || area > 3 || run_.stage.area != 1 || run_.stage.level != 1) return false;
         run_.stage = {}; run_.stage.advance(area); return true;
     }
 
@@ -2626,8 +2626,8 @@ public:
     // room loads. objPlayer_n Create at 1-1 calls styleUpdate: style 2 starts
     // (and stays capped) at 6 HP, the others at 4.
     bool beginRun(unsigned style, bool hard) {
-        // Runs begin at 1-1; 2-1 only under the START_AREA debug start.
-        if (style > 4 || run_.stage.area < 1 || run_.stage.area > 2 || run_.stage.level != 1) return false;
+        // Runs begin at 1-1 unless the START_AREA debug build overrides it.
+        if (style > 4 || run_.stage.area < 1 || run_.stage.area > 3 || run_.stage.level != 1) return false;
         run_.playStyle = style; run_.hardMode = hard;
         player_.setPlayStyle(int(style));
         const int hp = style == 2 ? 6 : 4;
@@ -2937,7 +2937,7 @@ public:
     template<class Builder>
     bool resetAreaOneBuilder(Builder& builder, int x, int y, unsigned style = 0) {
         if(!run_.effectsSucceeded)return false;
-        if (run_.stage.area < 1 || run_.stage.area > 2 || run_.stage.level < 1 ||
+        if (run_.stage.area < 1 || run_.stage.area > 3 || run_.stage.level < 1 ||
             run_.stage.level > 3 || style > 4) return false;
         enemyRandom_.prepareLookahead(randomLookahead_);
         downwell::AreaOneBuilder::Setup setup;

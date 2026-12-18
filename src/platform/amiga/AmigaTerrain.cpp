@@ -124,7 +124,7 @@ bool AmigaAreaOneTerrainBuilder::collect(
         output.grounded = command.grounded;
         output.active = command.active;
     }
-    const int spriteId = command.objectId == 285 && context.builder_.area() == 2
+    const int spriteId = command.objectId == 285 && context.builder_.area() >= 2
         ? 493 : decorationSprite(command.objectId);
     if (spriteId >= 0 && context.decorations_ != 0) {
         if (context.decorationCount_ >= context.decorationCapacity_) {

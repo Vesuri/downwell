@@ -10,7 +10,7 @@ import subprocess
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "generated/amiga-hud-text.h"
 INPUTS = ["data/data.win", "generated/amiga-hud.dwap", "generated/amiga-game.dwap",
-          "generated/amiga-cavern.dwap", "generated/amiga-catacomb.dwap",
+          "generated/amiga-cavern.dwap", "generated/amiga-catacomb.dwap", "generated/amiga-aquifer.dwap",
           "generated/amiga-hud.manifest.json", "generated/amiga-game.packing.json",
           "tools/generate-amiga-hud-text.cpp", "tools/generate-amiga-hud-text.py",
           "src/platform/amiga/AmigaHudText.h", "src/core/HudNumbers.h",
@@ -29,20 +29,16 @@ def main():
                              rb"hudBytes=(\d+), gameBytes=(\d+), gameChipBytes=(\d+); \}", sizes)
         assert match, sizes
         return body, match.groups()
-    # Production gameplay binds the cavern bank (a subset of the full game
-    # pack); its HUD glyphs must derive exactly the same tables.
     body, (hud, game, game_chip) = run("generated/amiga-game.dwap")
-    cavern_body, (cavern_hud, cavern, cavern_chip) = run("generated/amiga-cavern.dwap")
-    if cavern_body != body or cavern_hud != hud:
-        raise SystemExit("the cavern pack's HUD glyphs differ from the game pack's")
-    # C1.1: area two binds the catacomb bank, another subset.
-    catacomb_body, (catacomb_hud, catacomb, catacomb_chip) = run("generated/amiga-catacomb.dwap")
-    if catacomb_body != body or catacomb_hud != hud:
-        raise SystemExit("the catacomb pack's HUD glyphs differ from the game pack's")
-    payload = body + (b"\nnamespace downwellHudPrepared { inline constexpr unsigned hudBytes=%s, "
-                      b"gameBytes=%s, gameChipBytes=%s, cavernBytes=%s, cavernChipBytes=%s, "
-                      b"catacombBytes=%s, catacombChipBytes=%s; }\n"
-                      % (hud, game, game_chip, cavern, cavern_chip, catacomb, catacomb_chip))
+    sizes = [b"hudBytes=%s, gameBytes=%s, gameChipBytes=%s" % (hud, game, game_chip)]
+    for area in ("cavern", "catacomb", "aquifer"):
+        area_body, (area_hud, cpu, chip) = run(f"generated/amiga-{area}.dwap")
+        if area_body != body or area_hud != hud:
+            raise SystemExit(f"the {area} pack's HUD glyphs differ from the game pack's")
+        name = area.encode()
+        sizes.append(b"%sBytes=%s, %sChipBytes=%s" % (name, cpu, name, chip))
+    payload = body + (b"\nnamespace downwellHudPrepared { inline constexpr unsigned "
+                      + b", ".join(sizes) + b"; }\n")
     manifest = {"format": "amiga-hud-prepared-words-v2", "generator_version": 2,
                 "pair_column_bytes": 49368,
                 "extractor": json.loads((ROOT / "generated/amiga-hud.manifest.json").read_text())["extractor"],

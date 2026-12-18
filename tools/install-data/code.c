@@ -1,4 +1,4 @@
-/* data.win CODE and SHDR: Downwell.patterns and Downwell.catacombpatterns (level-builder patterns) and palettes (PALS).
+/* data.win CODE and SHDR: cavern, catacomb and Aquifer level-builder patterns and palettes (PALS).
 
    Both read GameMaker VM bytecode 17 straight from CODE, as UndertaleModTool
    decodes it: a code entry is {name, length, u16 locals, u16 arguments,
@@ -161,7 +161,8 @@ static int line_break(u8 ch) { return ch == '\n' || ch == '\r' || ch == 0x0b || 
 static int space(u8 ch) { return ch == ' ' || (ch >= 0x09 && ch <= 0x0d) || (ch >= 0x1c && ch <= 0x1f); }
 static int blank(const u8* p, u32 n) { while (n--) if (!space(*p++)) return 0; return 1; }
 
-#define ROW_MAX 64
+/* Aquifer splash: 65 rows plus its leading blank and trailing tab. */
+#define ROW_MAX 67
 typedef struct { u32 at, n; } Row;
 
 typedef struct {
@@ -389,9 +390,9 @@ static int build_patterns(Context* c)
     return ok;
 }
 
-/* ---- Downwell.catacombpatterns (tools/export-area-two-patterns.py) ---- */
+/* ---- Catacomb and Aquifer literal packs (tools/export-area-two-patterns.py) ---- */
 
-/* C1.1: area two's DWBP v5 pack: the trimmed rows of each pattern string
+/* DWBP v5: the trimmed rows of each pattern string
    and, after "DWTX", every original string (tabs and line breaks kept) for
    the builder's source character traversal. No prepared programs. */
 enum { CATACOMB_PATTERNS = 50, CATACOMB_ROWS = 722, CATACOMB_CELLS = 8078 };
@@ -404,7 +405,18 @@ static const Family CATACOMB_FAMILIES[] = {
     {"gml_GlobalScript_scrShopPat2", "partShopR", 11, 3, -1, 0},
 };
 
-static int build_catacomb_patterns(Context* c)
+static const Family AQUIFER_FAMILIES[] = {
+    {"gml_GlobalScript_scrStartPat4Splash", "partStart", 12, 1, -1, 0},
+    {"gml_GlobalScript_scrStartPat4", "partStart", 13, 4, -1, 0},
+    {"gml_GlobalScript_scrLevelPat4", "partMain", 14, 15, -1, 0},
+    {"gml_GlobalScript_scrAquiferFiller", "partFiller", 15, 12, -1, 0},
+    {"gml_GlobalScript_scrEndPat4", "partEnd", 16, 4, -1, 0},
+    {"gml_GlobalScript_scrRightPat4", "partRight", 17, 7, -1, 0},
+    {"gml_GlobalScript_scrShopPat4", "partShopR", 18, 2, -1, 0},
+};
+
+static int build_literal_patterns(Context* c, const Family* families, u32 familyCount,
+                                  u32 patterns, u32 rows, u32 cells, const char* output)
 {
     static const u8 sourceHash[8] = {0xc0, 0x7d, 0xaf, 0x5f, 0xbe, 0x94, 0x0a, 0xe0};
     Patterns* t = dw_alloc(sizeof *t);
@@ -415,8 +427,8 @@ static int build_catacomb_patterns(Context* c)
     if (!t) return 0;
     buf_init(&t->records); buf_init(&t->rows); buf_init(&t->cells); buf_init(&t->offsets);
     buf_init(&head); buf_init(&literals);
-    for (f = 0; ok && f < sizeof CATACOMB_FAMILIES / sizeof CATACOMB_FAMILIES[0]; ++f) {
-        const Family* fam = &CATACOMB_FAMILIES[f];
+    for (f = 0; ok && f < familyCount; ++f) {
+        const Family* fam = &families[f];
         ok = pattern_strings(&c->win, fam, t->ids);
         for (j = 0; ok && j < (u32)fam->count; ++j) {
             u32 at, len, count = 0, width = 0, firstRow = nrows, firstCell = t->cells.n;
@@ -442,9 +454,9 @@ static int build_catacomb_patterns(Context* c)
             dw_free(s);
         }
     }
-    ok = ok && (npatterns == CATACOMB_PATTERNS || dw_fail("unexpected recovered catacomb pattern count"));
-    ok = ok && (nrows == CATACOMB_ROWS || dw_fail("unexpected recovered catacomb row count"));
-    ok = ok && (t->cells.n == CATACOMB_CELLS || dw_fail("unexpected recovered catacomb cell count"));
+    ok = ok && (npatterns == patterns || dw_fail("unexpected recovered literal pattern count"));
+    ok = ok && (nrows == rows || dw_fail("unexpected recovered literal row count"));
+    ok = ok && (t->cells.n == cells || dw_fail("unexpected recovered literal cell count"));
     if (ok) {
         le32(&t->offsets, literals.n);
         buf_put(&head, "DWBP", 4); le16(&head, 5); le16(&head, 32); le32(&head, 3);
@@ -472,7 +484,7 @@ static int build_catacomb_patterns(Context* c)
     buf_free(&head); buf_free(&literals);
     buf_free(&t->records); buf_free(&t->rows); buf_free(&t->cells); buf_free(&t->offsets);
     dw_free(t);
-    ok = ok && dw_write_file(c->dest, "Downwell.catacombpatterns", out, n);
+    ok = ok && dw_write_file(c->dest, output, out, n);
     dw_free(out);
     return ok;
 }
@@ -661,5 +673,10 @@ static int build_palettes(Context* c)
 
 int stage_code(Context* c)
 {
-    return build_patterns(c) && build_catacomb_patterns(c) && build_palettes(c);
+    return build_patterns(c) &&
+        build_literal_patterns(c, CATACOMB_FAMILIES, sizeof CATACOMB_FAMILIES / sizeof *CATACOMB_FAMILIES,
+            CATACOMB_PATTERNS, CATACOMB_ROWS, CATACOMB_CELLS, "Downwell.catacombpatterns") &&
+        build_literal_patterns(c, AQUIFER_FAMILIES, sizeof AQUIFER_FAMILIES / sizeof *AQUIFER_FAMILIES,
+            45, 656, 7125, "Downwell.aquiferpatterns") &&
+        build_palettes(c);
 }

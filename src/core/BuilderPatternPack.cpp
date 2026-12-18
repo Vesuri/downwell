@@ -119,17 +119,23 @@ BuilderPatternPack::BuilderPatternPack(const std::uint8_t* bytes,
     std::uint16_t nextRightIndex = 0;
     std::uint16_t nextShopIndex = 0;
     std::uint16_t nextEndIndex = 0;
-    std::uint16_t nextAreaTwoIndex[6] = {};
+    std::uint16_t nextLiteralIndex[13] = {};
+    unsigned firstFamily = 0, lastFamily = 0;
+    if (literals && patternCount_) {
+        const unsigned first = readLE16(bytes + patternsOffset_);
+        firstFamily = first >= 12 ? 12 : 6;
+        lastFamily = firstFamily == 12 ? 18 : 11;
+    }
     for (std::uint32_t id = 0; id < patternCount_; ++id) {
         PackedBuilderPattern value;
         pattern(id, value);
         bool ordered = false;
         const unsigned family = static_cast<unsigned>(value.family);
-        if ((literals && (family < 6 || family > 11)) ||
+        if ((literals && (family < firstFamily || family > lastFamily)) ||
             (!literals && (family < 1 || family > 5))) {
             error_ = BuilderPatternPackError::badPattern; return;
         }
-        if (literals) ordered = value.sourceIndex == nextAreaTwoIndex[family-6]++;
+        if (literals) ordered = value.sourceIndex == nextLiteralIndex[family-firstFamily]++;
         if (value.family == BuilderPatternFamily::areaOneStart)
             ordered = value.sourceIndex == nextStartIndex++;
         if (value.family == BuilderPatternFamily::areaOneMain)
