@@ -78,14 +78,6 @@ admitting each family.
 
 ### A1. Gameplay and visuals
 
-8. **A1.8 Shops and side rooms.** Exercise the two `partShopR` layouts and
-   reachable `partRight` variants with their mirror and placement rules.
-   Verify keeper bubble art, animation and proximity oxygen refill, stock,
-   prices, a funded purchase and an unaffordable item, camera locks, reward
-   selection, time-stop, and wet/dry, oxygen and HUD state on return to the
-   shaft. Cover an Aquifer shop and a reward room on live routes. Pin smaller
-   witnesses for layout or stock variations that those routes miss.
-
 9. **A1.9 Finish the Aquifer run.** Verify clears, upgrade choice and carryover
    into 3-2 and 3-3, underwater death from combat and drowning, Results, Retry
    and Surface, records and save/restored options in both modes. Exercise

@@ -32,10 +32,12 @@ void drawShopPrompts(const ShopWorld& world, bool criminal, Emit emit) {
             emit(707, shop.prompt.frame(), shop.x, shop.y - 20);
 }
 template<class Emit>
-void drawShopKeepers(const ShopWorld& world, Emit emit) {
+void drawShopKeepers(const ShopWorld& world, unsigned area, Emit emit) {
     for (const auto& shop : world.instances)
-        if (shop.allocated && shop.keeper.present && !shop.children.keeper)
+        if (shop.allocated && shop.keeper.present && !shop.children.keeper) {
             emit(shop.keeper.sprite, shop.keeper.frame(), shop.x + 18, shop.y);
+            if (area == 3) emit(725, 0, shop.x + 18, shop.y - 6);
+        }
 }
 }
 #endif

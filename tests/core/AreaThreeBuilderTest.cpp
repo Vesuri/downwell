@@ -17,8 +17,16 @@ struct Births {
     unsigned walls = 0, boxes = 0, exits = 0, rooms = 0, shops = 0, surfaces = 0;
     unsigned corals = 0, clams = 0, bubbles = 0, spawners = 0;
     int firstMainY = 0;
+    std::vector<DeferredCreateInstance> roomObjects;
     static bool record(void* context, const DeferredCreateInstance& command) {
         auto& self = *static_cast<Births*>(context);
+        switch (command.objectId) {
+        case 60:
+            if(command.sideRoomWallMask())self.roomObjects.push_back(command);
+            break;
+        case 62: case 82: case 109: case 277: case 285: case 293: case 376:
+            self.roomObjects.push_back(command); break;
+        }
         switch (command.objectId) {
         case 60: ++self.walls; break;
         case 78:
@@ -99,8 +107,46 @@ void checkOpeningDraws(GameMakerRandom reference, const GameMakerRandom& actual,
     sameWell(reference, actual);
 }
 
+void checkSideRoom(const BuilderPatternPack& pack, const PackedBuilderPattern& pattern,
+                   const AreaOneBuilderStep& step, const Births& births) {
+    unsigned next = 0;
+    for (unsigned row = 0; row < pattern.rowCount; ++row) {
+        const std::uint8_t* cells;
+        std::uint32_t width;
+        require(pack.rowData(pattern, row, cells, width), "Aquifer side-room row");
+        for (unsigned column = 0; column < width; ++column) {
+            const bool reward = cells[column] == '@';
+            int x = step.reversed ? 320 - 16 * int(column + 1)
+                                  : 160 + 16 * int(column + 1);
+            int wallMask = 0;
+            int object;
+            switch (cells[column]) {
+            case '{': case '}':
+                object = 60;
+                wallMask = cells[column] == '{' ? 594 : 595;
+                x = step.reversed ? -16 : 336;
+                break;
+            case '_': object = 62; break;
+            case 'O': object = 82; break;
+            case '$': object = 277; break;
+            case '\\': object = 285; break;
+            case 'v': object = 376; break;
+            case '@': object = 293; break;
+            default: continue;
+            }
+            require(next < births.roomObjects.size(), "Aquifer side-room placement missing");
+            const auto& actual = births.roomObjects[next++];
+            require((actual.objectId == object || (reward && actual.objectId == 109)) &&
+                    actual.x == x && actual.y == step.patternY + 16 * int(row) &&
+                    actual.sideRoomWallMask() == wallMask,
+                    "Aquifer side-room object ID or mirrored coordinate");
+        }
+    }
+    require(next == births.roomObjects.size(), "Unexpected Aquifer side-room object");
+}
+
 void level(const BuilderPatternPack& pack, unsigned number, bool hard, unsigned seed,
-           unsigned& shopLayouts, unsigned& rightLayouts) {
+           unsigned& shopLayouts, unsigned (&rightLayouts)[2]) {
     GameMakerRandom random(seed), setupReference(seed);
     AreaOneBuilder builder;
     AreaOneBuilder::Setup setup;
@@ -142,6 +188,7 @@ void level(const BuilderPatternPack& pack, unsigned number, bool hard, unsigned 
         const GameMakerRandom previousRandom(random);
         if(count==0&&!births.spawners)births.firstMainY=704+int(rows)*16;
         AreaOneBuilderStep step;
+        births.roomObjects.clear();
         require(builder.step(pack, random, Births::record, &births, step), "Aquifer builder step");
         require(builder.rowsGenerated() == rows + step.advancedRows, "Aquifer row publication");
         if (!step.patternGenerated) {
@@ -176,10 +223,11 @@ void level(const BuilderPatternPack& pack, unsigned number, bool hard, unsigned 
             shopLayouts |= 1u << step.patternIndex;
         } else if (step.family == Family::areaThreeRight) {
             require(step.sideRoom, "Aquifer right-room placement");
-            rightLayouts |= 1u << step.patternIndex;
+            rightLayouts[step.reversed] |= 1u << step.patternIndex;
         } else {
             require(step.family == Family::areaThreeEnd && count == last + 1, "Aquifer end pattern");
         }
+        if (step.sideRoom) checkSideRoom(pack, pattern, step, births);
     }
     require(starts == 1 && births.walls && births.boxes && births.exits == 1 && fillers,
             "complete Aquifer layout");
@@ -197,10 +245,11 @@ int main(int argc, char** argv) {
     const std::vector<std::uint8_t> bytes{std::istreambuf_iterator<char>(stream), {}};
     const downwell::BuilderPatternPack pack(bytes.data(), bytes.size());
     require(pack.valid(), "Aquifer pattern pack");
-    unsigned shops = 0, right = 0;
+    unsigned shops = 0, right[2]{};
     for (bool hard : {false, true})
         for (unsigned n = 1; n <= 3; ++n)
             for (unsigned seed = 1; seed <= 40; ++seed) level(pack, n, hard, seed, shops, right);
-    require(shops == 3 && right == 127, "Aquifer fixtures cover all side-room layouts");
+    require(shops == 3 && right[0] == 127 && right[1] == 127,
+            "Aquifer fixtures cover both shops and every reward layout in both orientations");
     std::cout << "Aquifer builder: 240 normal and hard levels generated\n";
 }

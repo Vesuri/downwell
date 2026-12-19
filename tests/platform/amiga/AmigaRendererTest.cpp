@@ -805,6 +805,13 @@ int main(int argc, char** argv) {
             red+=(world[downwellGameRingPlaneBytes+at]&~world[at]&~world[downwellGameRingBytes+at])!=0;
         }
         require(blue&&red,"Aquifer tiles retain independent red and blue pens");
+        amigaRendererClearGameRows(&aquifer,0,downwellDisplayHeight,0);
+        amigaRendererDrawAsset(&aquifer,data,end,485,0,176,22,0);
+        amigaRendererDrawAsset(&aquifer,data,end,725,0,176,16,0);
+        unsigned keeperBluePixels=0;
+        for(unsigned at=downwellGameRingBytes;at<downwellAquiferRingBytes;++at)
+            keeperBluePixels+=__builtin_popcount(unsigned(world[at]));
+        require(keeperBluePixels==41,"keeper bubble retains all source blue pixels across the ring wrap");
     }
     const unsigned runtimeSprites[][2] = {
         {0, 2}, {1, 8}, {3, 4}, {12, 8}, {27, 8}, {31, 4}, {37, 5},

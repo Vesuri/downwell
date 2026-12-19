@@ -393,16 +393,24 @@ int main() {
     });
     require(fixtures == 8 && run.shops.fixtureRevision == 1, "registration invalidates fixture rows once");
     fixtures = 0;
-    downwell::drawShopKeepers(run.shops, [&](int sprite, unsigned frame, int x, int y) {
+    downwell::drawShopKeepers(run.shops, 1, [&](int sprite, unsigned frame, int x, int y) {
         require(sprite == 485 && frame == 0 && x == 23 && y == 0,
             "merchant drawing uses recovered child anchor and current animation");
         ++fixtures;
     });
     require(fixtures == 1, "merchant is a separate moving-object draw");
+    fixtures = 0;
+    downwell::drawShopKeepers(run.shops, 3, [&](int sprite, unsigned frame, int x, int y) {
+        require(fixtures < 2 && sprite == (fixtures ? 725 : 485) && frame == 0 &&
+                x == 23 && y == (fixtures ? -6 : 0),
+                "Aquifer keeper draws its bubble over its own sprite");
+        ++fixtures;
+    });
+    require(fixtures == 2, "Aquifer keeper and bubble both draw");
     shop->children.table=1;shop->children.cases[1]=2;shop->children.keeper=3;
     unsigned tables=0,cases=0,keepers=0;
     downwell::drawShopFixtures(run.shops,[&](int sprite,int,int,int){tables+=sprite==481;cases+=sprite==482;});
-    downwell::drawShopKeepers(run.shops,[&](int,unsigned,int,int){++keepers;});
+    downwell::drawShopKeepers(run.shops,3,[&](int,unsigned,int,int){++keepers;});
     require(tables==0&&cases==2&&keepers==0,"registered children do not have compact Draw duplicates");
     shop->children.table=shop->children.cases[1]=shop->children.keeper=0;
     require(run.shops.playerSolidAt(39, 0) && run.shops.playerSolidAt(98, 7) &&

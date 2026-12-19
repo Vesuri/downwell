@@ -491,7 +491,7 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
             append(eye,enemy.drawFrame(),x,y-5,mirror<0);
     };
 #endif
-    downwell::drawShopKeepers(port.shops(), [&](int sprite, unsigned frame, int x, int y) {
+    downwell::drawShopKeepers(port.shops(), port.runStage().area, [&](int sprite, unsigned frame, int x, int y) {
         if (!append( sprite, frame,
             downwellPlayfieldX + x - worldViewX, y - worldViewY, 0)) ready = false;
     });

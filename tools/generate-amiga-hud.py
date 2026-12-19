@@ -82,7 +82,7 @@ SELECTIONS = {
     "game": {
         114: None,   # Drowning damage spark.
         722: None,   # Oxygen icon and collectible bubbles.
-        725: None, 726: None,  # Player oxygen ring and its refill frames.
+        725: None, 726: None,  # Player oxygen ring, keeper bubble, and refill frames.
         **{ident: None for ident in range(539, 549)},  # Aquifer tanks, coral and pickup.
         # W1.7 scrDrawHud4x3's owned-upgrade icons: global.ug[n][2], frame 1.
         # They live here, not in the HUD bank, which must leave the garden
@@ -212,8 +212,6 @@ SELECTIONS = {
         493: [0],    # sprShopSign at the catacomb shop entrance
         496: None,   # merchant goodbye
         497: None,   # merchant confused
-        # Keeper hat 725 contains blue source pixels; its area-palette
-        # contract must be resolved before admission to this four-pen pack.
         707: None,   # interaction sign, offline planar and DMA variants
         550: None,   # sprScattered (generated plants)
         551: None,   # broken scenery, retaining the selected intact frame

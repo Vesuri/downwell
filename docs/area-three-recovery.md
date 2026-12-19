@@ -253,8 +253,26 @@ actor through their own Create calls.
 Standalone Bottle (290), bubbleDome (291), airPocket (362) and airBubble
 (364) have no authored room instances or reachable Aquifer Create call.
 Bottle-shaped Clams use object 288. The boss builder can create airTank
-(368), and the area-4 builder can create WaterLineBottom (96). The Aquifer
-spawner and shop refill paths are tracked with their gameplay items.
+(368), and the area-4 builder can create WaterLineBottom (96).
+
+## Shops and reward rooms
+
+The two shop literals place the camera locker and doorway field before
+the counter. Reward literals mirror the doorway, field, locker and reward
+together. The `@` selector chooses a Gem Chunk or gun module on the first
+roll and alternates thereafter, with the source's low-health reroll and
+Arm Spin override. The field stops the oxygen drain while the player is
+inside it. Both shop and reward rooms lie within the WaterLine mask, so
+returning to the shaft keeps the player wet. The oxygen number is hidden
+while the shop holds control and returns when control is released.
+
+Shopkeeper (280) adds sprite 725 frame 0 at `(x,y−6)` after drawing
+itself. The Aquifer already banks this blue mask for the player's oxygen
+ring. The keeper uses its current sprite rectangle for contact with the
+player's mask 31, including thanks, goodbye and confused frames. Its
+Collision event adds one oxygen per overlapping update below 100 and
+caps the result at 100. It leaves the breath and depletion alarms and
+the refill flash alone. Keeper Step halves the animation rate in area 3.
 
 ## Bank lifetime
 

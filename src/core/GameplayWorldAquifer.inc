@@ -176,6 +176,28 @@ bool GameplayWorld::damageAquiferPlayer(int x,int y,bool pushSideways){
 
 bool GameplayWorld::collideAquiferScenery(){
     const auto player=downwell::contactPixelBounds(playerInstance_.x,playerInstance_.y,1,1,31);
+    if(playerInstance_.lifetimeId&&run_.shops.allocatedCount){
+        // shopKeeper (280) uses the current sprite's rectangle. The collision
+        // writes oxygen directly, leaving the refill flash and alarms alone.
+        for(const auto& shop:run_.shops.instances){
+            if(!shop.allocated)continue;
+            std::int32_t x=shop.x+18,y=shop.y;
+            int sprite=shop.keeper.sprite;
+            if(shop.children.keeper){
+                if(!shopInstances_)return run_.effectsSucceeded=false;
+                const auto* keeper=shopInstances_->find(shopInstances_->sourceHandle(shop.children.keeper));
+                if(!keeper||!keeper->active||keeper->destroyRequested)continue;
+                if(!keeper->x.promoted().roundPixel(x)||!keeper->y.promoted().roundPixel(y))
+                    return run_.effectsSucceeded=false;
+                sprite=keeper->maskId>=0?keeper->maskId:keeper->spriteId;
+            }else if(!shop.keeper.present)continue;
+            if(!downwell::contactBoundsOverlap(player,downwell::contactPixelBounds(x,y,1,1,sprite)))continue;
+            constexpr auto full=downwell::Fixed16::fromInteger(100);
+            constexpr auto one=downwell::Fixed16::fromInteger(1);
+            if(run_.oxygen.v<full.v)run_.oxygen.v+=one.v;
+            if(run_.oxygen.v>full.v)run_.oxygen=full;
+        }
+    }
     // Clam collides from any side, including while swimming or time-stopped.
     for(unsigned i=0;i<aquifer_.clamCount;++i){
         auto& clam=aquifer_.clams[i];

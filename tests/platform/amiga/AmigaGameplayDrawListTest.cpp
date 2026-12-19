@@ -827,7 +827,7 @@ int main() {
             if(x+8>110 && x-8<270 && y+8>0 && y-8<284)
                 expected.push_back({UWORD(sprite),UWORD(frame),x,y,flip});
         };
-        downwell::drawShopKeepers(world.shops(),[&](int s,unsigned f,int x,int y) { emit(s,f,110+x-vx,y-vy); });
+        downwell::drawShopKeepers(world.shops(),world.runStage().area,[&](int s,unsigned f,int x,int y) { emit(s,f,110+x-vx,y-vy); });
         downwell::drawShopPrompts(world.shops(),false,[&](int s,unsigned f,int x,int y) { emit(s,f,110+x-vx,y-vy); });
 #ifndef DOWNWELL_REPLAY_VERIFY
         for(unsigned i=0;i<world.gemSlotEnd();++i) {

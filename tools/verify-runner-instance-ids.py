@@ -374,6 +374,13 @@ keeper_draw = assembly("gml_Object_shopKeeper_Draw_0",
     "7d01544f7a5dde5f27d117fec1d300e32a34caa3ef01870c1028e0abf412c268")
 assert keeper_draw.index("call.i draw_self") < keeper_draw.index("pushglb.v global.area")
 assert "pushi.e 3\ncmp.i.v EQ" in keeper_draw and "pushi.e 725\nconv.i.v\ncall.i draw_sprite(argc=4)" in keeper_draw
+keeper_contact = assembly("gml_Object_shopKeeper_Collision_objPlayer_n",
+    "a1c87d7df2bc2f9e8709fd85c3cc7cc97b99ab2e3e770553973c68c730553925")
+assert objects[280]["textureMaskId"] == -1
+assert [(e["eventSubtype"], e["actions"][0]["codeId"]) for e in objects[280]["events"]
+        if e["eventType"] == 4] == [(35, 2353)]
+assert "push.v global.oxygen\npushi.e 1\nadd.i.v\npop.v.v global.oxygen" in keeper_contact
+assert "pushi.e 100\npop.v.i global.oxygen" in keeper_contact and "call.i" not in keeper_contact
 for leaf in (278,279,283):
     object_id=leaf
     while object_id>=0:
