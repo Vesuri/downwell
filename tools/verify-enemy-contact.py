@@ -10,6 +10,9 @@ assert manifest["source"]["sha256"] == "c07daf5fbe940ae0a19503b5ba5137a56ee49275
 assert manifest["extractor"]["version"] == "0.9.2.0"
 objects = manifest["resources"]["objects"]
 assert objects[120]["parentId"] == 83 and objects[83]["parentId"] == 34
+assert objects[132]["parentId"] == 83 and objects[133]["parentId"] == -1
+ink_contact = (root / "extracted/utmt-0.9.2.0/Assembly/gml_Object_squidInk_Collision_objPlayer_n.asm").read_text()
+assert not [line for line in ink_contact.splitlines() if line and not line.startswith((".", ":"))]
 assert objects[82]["parentId"] == -1 and objects[255]["parentId"] == 82 and objects[371]["parentId"] == 255
 assert any(e["eventType"] == 4 and e["eventSubtype"] == 82 and
            [a["codeId"] for a in e["actions"]] == [1066] for e in objects[83]["events"])
@@ -27,7 +30,7 @@ header = (root / "src/core/EnemyContact.h").read_text()
 records = re.findall(r"case (\d+): return \{(-?\d+), (-?\d+), (-?\d+), (-?\d+)\};", header)
 assert {int(row[0]) for row in records} == {
     31, 84, 91, 133, 134, 139, 140, 153, 154, 157, 162, 163, 164, 166, 174, 177, 186, 192, 194, 203,
-    208, 226, 243, 278, 289, 335, 338, 343, 345, 457, 458, 459, 460, 461, 463, 465, 466, 467, 470, 471, 472, 473, 526,
+    208, 226, 243, 278, 289, 324, 335, 338, 343, 345, 457, 458, 459, 460, 461, 463, 465, 466, 467, 470, 471, 472, 473, 526,
     539, 541, 543, 545, 547, 550, 568, 569, 575, 585, 586, 598, 599, 625, 635, 636, 637, 638, 702,
     710, 722, 723, 724,
 }

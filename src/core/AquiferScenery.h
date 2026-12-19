@@ -3,6 +3,7 @@
 
 #include "AlarmBank.h"
 #include "AquiferWater.h"
+#include "AquiferSquid.h"
 #include "DeferredInstanceQueue.h"
 
 namespace downwell {
@@ -125,10 +126,20 @@ struct AquiferScenery {
     AquiferCoral corals[256];
     AquiferClam clams[64];
     AquiferBubble bubbles[160];
+    // Several descending Squids can each emit 27 concurrent puffs. Keep
+    // room for overlapping trails and death bursts on the hard route.
+    AquiferInk ink[256];
+    unsigned inkCount=0;
     unsigned coralCount=0, clamCount=0, bubbleCount=0, microCount=0;
     std::uint32_t serial=0;
 
-    void reset(){coralCount=clamCount=bubbleCount=microCount=0;serial=0;}
+    void reset(){coralCount=clamCount=bubbleCount=microCount=inkCount=0;serial=0;}
+    void advanceInkAnimation(){
+        unsigned kept=0;
+        for(unsigned i=0;i<inkCount;++i)
+            if(!ink[i].animationEnded())ink[kept++]=ink[i];
+        inkCount=kept;
+    }
     bool addBubble(AquiferBubble bubble){
         if(!bubble.live)return true;
         if(bubbleCount==sizeof bubbles/sizeof *bubbles)return false;

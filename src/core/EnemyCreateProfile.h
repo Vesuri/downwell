@@ -39,6 +39,10 @@ constexpr int enemyDrawDepth(int object) {
         case 118: return -11000;
         case 112: case 117: return -10000;
         case 114: case 173: return -100000;
+        case 128: return -14000;
+        case 129: return -10000;
+        case 130: case 131: return -12000;
+        case 132: return -13000;
         default: return 0;
     }
 }

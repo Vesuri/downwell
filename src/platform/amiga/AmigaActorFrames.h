@@ -84,8 +84,9 @@ private:
     // 580, 581): 1,596 cavern, 1,620 catacomb and 1,670 reference frames.
     static constexpr unsigned sprites=741,pages=10,partCapacity=1024;
 #if !defined(DOWNWELL_PLATFORM_AMIGA) || defined(DOWNWELL_REPLAY_VERIFY) || defined(DOWNWELL_PLANE_BANK_VERIFY)
-    // The full reference catalogue holds 1,896 frame slots.
-    static constexpr unsigned capacity=1920;
+    // The full reference catalogue includes the Squid ink sizes, both
+    // vertical poses, corpse and turn flash.
+    static constexpr unsigned capacity=2016;
 #else
     static constexpr unsigned capacity=1744;
 #endif

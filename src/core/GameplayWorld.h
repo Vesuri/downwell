@@ -305,7 +305,7 @@ public:
         // Latest scrBulletImpact bdmg; takenImpact is bdmg/5 (subparentEnemy
         // Create clears it), read by scrDeadBody.
         int takenImpactDamage=0;
-        int imageScaleY() const { return objectId == 117 ? snail.verticalFlip : objectId==130?motionState:1; }
+        int imageScaleY() const { return objectId == 117 ? snail.verticalFlip : objectId==130||objectId==132?motionState:1; }
         bool bulletImmune()const{return objectId==112||objectId==114||objectId==129;}
         bool castsShade()const{return health>0||(objectId!=122&&objectId!=123);}
         unsigned drawFrame() const {
@@ -1805,7 +1805,9 @@ public:
             auto* enemy=const_cast<EnemyState*>(resolveEnemyLifetime({slot-first,identity(slot)}));
             if(!enemy||!run_.effectsSucceeded)return false;
             // Step under pTimeStop set image_speed 0: this advance holds.
-            if(!enemy->frozen)enemy->advanceImage();
+            if(enemy->objectId==132){
+                if(!advanceAquiferSquidImage(*enemy))return false;
+            }else if(!enemy->frozen)enemy->advanceImage();
             // phaseIndex rejects this before the native no-op publisher too.
             if(enemy->imagePhase>0x7fffffffu)return run_.effectsSucceeded=false;
         }while(cursor.within(first,last));
@@ -1819,7 +1821,9 @@ public:
             if(enemy.identitySlot>=enemyCapacity||!active(enemy.identitySlot))continue;
             // Step under pTimeStop set image_speed 0: this advance holds.
             if(enemy.frozen)continue;
-            enemy.advanceImage();
+            if(enemy.objectId==132){
+                if(!advanceAquiferSquidImage(enemy))return false;
+            }else enemy.advanceImage();
             if(enemy.imagePhase>0x7fffffffu)return run_.effectsSucceeded=false;
         }
         return run_.effectsSucceeded;
@@ -3022,6 +3026,7 @@ private:
     bool advanceAquiferOxygenAlarms();
     bool createAquiferScenery(const downwell::DeferredCreateInstance&);
     bool createAquiferBubble(int x,int y,bool small,bool rupture=false,bool active=true);
+    bool emitSquidInk(int x,int y,downwell::Fixed16 direction,int speed);
     bool payClamReward(downwell::AquiferClam&);
     bool stepClams(std::uint32_t newest);
     bool stepAquiferBubbles(std::uint32_t newest,int viewY);
@@ -3349,6 +3354,7 @@ private:
         downwell::AquiferTurtle turtle;
         downwell::AquiferJelly aquiferJelly;
         downwell::AquiferMohawk mohawk;
+        downwell::AquiferSquid squid;
         SteeringActor():jelly(){}
     };
     static constexpr unsigned steeringCapacity=24;
@@ -3373,6 +3379,9 @@ private:
     bool createCompactSpawner(int y);
     bool stepCompactSpawner(long generationCameraY);
     bool createAquiferEnemy(int object,int x,int y,unsigned slot);
+    bool createAquiferSquid(int x,int y,unsigned slot);
+    bool advanceAquiferSquidImage(EnemyState&);
+    bool stepAquiferSquid(EnemyState&,SteeringOps&,bool frozen);
     bool stepAquiferTurtle(EnemyState&,downwell::AquiferTurtle&,SteeringOps&,bool frozen);
     bool stepAquiferEnemy(EnemyState&,SteeringOps&,bool frozen);
     bool collideAquiferEnemies();

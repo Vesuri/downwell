@@ -37,6 +37,7 @@ constexpr ContactBounds contactSpriteBoundsReference(int sprite) {
         case 243: return {-8, 8, -6, 8}; // sprJumpySkull: enmJumpySkull's mask (C1.3)
         case 278: return {-5, 5, -5, 5};
         case 289: return {-9, 9, -4, 4};
+        case 324: return {-5, 5, -6, 8}; // Squid retains this mask during hit stun.
         case 335: return {-9, 9, -6, 4}; // sprTurtle's persistent mask
         case 338: return {-6, 6, -6, 6}; // Aquifer spawner's Mohawk probe
         case 343: return {-8, 8, -8, 7};
@@ -132,6 +133,7 @@ inline int enemyContactMask(int object, int sprite,int explicitMask=-1) {
         case 129: return 335;
         case 130: return 343; // Create sets mask_index to the normal sprite.
         case 131: return 345;
+        case 132: return 324;
         default: return -1;
     }
 }
@@ -193,7 +195,7 @@ inline EnemyContact classifyEnemyContact(const ContactActor& player,
         a.top >= b.bottom || b.top >= a.bottom) return EnemyContact::none;
     const bool stompable = object == 111 || object == 112 || object == 113 ||
         object == 114 || object == 115 || object == 116 || object == 121 || object == 124 || object == 126 ||
-        (object>=129&&object<=131);
+        (object>=129&&object<=132);
     // typStompable compares enemy yy, not rounded y, to global.ply published
     // by scrPlMovement BEFORE the player's integration in this frame.
     return stompable && stompY > playerStartY + 2 * 256

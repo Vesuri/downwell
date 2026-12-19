@@ -23,6 +23,7 @@ inline unsigned enemyAlarmEvents(int objectId) {
         case 124: return 15;
         case 128: return 6; // Only Alarms 1 and 2 have an event.
         case 129: case 130: case 131: return 1;
+        case 132: return 7;
         default: return 0;
     }
 }

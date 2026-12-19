@@ -78,13 +78,6 @@ admitting each family.
 
 ### A1. Gameplay and visuals
 
-7. **A1.7 Squid and ink.** Run `enmSquid` (132), its swim and turn alarms,
-   animation-timed kicks, hit and death paths, and `emitSquidInk`'s `squidInk`
-   children. Verify mask/contact effects, time-stop, out-of-view handling and
-   rewards. Exercise an ink-producing encounter and its cleanup with ordinary
-   inputs. Check that all admitted spawner channels now have live owners and
-   that their reachable art and masks are available at cold entry and re-entry.
-
 8. **A1.8 Shops and side rooms.** Exercise the two `partShopR` layouts and
    reachable `partRight` variants with their mirror and placement rules.
    Verify keeper bubble art, animation and proximity oxygen refill, stock,

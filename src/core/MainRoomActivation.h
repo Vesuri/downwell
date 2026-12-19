@@ -35,7 +35,7 @@ MainRoomActivationResult advanceMainRoomActivationChecked(int& activationY, long
             instance.objectId == 117 || instance.objectId == 119 || instance.objectId == 120 || instance.objectId == 126 ||
             (instance.objectId>=121&&instance.objectId<=124) ||
             (steering && (instance.objectId == 114 || instance.objectId == 115 ||
-                          instance.objectId == 118 || (instance.objectId>=128&&instance.objectId<=131) || instance.objectId == 173 ||
+                          instance.objectId == 118 || (instance.objectId>=128&&instance.objectId<=132) || instance.objectId == 173 ||
                           instance.objectId == 380 || instance.objectId == 381));
         if (eligible && !instance.active && instance.pending &&
             instance.bounds.left < instance.bounds.right && instance.bounds.top < instance.bounds.bottom &&

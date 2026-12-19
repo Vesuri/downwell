@@ -1,5 +1,6 @@
 #include "core/AquiferJelly.h"
 #include "core/AquiferMohawk.h"
+#include "core/AquiferSquid.h"
 #include "core/GameMakerRandom.h"
 #include "core/MainRoomLifetime.h"
 #include <cstdio>
@@ -12,6 +13,7 @@ struct Ops {
     int alarms[3]={-1,-1,-1},facing=1,verticalScale=1,lastSound=0,frame=-1;
     long viewTop=0;
     bool rightWall=false,visible=true;
+    unsigned kicks=0;
 
     bool position(bool,RunnerImageValue value,RunnerImageValue& out){out=value;return true;}
     bool alarm(int index,int ticks){alarms[index]=ticks;return true;}
@@ -24,6 +26,7 @@ struct Ops {
     bool inView(bool& out,int){out=visible;return true;}
     long viewTopQ8()const{return viewTop;}
     bool meetingQ16(std::int32_t x,std::int32_t,int,bool& hit){hit=rightWall&&x>240*65536;return true;}
+    bool kick(bool){++kicks;return true;}
 };
 
 void check(bool ok,const char* message){
@@ -74,13 +77,46 @@ int main(){
     jello.hit=true;
     check(jello.swim(0,true,jelly)&&jello.moveSpeedMilli==0&&jelly.lastSound==358,
         "Jellofish hit ends the kick and plays its own cue");
+
+    AquiferSquid squid;
+    Ops swim;
+    check(squid.create(243,803,swim)&&squid.pixelX==240&&squid.pixelY==800&&
+          squid.health==15&&squid.money==10,"Squid Create snaps and sets health and reward");
+    check(squid.kick(895,4,swim)&&swim.kicks==0,"Squid waits for round(image_index) == 4");
+    check(squid.kick(896,0,swim)&&squid.ysp16==-2*65536&&squid.kick(1152,0,swim)&&
+        swim.kicks==1,"Squid kicks once across both half-even boundaries");
+    check(squid.kick(1152,1,swim)&&!squid.kicked,"Squid rearms beyond 4.5");
+    squid.ascending=false;
+    squid.ysp16=3*65536;
+    check(squid.kick(1024,0,swim)&&swim.kicks==2&&squid.ysp16==3*65536,
+        "Descending kick preserves downward velocity from the turn alarm");
+    const ContactActor player{0,0,1,1,31}, contact{0,4*256,1,-1,enemyContactMask(132,325)};
+    check(contact.mask==324&&classifyEnemyContact(player,contact,132,0)==EnemyContact::stomp&&
+        classifyEnemyContact(player,contact,132,4*256)==EnemyContact::damage,
+        "Squid retains its flipped body mask in both stomp branches while stunned");
+
+    AquiferInk ink;
+    ink.xx=240*65536;ink.yy=800*65536;
+    ink.speed=2*65536;ink.angle=270*65536;ink.scale=32768;ink.rate=Binary32Timeline::one/6;
+    const auto bounds=ink.bounds();
+    check(bounds.left==238&&bounds.right==242&&bounds.top==798&&bounds.bottom==802&&ink.drawFrame()==32,
+        "Ink has a scaled mask and resolves its half-size art");
+    ink.step(false);
+    check(!ink.started&&!ink.animationEnded()&&ink.phase==0&&ink.y()==800,"Stopped ink holds its timeline and motion");
+    ink.step(true);
+    check(ink.started&&ink.y()==802&&ink.speed<2*65536,"Ink drifts and decays when bound");
+    unsigned age=0;
+    do {ink.step(true);++age;} while(age<55&&!ink.animationEnded());
+    check(age>=48&&age<=49,"Ink retires on its Animation End");
+
     const LifetimeInstance lifetimes[]={{128,840,true},{128,839,true},
-        {130,936,true},{130,935,true},{131,1640,true},{131,1641,true},{131,1641,false}};
+        {130,936,true},{130,935,true},{131,1640,true},{131,1641,true},{131,1641,false},
+        {132,840,true},{132,839,true},{132,4000,true},{132,4001,true}};
     unsigned removed=0;
-    check(retireMainRoomObjectsChecked(7,11,3,1000L*4096,
+    check(retireMainRoomObjectsChecked(sizeof lifetimes/sizeof *lifetimes,11,3,1000L*4096,
         [&](unsigned i){return lifetimes[i];},
         [&](unsigned i){removed|=1u<<i;return true;},MainRoomLifetimePhase::endStep,true)&&
-        removed==((1u<<1)|(1u<<3)|(1u<<5)),
+        removed==((1u<<1)|(1u<<3)|(1u<<5)|(1u<<8)|(1u<<10)),
         "end-step retirement uses each family's strict limits and active roster");
     std::puts("Aquifer enemy event checks passed");
 }

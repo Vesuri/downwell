@@ -1834,7 +1834,7 @@ bool GameplayWorld::advanceEnemyAlarm(EnemyState& enemy,unsigned alarm){
             return !fired || skeletonAlarm(enemy, alarm);
         }
 
-        if (enemy.objectId>=128 && enemy.objectId<=131) {
+        if (enemy.objectId>=128 && enemy.objectId<=132) {
             const bool fired=alarm0Fired||alarm1Fired||
                 (alarm==2&&downwell::AlarmBank::advanceValue(enemy.alarm2,(events&4)!=0));
             return !fired||advanceSteeringAlarm(enemy,alarm);
@@ -1900,6 +1900,7 @@ void GameplayWorld::updateCrawler(EnemyState& enemy, bool alarm, int cameraX, lo
 bool GameplayWorld::advanceEnemyRoomAnimation(downwell::InstanceHandle key){
     auto* enemy=const_cast<EnemyState*>(resolveEnemyLifetime(key));
     if(!run_.effectsSucceeded||!enemy)return run_.effectsSucceeded=false;
+    if(enemy->objectId==132)return advanceAquiferSquidImage(*enemy);
     // Step under pTimeStop set image_speed 0: this advance holds.
     if(!enemy->frozen)enemy->advanceImage();
     return publishEnemyImage(*enemy,enemy->imagePhase);
@@ -1952,7 +1953,7 @@ bool GameplayWorld::stepEnemyRoomEffect(downwell::InstanceHandle key,int publish
         return true;
     // Steering families and the eyefish step whenever active; they have no
     // awake gate.
-    if (enemy.objectId == 115 || enemy.objectId == 118 || (enemy.objectId>=128&&enemy.objectId<=131) ||
+    if (enemy.objectId == 115 || enemy.objectId == 118 || (enemy.objectId>=128&&enemy.objectId<=132) ||
         enemy.objectId == 173 || downwell::catacombFlier(enemy.objectId))
         return stepSteeringEnemy(enemy);
     if (enemy.objectId == 114)
@@ -2293,6 +2294,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
             if(aquifer_.clams[i].live)aquifer_.clams[i].advanceAnimation();
         for(unsigned i=0;i<aquifer_.bubbleCount;++i)
             if(aquifer_.bubbles[i].active)aquifer_.bubbles[i].advanceAnimation();
+        if(aquifer_.inkCount)aquifer_.advanceInkAnimation();
     }
     sceneryRepaintCount_=catacombRepaintCount_=0;
     (void)advanceCompactSceneryAnimation();
@@ -2321,8 +2323,13 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     // Runner advances existing instances' animation before Begin Step/alarms.
     // In particular, an Alarm/Step frame reset must not then be advanced again.
     for (unsigned i=0;i<enemyCount_;++i) if (enemies_[i].active&&!enemies_[i].frozen) {
-        enemies_[i].advanceImage();
-        if(!publishEnemyImage(enemies_[i],enemies_[i].imagePhase))return {};
+        auto& enemy=enemies_[i];
+        if(enemy.objectId==132){
+            if(!advanceAquiferSquidImage(enemy))return {};
+        }else{
+            enemy.advanceImage();
+            if(!publishEnemyImage(enemy,enemy.imagePhase))return {};
+        }
     }
     }
     // Compact bones (C1.4) keep their own animation.
@@ -2781,9 +2788,20 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     }
     bumpCompactFrogs();
     if(!bumpCompactSkulls())return {};
+    // squidInk (133) follows the enemy Steps. Alarm births already have a
+    // turn, while children from a death Step wait for the next update.
+    for(unsigned i=0;i<aquifer_.inkCount;++i){
+        auto& ink=aquifer_.ink[i];
+        if(ink.serial>aquiferStepLastSerial)break;
+        ink.step(!stopped()||timeStopBound(ink.bounds(),ink.x()));
+    }
     // parentMovingFx (220) follows the enemies, before damage numbers (221).
     if(compactEffects_.movingCount()&&!compactEffects_.stepMoving(compactEffectStepPhase,
         [this](const CompactEffects::Effect& fx,bool& moving){
+            if(fx.spriteId==119&&fx.turn==1){ // Squid's vertical turn flash, rotated mask 119.
+                moving=timeStopBound({fx.x-8,fx.x+9,fx.y-79,fx.y+79},fx.x);
+                return true;
+            }
             moving=!stopped()||timeStopBound(fx.spriteId,fx.x,fx.y);return true;
         })){
         run_.effectsSucceeded=false;return {};
@@ -3109,7 +3127,7 @@ SteeringReal exactQ8(long q8){
     if(!value.zero())value.high-=8u<<20; // Exact division by 256.
     return value;
 }
-bool aquiferEnemy(int object){return object>=128&&object<=131;}
+bool aquiferEnemy(int object){return object>=128&&object<=132;}
 bool steeringObject(int object){return object==115||object==118||aquiferEnemy(object)||object==173||downwell::catacombFlier(object);}
 }
 
@@ -3158,6 +3176,21 @@ struct GameplayWorld::SteeringOps {
     bool sound(int id,int priority,int loop,int cut,const char* channel){
         if(!enemy)return false;
         world.soundPlayOLAt(id,priority,loop!=0,cut!=0,channel,aquiferEnemy(enemy->objectId)?actor.pixelY:enemy->y+176);
+        return world.run_.effectsSucceeded;
+    }
+    bool kick(bool ascending){
+        const int top=downwell::floorQ8Coordinate(viewTopQ8());
+        const int distance=actor.pixelY-top-(ascending?160:180);
+        const int radius=ascending?200:300;
+        const int absolute=distance<0?-distance:distance;
+        const auto voice=world.run_.soundPlayOL(ascending?151:149,50,false,true,"waterThings");
+        using Q=downwell::Fixed16;
+        const auto gain=absolute>=radius?Q{}:Q::raw((radius-absolute)*65536/radius);
+        if(!world.run_.setSoundGain(voice,gain)||
+           !world.createAquiferBubble(actor.pixelX,actor.pixelY,false))return false;
+        auto& bubble=world.aquifer_.bubbles[world.aquifer_.bubbleCount-1];
+        bubble.vx=downwell::aquiferRandom(world.enemyRandom_,-98304,196608);
+        bubble.vy=downwell::aquiferRandom(world.enemyRandom_,(ascending?2:-4)*65536,65536);
         return world.run_.effectsSucceeded;
     }
     bool meetingQ16(std::int32_t x,std::int32_t y,int object,bool& hit){
@@ -3252,6 +3285,7 @@ downwell::SteeringFixedState* GameplayWorld::steeringActor(const EnemyState& ene
     if(enemy.objectId==129)return &steering_[slot].turtle;
     if(enemy.objectId==128)return &steering_[slot].mohawk;
     if(enemy.objectId==130||enemy.objectId==131)return &steering_[slot].aquiferJelly;
+    if(enemy.objectId==132)return &steering_[slot].squid;
     if(downwell::catacombFlier(enemy.objectId))return &steering_[slot].flier;
     return &steering_[slot].ball;
 }
@@ -3391,8 +3425,6 @@ struct GameplayWorld::SpawnerOps {
     bool create(int object,int x,int y,unsigned& id){
         id=1;
         if(object==380||object==381)return world.createAquiferBubble(x,y,object==380,false,false);
-        // A1.7 supplies the Squid's Create event.
-        if(object==132)return true;
         return world.createSpawnedEnemy(object,x,y);
     }
     bool deactivate(unsigned){return true;} // Children are created inactive.
@@ -3420,6 +3452,7 @@ bool GameplayWorld::createSpawnedEnemy(int object,int px,int py){
     unsigned slot=0;
     while(slot<steeringCapacity&&steeringOwner_[slot])++slot;
     if(slot==steeringCapacity)return run_.effectsSucceeded=false;
+    if(object==132)return createAquiferSquid(px,py,slot);
     if(aquiferEnemy(object)&&object!=129)return createAquiferEnemy(object,px,py,slot);
     if(object==129){
         auto* turtle=new(&steering_[slot].turtle) downwell::AquiferTurtle{};
@@ -3504,6 +3537,86 @@ bool GameplayWorld::createAquiferEnemy(int object,int px,int py,unsigned slot){
     if(ops.createFacing!=1&&!publishEnemyTransform(enemy,downwell::RunnerTransformField::scaleX,ops.createFacing))return false;
     enemy.facing=ops.createFacing;
     return !enemy.imagePhase||publishEnemyImage(enemy,enemy.imagePhase);
+}
+
+bool GameplayWorld::createAquiferSquid(int px,int py,unsigned slot){
+    auto& squid=*new(&steering_[slot].squid) downwell::AquiferSquid{};
+    SteeringOps ops{*this,nullptr,squid};
+    if(!squid.create(px,py,ops))return run_.effectsSucceeded=false;
+    const auto frames=downwell::enemySpriteFrameCount(324);
+    const unsigned frame=enemyRandom_.irandomSmall(frames); // inclusive image_number
+    if(!configureEnemy(enemyCount_,132,324,squid.pixelX-240,squid.pixelY-176,0,0,
+        squid.health,squid.money,1,int(slot),-1,-1,0,0,false,false,true,0,324))return false;
+    auto& enemy=enemies_[enemyCount_-1];
+    steeringOwner_[slot]=enemy.lifetimeId;++steeringPopulation_;
+    enemy.alarm2=2;
+    enemy.imageSpeed=squid.swimRate;
+    enemy.imageFrame=frame%frames;
+    enemy.imagePhase=frame*256;
+    return publishEnemyImage(enemy,enemy.imagePhase);
+}
+
+bool GameplayWorld::advanceAquiferSquidImage(EnemyState& enemy){
+    if(enemy.frozen)return true;
+    auto* actor=steeringActor(enemy);
+    if(!actor)return run_.effectsSucceeded=false;
+    auto& squid=static_cast<downwell::AquiferSquid&>(*actor);
+    enemy.advanceImage();
+    const unsigned cycle=256*downwell::enemySpriteFrameCount(enemy.spriteId);
+    if(enemy.imagePhase>=cycle){
+        enemy.imagePhase-=cycle;
+        if(squid.ascending){squid.swimRate=0;enemy.imagePhase=enemy.imageRemainder=0;}
+    }
+    return publishEnemyImage(enemy,enemy.imagePhase);
+}
+
+bool GameplayWorld::stepAquiferSquid(EnemyState& enemy,SteeringOps& ops,bool frozen){
+    using Q=downwell::Fixed16;
+    auto& squid=static_cast<downwell::AquiferSquid&>(ops.actor);
+    bool retire=false;
+    if(!frozen){
+        enemy.imageSpeed=squid.swimRate;
+        if(squid.hit){
+            squid.hit=false;
+            squid.hitStun=true;
+            if(!ops.sound(150,50,0,1,"waterEnemy")||!ops.imageIndex(0)||!ops.alarm(0,5))return false;
+        }
+        if(!ops.sprite(squid.hitStun?325:324))return false;
+        const int top=downwell::floorQ8Coordinate(ops.viewTopQ8());
+        if(squid.ascending){
+            squid.ysp16=Q::multiply(Q::raw(squid.ysp16),Q::raw(62259)).v;
+            if(squid.ysp16>-26214)squid.swimRate=4; // -0.4
+            if(!squid.kick(enemy.imagePhase,enemy.imageRemainder,ops))return false;
+            if(squid.pixelY<top-8){
+                squid.ascending=false;
+                squid.ysp16=0;
+                if(!ops.alarm(1,5)||!ops.yscale(-1))return false;
+            }
+        }else{
+            if(squid.ysp16<0)squid.ysp16=Q::multiply(Q::raw(squid.ysp16),Q::raw(58982)).v;
+            if(!squid.kick(enemy.imagePhase,enemy.imageRemainder,ops))return false;
+            retire=squid.pixelY>top+284+160;
+        }
+        if(!squid.move(ops))return false;
+    }else if(!timeStopBound(downwell::contactPixelBounds(squid.pixelX,squid.pixelY,1,enemy.imageScaleY(),324),squid.pixelX)){
+        // alarmStop(2) compensates only positive alarms after dispatch.
+        if(enemy.alarm0>0)++enemy.alarm0;
+        if(enemy.alarm1>0)++enemy.alarm1;
+        if(enemy.alarm2>0)++enemy.alarm2;
+    }
+    enemy.hitStun=squid.hitStun;
+    if(squid.health>0)return !retire||ops.destroy();
+    const auto px=Q::fromInteger(squid.pixelX),py=Q::fromInteger(squid.pixelY);
+    const auto x=Q::raw(squid.x16),y=Q::raw(squid.y16);
+    if(!ops.enemyDeath()||!compactBloodfx(px,py)||!ops.smokeQ16(x,y)||!ops.flashQ16(x,y)||
+       !ops.currency(squid.money)||!ops.corpse(326))return false;
+    for(unsigned i=0;i<4;++i){
+        // VM evaluates the speed argument before the direction.
+        const int speed=downwell::aquiferRandom(enemyRandom_,13107,117965);
+        const auto angle=Q::raw(downwell::aquiferRandom(enemyRandom_,225*65536,90*65536));
+        if(!emitSquidInk(squid.pixelX,squid.pixelY+16,angle,speed))return false;
+    }
+    return ops.sound(148,50,0,1,"waterEnemy")&&ops.destroy();
 }
 
 // enmEyefish Create after subparentEnemy's prefix (move_snap leaves the
@@ -3607,6 +3720,8 @@ bool GameplayWorld::stepSteeringEnemy(EnemyState& enemy){
     bool stepped;
     if(enemy.objectId==129){
         stepped=stepAquiferTurtle(enemy,slot.turtle,ops,frozen);
+    }else if(enemy.objectId==132){
+        stepped=stepAquiferSquid(enemy,ops,frozen);
     }else if(aquiferEnemy(enemy.objectId)){
         stepped=stepAquiferEnemy(enemy,ops,frozen);
     }else if(downwell::catacombFlier(enemy.objectId)){
@@ -3639,6 +3754,21 @@ bool GameplayWorld::advanceSteeringAlarm(EnemyState& enemy,unsigned alarm){
     auto* actor=steeringActor(enemy);
     if(!actor)return run_.effectsSucceeded=false;
     if(aquiferEnemy(enemy.objectId)){
+        if(enemy.objectId==132&&alarm!=0){
+            auto& squid=steering_[enemy.auxiliaryState].squid;
+            SteeringOps ops{*this,&enemy,*actor};
+            using Q=downwell::Fixed16;
+            if(alarm==1){
+                squid.ysp16=3*65536;
+                squid.swimRate=6;
+                return ops.movingFxQ16(Q::fromInteger(squid.pixelX),boneViewTopQ16(),119,
+                    {0x3f333333u},Q::fromInteger(90),Q{})&&ops.sound(152,50,0,1,"waterThings");
+            }
+            enemy.alarm2=2;
+            if(squid.ascending)return true;
+            const int speed=downwell::aquiferRandom(enemyRandom_,98304,45875);
+            return emitSquidInk(squid.pixelX,squid.pixelY,downwell::AquiferSquid::inkDirection(squid.pixelY),speed);
+        }
         if(enemy.objectId==128&&alarm==2){
             SteeringOps ops{*this,&enemy,*actor};
             return steering_[enemy.auxiliaryState].mohawk.rotationAlarm(enemyRandom_,ops)||(run_.effectsSucceeded=false);

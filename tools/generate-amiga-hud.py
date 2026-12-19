@@ -152,6 +152,10 @@ SELECTIONS = {
         165: None,   # sprSnakeDead
         179: None,   # sprSnailDead
         281: None,   # sprCrawlerDead
+        88: None,    # sprFxPoisonSmoke (Squid ink)
+        324: None,  # sprSquid
+        325: None,  # sprSquidHit
+        326: None,  # sprSquidDead
         335: None,   # sprTurtle
         336: None,   # sprTurtleHit
         337: None,   # sprTurtleDead (also used by the ground turtle)
@@ -841,6 +845,34 @@ def build_records(manifest, extracted, profile, language_path=None):
                 continue
             sprite = source_sprite
             canvas = frame_canvas(sprite, frame, items, pages)
+            if profile == "game" and sprite_id in (88, 119, 324, 325, 326):
+                if sprite_id == 88:
+                    require(canvas.size == (24, 24) and (sprite["originX"], sprite["originY"]) == (12, 12),
+                            "unexpected squid ink geometry")
+                    variants = []
+                    for radius in range(2, 13):
+                        size = 2 * radius
+                        # Nearest sampling at destination pixel centres.
+                        scale = Image.new("RGBA", (size, size))
+                        samples = [(2*i + 1) * 12 // size for i in range(size)]
+                        scale.putdata([canvas.getpixel((x, y)) for y in samples for x in samples])
+                        variants.append(((radius-2)*8, scale, radius, radius))
+                else:
+                    ox, oy = sprite["originX"], sprite["originY"]
+                    variants = [] if sprite_id == 119 else [(0, canvas, ox, oy)]
+                    if sprite_id in (324, 325):
+                        variants.append((256, canvas.transpose(Image.Transpose.FLIP_TOP_BOTTOM), ox, canvas.height-oy))
+                    if sprite_id == 119:
+                        variants.append((256, canvas.transpose(Image.Transpose.ROTATE_90), oy, canvas.width-ox))
+                for page, variant, ox, oy in variants:
+                    left, top, right, bottom = variant.getbbox() or (ox, oy, ox+1, oy+1)
+                    image = variant.crop((left, top, right, bottom))
+                    metadata = dict(sprite, width=image.width, height=image.height, originX=ox-left, originY=oy-top)
+                    stride, planar = encode_planar([pixel_to_pen(p) for p in image.get_flattened_data()],
+                                                   image.width, image.height)
+                    encoded.append((metadata, page+frame_index, stride, planar))
+                if sprite_id != 119:
+                    continue
             if profile == "game" and (sprite_id in (114, 722, 725, 726) or 338 <= sprite_id <= 346):
                 # The first two spark frames cover the well with opaque black.
                 # Draw that backing as a rectangle instead of banking its pixels.
@@ -1586,9 +1618,11 @@ def main():
         data = pack_records(banks["game"])
         cavern = pack_records([r for r in banks["game"] if r[0]["id"] in CAVERN_IDS])
         emit("cavern", args.output.with_name("amiga-cavern.dwap"), cavern)
-        catacomb = pack_records([r for r in banks["game"] if r[0]["id"] in CATACOMB_IDS])
+        catacomb = pack_records([r for r in banks["game"] if r[0]["id"] in CATACOMB_IDS
+                                 and (r[0]["id"] != 119 or r[1] < 256)])
         emit("catacomb", args.output.with_name("amiga-catacomb.dwap"), catacomb)
-        aquifer = pack_records([r for r in banks["game"] if r[0]["id"] in AQUIFER_IDS])
+        aquifer = pack_records([r for r in banks["game"] if r[0]["id"] in AQUIFER_IDS
+                                and (r[0]["id"] != 119 or r[1] >= 256)])
         emit("aquifer", args.output.with_name("amiga-aquifer.dwap"), aquifer)
         front = pack_records(banks["front"], live_prefix=True)
         live_end = max(r[8] + r[9] for r in

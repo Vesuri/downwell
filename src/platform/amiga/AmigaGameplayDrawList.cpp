@@ -293,7 +293,7 @@ template<class Append> bool AmigaGameplayDrawList::drawCompactRoomEffects(const 
         const auto& e=fx.moving(i).effect;
         // Both splash sprites rotate in the bank; smoke puffs, sparkles and
         // the opening flash are drawn upright.
-        const unsigned turn=e.spriteId==704||e.spriteId==705?e.turn:0;
+        const unsigned turn=e.spriteId==704||e.spriteId==705||e.spriteId==119?e.turn:0;
         if(!place(e.x,e.y,e.spriteId,turn*256+e.drawFrame()))return false;
     }
     const auto& sc=port.compactScenery();
@@ -440,7 +440,7 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
         // them. Avoid Chip-directory reads for actors far outside the viewport.
         const int margin=sprite==119?80:64;
         if (x < downwellPlayfieldX - margin || x > downwellPlayfieldX + downwellPlayfieldWidth + margin ||
-            y < -64 || y > downwellDisplayHeight + 64) return true;
+            y < -margin || y > downwellDisplayHeight + margin) return true;
         int left, top, width, height;
         const auto* binding=prepared?prepared->find(sprite,frame):nullptr;
         if(binding)binding->bounds(x,y,flip,left,top,width,height);
@@ -560,6 +560,12 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
     const auto drawForeground=[&](){
         if(foregroundDrawn)return true;
         foregroundDrawn=true;
+        const auto& aquifer=port.aquiferScenery();
+        for(unsigned i=aquifer.inkCount;i--!=0;){
+            const auto& ink=aquifer.ink[i];
+            if(!append(ink.sprite,ink.drawFrame(),downwellPlayfieldX+ink.x()-worldViewX,ink.y()-worldViewY,0))
+                return false;
+        }
         return port.visitForegroundEffects([&](const downwell::CorpseExpiryEffect& effect){
             std::int32_t x,y;
             if(!effect.x.roundPixel(x)||!effect.y.roundPixel(y)){

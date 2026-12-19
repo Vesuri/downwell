@@ -48,6 +48,21 @@ bool GameplayWorld::createAquiferBubble(int x,int y,bool small,bool rupture,bool
     return aquifer_.addBubble(bubble)||(run_.effectsSucceeded=false);
 }
 
+bool GameplayWorld::emitSquidInk(int x,int y,downwell::Fixed16 direction,int speed){
+    using Q=downwell::Fixed16;
+    downwell::AquiferInk ink;
+    // Create draws both fields before emitSquidInk assigns heading and speed.
+    const auto rate=downwell::aquiferRandom(enemyRandom_,9830,3277);
+    ink.scale=downwell::aquiferRandom(enemyRandom_,13107,52429);
+    if(aquifer_.inkCount==sizeof aquifer_.ink/sizeof *aquifer_.ink)return true; // cosmetic
+    ink.rate=rate<<(downwell::Binary32Timeline::fraction-16);
+    ink.xx=Q::fromInteger(x).v;ink.yy=Q::fromInteger(y).v;
+    ink.angle=direction.v;ink.speed=speed;
+    ink.serial=++aquifer_.serial;
+    aquifer_.ink[aquifer_.inkCount++]=ink;
+    return true;
+}
+
 bool GameplayWorld::payClamReward(downwell::AquiferClam& clam){
     using Q=downwell::Fixed16;
     const auto x=Q::fromInteger(clam.x),y=Q::fromInteger(clam.y);

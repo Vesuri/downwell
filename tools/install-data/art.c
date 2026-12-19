@@ -429,6 +429,50 @@ static int afterimages(Art* a, const Sprite* s, u32 id, u32 fi, const Img* canva
     return 1;
 }
 
+static int squid_image(Art* a, const Img* source, u32 id, u32 frame, int ox, int oy)
+{
+    int box[4], ok;
+    Img cropped;
+    if (!img_bbox(source, box)) {
+        box[0] = ox; box[1] = oy; box[2] = ox + 1; box[3] = oy + 1;
+    }
+    TRY(crop_to(source, box, &cropped));
+    ok = add_image(a, &cropped, id, frame, ox - box[0], oy - box[1]);
+    img_free(&cropped);
+    return ok;
+}
+
+static int squid_frames(Art* a, const Img* canvas, u32 id, u32 fi, int ox, int oy)
+{
+    if (id == 88) {
+        int radius;
+        REQUIRE(canvas->w == 24 && canvas->h == 24 && ox == 12 && oy == 12, "unexpected squid ink geometry");
+        for (radius = 2; radius <= 12; ++radius) {
+            int size = radius * 2, x, y, ok;
+            Img scaled;
+            TRY(img_new(&scaled, size, size));
+            for (y = 0; y < size; ++y)
+                for (x = 0; x < size; ++x)
+                    memcpy(PIX(&scaled, x, y), PIX(canvas, (2*x+1)*12/size, (2*y+1)*12/size), 4);
+            ok = squid_image(a, &scaled, id, (radius-2)*8 + fi, radius, radius);
+            img_free(&scaled);
+            TRY(ok);
+        }
+        return 1;
+    }
+    if (id != 119) TRY(squid_image(a, canvas, id, fi, ox, oy));
+    if (id != 326) {
+        Img turned;
+        int ok;
+        TRY(img_transpose(&turned, canvas, id == 119 ? ROT_90 : FLIP_TB));
+        ok = squid_image(a, &turned, id, 256 + fi, id == 119 ? oy : ox,
+                         id == 119 ? canvas->w - ox : canvas->h - oy);
+        img_free(&turned);
+        TRY(ok);
+    }
+    return 1;
+}
+
 static int sprite_frames(Art* a, const Selection* sel)
 {
     u32 id = sel->id, fi;
@@ -439,6 +483,14 @@ static int sprite_frames(Art* a, const Selection* sel)
         int ok = 1, ox = s.ox, oy = s.oy;
         if (sel->frames != 0xffffffffu && (fi >= 32 || !(sel->frames & (1u << fi)))) continue;
         TRY(frame_canvas(a, id, fi, &canvas));
+        if (a->profile == P_GAME && (id == 88 || id == 119 || (id >= 324 && id <= 326))) {
+            ok = squid_frames(a, &canvas, id, fi, ox, oy);
+            if (!ok || id != 119) {
+                img_free(&canvas);
+                TRY(ok);
+                continue;
+            }
+        }
         if (a->profile == P_GAME && (id == 114 || id == 722 || id == 725 || id == 726 || (id >= 338 && id <= 346))) {
             Img cropped;
             int box[4];
@@ -1035,9 +1087,15 @@ static int game_banks(Art* a)
     for (i = 0; i < ng; ++i) if (IN(a->rs.r[game[i]].id, CAVERN_IDS)) boot[nb + nc++] = game[i];
     if (!write_bank(a, "Downwell.cavern", boot + nb, 0, nc, BUDGET_CAVERN, 0)) goto done;
     /* C1.1 catacomb: area two's set (tile 74 and debris 116 for 51 and 115). */
-    for (i = 0, nc = 0; i < ng; ++i) if (IN(a->rs.r[game[i]].id, CATACOMB_IDS)) boot[nb + nc++] = game[i];
+    for (i = 0, nc = 0; i < ng; ++i) {
+        const Rec* r = &a->rs.r[game[i]];
+        if (IN(r->id, CATACOMB_IDS) && (r->id != 119 || r->frame < 256)) boot[nb + nc++] = game[i];
+    }
     if (!write_bank(a, "Downwell.catacomb", boot + nb, 0, nc, BUDGET_CATACOMB, 0)) goto done;
-    for (i = 0, nc = 0; i < ng; ++i) if (IN(a->rs.r[game[i]].id, AQUIFER_IDS)) boot[nb + nc++] = game[i];
+    for (i = 0, nc = 0; i < ng; ++i) {
+        const Rec* r = &a->rs.r[game[i]];
+        if (IN(r->id, AQUIFER_IDS) && (r->id != 119 || r->frame >= 256)) boot[nb + nc++] = game[i];
+    }
     if (!write_bank(a, "Downwell.aquifer", boot + nb, 0, nc, BUDGET_AQUIFER, 0)) goto done;
     if (!write_bank(a, "Downwell.boot", boot, 0, nb, BUDGET_BOOT, 0)) goto done;
     for (i = 0; i < nf; ++i) {

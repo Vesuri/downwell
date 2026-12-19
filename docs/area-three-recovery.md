@@ -86,8 +86,8 @@ walls covering the source wall patches. On a successful placement, the
 admitted child executes Create synchronously and waits for the player's next
 region activation to reach its mask. Bubbles on that pending list neither
 age nor animate and are excluded from the active microbubble census.
-The Squid channels perform their scheduling and placement rolls while
-their Create and lifetime events await admission.
+Squid also probes with sprite 702 and publishes sprite 324 on Create.
+All four enemy families and both bubble channels have compact room owners.
 
 Turtle Create snaps to the 16-pixel grid through subparentEnemy, chooses one
 of six frames, draws a swim speed in [0.5, 1) and chooses its horizontal
@@ -148,6 +148,37 @@ The interval from 359 degrees through the wrap retains the last pose.
 The bank includes those directional sprites and the white shaderHit
 variants. Red Jelly has both vertical facings, and Jellofish uses PF1's
 blue accent for its source blue pixels.
+
+### Squid and ink
+
+Squid (132) snaps to the 16-pixel grid and draws `irandom(image_number)`
+from the six-frame normal sprite. Alarm 2 runs every two steps and starts
+emitting once the Squid turns to descend. Ordinary Step
+kicks upward at rounded animation frame 4, with a latch until the frame
+changes. A Squid above view top minus eight flips vertically, clears its
+velocity and arms Alarm 1 for five steps. Alarm 1 starts its downward
+velocity and faster animation and emits the vertical flash (119).
+Descending kicks keep that velocity. Each kick emits a microbubble and
+sets the gain on its swim cue from the source's view-distance expression.
+Ascending Animation End resets the image and pauses the swim rate until
+vertical speed recovers. The descending Step retires below view bottom
+plus 160; End Step uses the standard `scrOutofview` bounds.
+
+Bullets latch a five-step hit flash and preserve normal mask 324. Player
+contact uses `typStompable` and the private `yy`, including when flipped.
+Time-stop holds Step motion and animation, with `alarmStop(2)` compensating
+positive alarms outside a field. Death still runs while stopped, spawns
+corpse 326 and ten gems, and emits four ink children after the corpse.
+The VM draws each death child's speed before its direction and runs the
+child's two Create draws synchronously.
+
+Ink (133) has an empty player Collision event. It uses scaled mask 598 for
+`TimeStopBound`, drifts in its creation direction with 0.95 speed decay
+and retires on the eighth frame's Animation End. Alarm births can Step that
+update, while death births wait for the next Step cutoff. The Amiga uses
+eleven nearest-sampled draw sizes of sprite 88 around its original anchor.
+The mask query retains the separately drawn scale. The Aquifer bank contains
+both Squid facings, hit sprites, the corpse, ink sizes and the vertical flash.
 
 ### Water contact
 

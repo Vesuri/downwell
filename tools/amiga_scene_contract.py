@@ -15,6 +15,7 @@ UPGRADE_PLAYER_IDS = frozenset({1, 3, 15, 20, 27, 31, 37})
 BLUE_FRAME_OFFSET = 4096
 
 GAME_IDS = frozenset({
+    88, 324, 325, 326,  # Aquifer squid and ink.
     335, 336, 62335, 62336,  # Aquifer turtle swim and hit sprites, both facings.
     *range(338, 347), *(62000 + sprite for sprite in range(338,347) if sprite != 345),
     *range(539, 549),  # Aquifer Clam variants, coral and pickup.
@@ -269,15 +270,14 @@ BANK_BUDGETS.update({'catacomb': 550 * 1024, 'catacomb-planes': 228 * 1024,
 AQUIFER_ROOTS = (CAVERN_ROOTS - {51, 655, 656,
                                 158, 165, 168, 170, 172, 173, 175, 176, 177,
                                 178, 179, 181, 182, 183, 184, 185, 186, 187, 188,
-                                281, 550, 551, 568}) | {72, 114, 335, 336, *range(338,347), 493, 722, 723, 724, 725, 726, 734, 735,
+                                281, 550, 551, 568}) | {72, 88, 114, 119, 324, 325, 326, 335, 336, *range(338,347), 493, 722, 723, 724, 725, 726, 734, 735,
                                                              *range(539, 549)}
 AQUIFER_IDS = frozenset({root + offset for root in AQUIFER_ROOTS for offset in (0, 62000, 63000)} |
                        {ident for ident in CAVERN_IDS if ident >= 65000} | {65114, 65125, 65136}) & GAME_IDS
-BANK_BUDGETS.update({'aquifer': 524 * 1024,
-                     'aquifer-planes': BANK_BUDGETS['cavern-planes']})
-# The reference game pack also contains Aquifer oxygen and scenery art.
-# Earlier areas' shipping banks and the DMA sets omit these records.
-BANK_BUDGETS.update({'game': 619 * 1024, 'game-planes': 245 * 1024})
+# Aquifer includes both Squid facings, the vertical turn flash and eleven
+# ink sizes. The earlier scene banks retain their existing admission.
+BANK_BUDGETS.update({'aquifer': 539 * 1024, 'aquifer-planes': 209 * 1024,
+                     'game': 634 * 1024, 'game-planes': 255 * 1024})
 
 
 def require_budget(bank, size):
