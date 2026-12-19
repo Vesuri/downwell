@@ -3680,6 +3680,95 @@ gameplay mean 31.30 -> 31.53 ms, over 20 ms 5,031 -> 5,059, worst 132.7
 to +0.24 ms by level) whose code is unchanged; read as layout and
 accepted on 4.12.2026. `verify-cross-replay` passed.
 
+## Worlds 2 and 3 against world 1 (A3)
+
+The baseline for [A3](open-work.md#a3-performance-parity-with-world-1-then-memory),
+measured on 19.12.2026 at `51e18196` on the PAL A1200 with 2 MB Chip and
+4 MB Fast. One `FPSCOUNT=1 CENSUS=1 CENSUS_PARTS=1 CENSUS_UPDATES=16384
+COLLISION_OWNER=0 STRIP=0` build replayed the pinned seed-2 tapes
+`world-three` and `world-three-hard` from boot
+(`DOWNWELL_ROUTE_CENSUS=1 CENSUS_PARTS=1 tools/verify-world-three-native.sh`).
+It dumped the ring at 2-1 entry, at the 3-1 handoff and at the end screen.
+The normal replay matched 285 prefix and 1,286 Aquifer witnesses, and the
+hard replay 261 and 1,224. `tools/amiga-census-parity.py` reads the three
+dumps. Each world's updates come from its own stage. Work excludes display
+waits, and the stage ring saturates at 65.4 ms per stage.
+
+| Gameplay updates | Normal 1 | Normal 2 | Normal 3 | Hard 1 | Hard 2 | Hard 3 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Count | 7,269 | 7,166 | 6,973 | 7,787 | 4,832 | 4,882 |
+| Mean / median ms | 35.7 / 34.2 | 39.5 / 38.1 | 88.4 / 87.3 | 33.7 / 32.5 | 57.0 / 54.9 | 76.0 / 73.8 |
+| Levels (mean ms) | 26.3, 37.0, 41.5 | 37.1, 39.8, 41.2 | 90.6, 74.1, 101.4 | 23.9, 39.8, 44.0 | 56.7, 55.4, 59.2 | 74.9, 71.5, 81.1 |
+| Within 20 ms | 9% | 7% | 0% | 19% | 0% | 0% |
+| Worst ms (frame) | 130.8 (8742) | 131.3 (16353) | 299.6 (25332) | 141.5 (5271) | 217.2 (11308) | 216.5 (21331) |
+| Side-room camera mean ms | 44.9 | 44.9 | 101.4 | 40.7 | 76.5 | 103.3 |
+| Room speed below 60, mean ms | 40.2 | 45.6 | 101.7 | 46.1 | 62.2 | 92.6 |
+
+| Gameplay stage mean ms | Normal 1 | Normal 2 | Normal 3 | Hard 1 | Hard 2 | Hard 3 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| BOB drawing (`actors`) | 6.01 | 9.87 | 37.07 | 4.94 | 15.90 | 21.55 |
+| Step | 15.21 | 15.46 | 21.87 | 13.95 | 17.03 | 23.01 |
+| Ray, field and row sync (`overlays`) | 1.47 | 1.69 | 11.49 | 1.80 | 4.97 | 10.63 |
+| Actor collection | 2.06 | 2.82 | 7.45 | 2.16 | 5.98 | 6.94 |
+| Effect composition | 3.51 | 2.52 | 2.35 | 3.80 | 3.73 | 3.23 |
+| Effect publish (`effects`) | 0.58 | 0.54 | 3.48 | 0.69 | 0.86 | 5.52 |
+| HUD | 2.50 | 1.99 | 1.07 | 2.22 | 2.53 | 1.40 |
+| Scroll | 0.76 | 1.42 | 1.64 | 0.67 | 3.95 | 2.15 |
+| Row queue (`rows`) | 1.08 | 1.37 | 0.03 | 0.90 | 0.03 | 0.03 |
+
+The handoffs were normal and hard respectively. Level re-entries took
+632–664 and 644–652 ms in world 1, 976–984 and 992–994 ms in world 2, and
+1,179–1,180 and 1,173–1,186 ms in world 3. The 1-1 entry from style
+selection took 805 ms. The 1-3 to 2-1 entry took 1,395 and 1,415 ms, and
+2-3 to 3-1 took 1,644 and 1,773 ms.
+
+Instruction traces of the same source come from an `FPSCOUNT=1
+TRACE_FRAMES=1` build, captured on the same tapes with
+`DOWNWELL_ROUTE_TRACES` and reported by `tools/amiga-trace-report.py`. The
+handoffs need `--allow-stopped`, because the CPU stops while files load.
+
+| Updates | Level | ms | Owners (ms per update) |
+| --- | --- | ---: | --- |
+| 7194–7196 | 1-3 | 39.8 | BOBs 14.1 (CPU words 6.9, masked blits 3.0, bordered glyphs 2.6); step 11.7; collection 3.5 |
+| 13700–13702 | 2-2 | 39.5 | Step 17.6 (jumpy skulls 2.8, the ranged bullet 2.2, fliers 1.6); BOBs 13.4, of which `amigaRendererFillRect` 7.1 for `objDitherAbove`; collection 3.0; row queue 2.6 |
+| 16744–16746 | 2-3 | 39.6 | BOBs 12.3, of which the dither-above fill 8.1; step 9.6; row queue 1.7 |
+| 11131–11132, hard | 2-1 | 57.8 | BOBs 24.6, of which the dither-above fill 13.3 and the Laser Sight line 2.0; step 14.8; collection 5.7, of which the sight's trace 2.0 |
+| 11308, hard | 2-1 | 167.3 | Terrain rows 72: `drawCatacombScenery` 34.6 through `amigaRendererDrawAsset`, the batch flush 11.9 (blitter waits), the raster transfer 12.1. BOBs 21.9, step 21.6, row clear 10.7 |
+| 19570 | 3-1 | 79.8 | BOBs 23.4: generic `amigaRendererDrawAsset` 13.7 including the blue pass 6.1, asset rows 4.2, the sight 1.7. Step 15.8: bubbles 4.5, turtles 1.5. `syncGameRows` 10.6, of which blitter waits 3.2. CPU effect publish 9.9. Collection 6.1, of which the sight's trace 3.8. Smoke composition 6.0; terrain rows 4.9 |
+| 22470 | 3-2, side-room camera | 119.6 | BOBs 54.2: generic 26.5 with `setPixel` 6.1 and the blue pass 9.2, asset rows 16.9. Step 26.3; CPU effect publish 10.8; `syncGameRows` 9.0; collection 8.6 |
+| 22773–22774 | 3-2 | 65.0 | BOBs 26.1; step 17.2 (bubbles 5.2); collection 7.1 (the sight 3.7); `syncGameRows` 7.4; effect publish 3.1 |
+| 25652–25655 | 3-3 | 96.6 | BOBs 40.7: asset rows 17.1, generic 11.9 with the blue pass 5.0, the sight 2.4. Step 26.0: bubbles 6.0, ink 3.0, turtles 2.4. Collection 9.0 (the sight 3.7); `syncGameRows` 8.9; effect publish 4.8 |
+| 25332 | 3-3 | 291.2 | BOBs 161.2: the damage spark's 320×568 black backing in water 68.7 through `amigaRendererFillRect`, generic 38.4, asset rows 31.6. Step 47.1: bubbles 12.2, ink 9.4. Ammo HUD 38.1; time-field words 15.3; collection 14.5; `syncGameRows` 10.5 |
+| 21331, hard | 3-3 | 207.0 | BOBs 111.0, of which the spark backing 68.5; ammo HUD 29.7; step 20.3; terrain rows 12.9 |
+| 2438 | 1-1 to 1-2 | 578 | Banks and storage 170 (a bank load 68, raster storage 36, effect surface 29, frame-table rebind 13); room 100; HUD 90; terrain index 71; entry mask 67; reference picture 39. No initial raster: world 1 starts each level from the prepared initial terrain |
+| 12167 | 2-1 to 2-2 | 890 | Initial raster 347: paint 162, of which the batch flush 104; ring clear waiting 92; transfer 70. Banks and storage 170; room 100; index 71; mask 67; HUD 65 |
+| 21199 | 3-1 to 3-2 | 1,084 | Initial raster 573: tile-by-tile paint 260, three-plane transfer 152 (`memcpy` 60), clear waiting 138. Room 102; HUD 71; index 71; bank load 69; mask 67; reference picture 45; storage 41 |
+| 18351 | 2-3 to 3-1 | 1,544 | Initial raster 574. Banks and storage 502: the cold actor-frame table 233, plane-bank validation 70, bank load 68, effect masks 38, storage 41, effect surface 28. Room 104; HUD 72; index 71; mask 67; pattern pack 54 |
+
+The mechanisms behind the differences, from the code at `51e18196`:
+
+- **`objDitherAbove` (61).** It draws at depth −100000, black above its y.
+  The draw list emits it as one `gameplayBlackRectMarker`, up to the
+  playfield width. `amigaRendererFillRect` fills the game ring byte by
+  byte, testing the blue plane per byte. The rows under it are restored
+  every update before the fill.
+- **The blue plane.** `drawsBluePlane` switches off five fast paths:
+  - the masked blitter in the asset paths (`AmigaRenderer.c`);
+  - prepared frames for sprites with a blue accent, which also draw a
+    second time for the blue frame (`AmigaGameplayActors.cpp`);
+  - the blitter effect publish, which only handles two planes
+    (`AmigaGameplayEffects.cpp`);
+  - the terrain batch (`AmigaTerrainPainter.cpp`);
+  - the prepared field, so with three planes the field draws word by word.
+- **Flipped frames.** A flipped frame without a pre-flipped record
+  (`62000+`) draws pixel by pixel.
+- **Prepared word rows.** These exist only for frames whose pixels fit in
+  one word (W1.41).
+- **A visible ray or field.** This skips the row queue before composition,
+  so `syncGameRows` restores the rows afterwards and waits for the blitter.
+- **The prepared initial terrain.** `AmigaInitialTerrain` covers only area
+  1's room 11 with wall tile 51 and no fragments or decorations.
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.

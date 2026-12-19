@@ -26,9 +26,9 @@ The next goal is a **world 3 vertical slice** in the normal Amiga executable.
 Play from boot through the Caverns, Catacombs and Aquifer in normal and hard
 mode. After the 3-3 clear and upgrade choice, show the `LIMBO-1` end-of-slice
 screen. Use [release 0.5](release.md#05) as the baseline for worlds 1 and 2.
-Work through gameplay and visuals (A1), sound effects (A2), performance (A3),
-then verify a release candidate (A4). Music, Limbo gameplay and the rest of
-the game stay parked.
+Work through gameplay and visuals (A1), sound effects (A2), performance parity
+with world 1 for worlds 2 and 3 (A3), then verify a release candidate (A4).
+Music, Limbo gameplay and the rest of the game stay parked.
 
 Keep the stripped executable limited to code reachable in worlds 1–3. Fit
 code, state and assets on the target using the scene and area dependencies
@@ -91,18 +91,203 @@ and earlier-world audio quality. Close with matching build and installer bank
 bytes, expected sound IDs and Paula voice starts on both Aquifer routes, and
 passing prior-world sound routes. [Amiga sound effects](amiga-audio.md)
 
-### A3. Performance and memory
+### A3. Performance parity with world 1, then memory
 
-Run the section 5 census on the PAL A1200 with 4 MB Fast for 3-1 through 3-3 in
-both modes, including dense bubbles, ink and enemies, a side room, and a
-clear. Measure 2-3 to 3-1 cold handoff, same-bank level re-entry, and the
-return to an earlier run after death. Record per-update work, worst updates,
-overall handoff time, and peak Chip, public and stack use at overlap in the
-stripped build or its corresponding measurement build. Compare the cavern
-and catacomb prefixes against 0.5 and keep `quiet-fall` at 164 fields. Use
-matched inputs to target demonstrated costs and retain changes that meet
-section 5's rules. Report any gameplay still over 20 ms in the release notes.
-[Profiling procedure](amiga-profiling.md#per-update-work-census) · [Memory budget](amiga-memory.md#target-budget)
+Worlds 2 and 3 run slower on the target than world 1. A3 brings both to
+world 1's level in normal and hard mode, one measured owner at a time. It
+then measures memory and handoffs for the release. World 1 itself still
+misses section 5's 20 ms target. Parity is measured against world 1 as it
+is today, and world 1's own remaining owners stay in section 5.
+
+**Parity bar.** Build `FPSCOUNT=1 CENSUS=1 CENSUS_PARTS=1 COLLISION_OWNER=0
+STRIP=0` and replay `world-three` and `world-three-hard` with the census
+([recipe](amiga-profiling.md#all-three-worlds-on-one-tape-a3)).
+`tools/amiga-census-parity.py` compares worlds 2 and 3 with world 1 on the
+same tape. Parity holds when every check below passes in both modes:
+
+- gameplay mean, median and worst update no higher than world 1's;
+- share of gameplay updates within 20 ms no lower than world 1's;
+- side-room camera mean no higher than world 1's;
+- each level re-entry no slower than world 1's slowest;
+- each area entry no slower than the 1-1 entry.
+
+Baseline at `51e18196` (19.12.2026,
+[evidence](amiga-frame-cost.md#worlds-2-and-3-against-world-1-a3)):
+
+| Measure | Normal 1 | Normal 2 | Normal 3 | Hard 1 | Hard 2 | Hard 3 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Gameplay mean / median ms | 35.7 / 34.2 | 39.5 / 38.1 | 88.4 / 87.3 | 33.7 / 32.5 | 57.0 / 54.9 | 76.0 / 73.8 |
+| Within 20 ms | 9% | 7% | 0% | 19% | 0% | 0% |
+| Worst ms | 130.8 | 131.3 | 299.6 | 141.5 | 217.2 | 216.5 |
+| Side-room camera mean ms | 44.9 | 44.9 | 101.4 | 40.7 | 76.5 | 103.3 |
+| Level re-entry ms | 632–664 | 976–984 | 1,179–1,180 | 644–652 | 992–994 | 1,173–1,186 |
+| Area entry ms | 805 (1-1) | 1,395 | 1,644 | 805 (1-1) | 1,415 | 1,773 |
+
+**Rules.**
+
+- Section 5's working rules apply: state the removed work and the expected
+  saving in the commit; compare the same deterministic workload, worst
+  update included; keep a replaced path only as a `REFERENCE_*` oracle; two
+  rejected attempts end a step.
+- Section 5's 1 ms and 3 ms owner limits are counted in world 2 and 3
+  updates.
+- Accept a step when the stage it targets falls in its world and world 1,
+  on the same replays, stays within section 5's tolerances.
+- The census replays check the route witnesses. Keep the 164-field quiet
+  fall and target memory fit.
+- Iterate on a single-world change with a `START_AREA=2` or `3` build;
+  accept it on the census replays.
+- Both tapes carry Laser Sight (the hard tape from the Caverns, the normal
+  one in world 3). Its cost counts toward parity.
+
+The savings expected below add up to about 9 ms in normal world 2 and
+20 ms in hard world 2, which is enough there. World 3 gains about
+35–50 ms, against a gap of 53 ms in normal and 42 ms in hard; A3.9 covers
+the rest.
+
+1. **A3.1 Keep the dither-above black between updates (world 2).**
+   - Today, each Catacomb update draws `objDitherAbove` (61, depth −100000)
+     as one black rectangle up to the playfield width, through
+     `amigaRendererFillRect`'s byte loop with a blue-plane test per byte.
+     That costs 7.1 and 8.1 ms on normal 2-2 and 2-3 updates, and 13.3 ms
+     on hard 2-1. The rows under it are restored first, every update
+     (`AmigaGameplayRows::queue` 2.6 ms, against 1.3 in world 1).
+   - Change: keep, per back buffer, the rows the black covers across the
+     playfield. Fill only rows that enter it and restore only rows that
+     leave it. Skip the actors, effect words and terrain rows it hides
+     (everything earlier in the draw order), and clip those that cross its
+     edge. Fill what is left with longwords or the blitter.
+   - Expected saving: 7–9 ms per normal world-2 update, 13–15 ms per hard.
+   - Verify: the published PF1 bytes match the current path at Catacomb
+     checkpoints (C3's method).
+2. **A3.2 Draw three-plane BOBs on the blitter (world 3).**
+   - Today, with the blue plane, `drawsBluePlane` switches off the masked
+     blitter in `AmigaRenderer.c` and the prepared frames of sprites with a
+     blue accent, so the CPU composes every Aquifer BOB. The BOB stage
+     averages 37.1 ms, against 6.0 in world 1 (21.6 against 4.9 in hard
+     mode). Traced updates take 23–41 ms, and the side-room camera update
+     22470 takes 54 ms.
+   - Two further costs on top of that: blue-accent sprites draw a second
+     time for the blue frame (`amigaRendererDrawAssetPen`, 5–9 ms), and
+     flipped frames without a pre-flipped `62000+` record go pixel by
+     pixel (`setPixel`, 6.1 ms at 22470).
+   - Change: give the masked blit a third plane, sourced from the blue
+     frame, or a mask-only clear for sprites without blue. Let blue-accent
+     sprites take the prepared and blitter paths. Pre-flip the Aquifer's
+     flipped frames at installation.
+   - Expected saving: 20–28 ms per update.
+   - Verify: the Aquifer DMA banks against the converter, Chip and Fast fit
+     at the 3-1 overlap, and the BOB pixel oracle on Aquifer frames.
+3. **A3.3 Use the blitter for the third plane in effects, fields and fills
+   (world 3).**
+   - Today, `AmigaEffectSurface::publish` only blits two-plane displays,
+     so the Aquifer publishes effect words on the CPU (`publishWord`). The
+     effect stage averages 3.5 ms, against 0.6 (5.5 against 0.7 in hard
+     mode), and reaches 10.8 ms at 22470.
+   - The time-stop field draws its blue plane word by word
+     (`amigaFieldWords`, 15.3 ms at 25332).
+   - Game-ring rectangles are filled byte by byte. The damage spark's
+     opaque 320×568 backing in water makes world 3's worst updates: 68.7 ms
+     at 25332 and 68.5 ms at hard 21331.
+   - Change: clear the blue plane by blitter in the effect publish, give
+     the field's blue plane the prepared field path, and fill game-ring
+     rectangles by blitter in every plane.
+   - Expected saving: about 3 ms per update, and about 65 ms off each spark
+     update.
+4. **A3.4 Let the row restore overlap composition with Laser Sight shown
+   (worlds 2 and 3).**
+   - Today, while a ray or field is visible, the row restore is not queued
+     before composition, so `syncGameRows` restores and drains afterwards.
+     That costs 7.4–10.6 ms in world 3 (3–5 ms of it waiting for the
+     blitter) and 2.6–2.9 ms in hard world 2, against an overlapped 1.3 ms
+     in world 1.
+   - The sight's trace costs 3.6–3.8 ms of collection per update and its
+     line 1.6–2.4 ms.
+   - Change: queue the restore with a ray as without one, holding back
+     only the rows the ray prepare reads. Reuse the trace's terrain walk
+     while its origin and the cells it crosses are unchanged, and still
+     test actors every update. This takes over W3.14's Laser Sight part.
+   - Expected saving: 6–9 ms per world-3 update and 3–4 ms per hard
+     world-2 update.
+5. **A3.5 Extend the terrain batch to three planes (world 3).**
+   - Today, `AmigaTerrainPainter::paint` switches the terrain batch off with
+     the blue plane, so new rows paint tile by tile through
+     `amigaRendererDrawAsset`. Scroll averages 1.64 ms, against 0.76 (2.15
+     against 0.67 in hard mode). Row-painting updates spend 4.9–12.9 ms in
+     `drawMainWorldSpan`.
+   - Change: extend the batch and its blitter flush to the third plane.
+   - Expected saving: about 1 ms per update, plus the row-painting spikes.
+6. **A3.6 Prepare the Catacomb and Aquifer initial terrain (handoffs).**
+   - Today, world 1 starts every level from the host-composed initial
+     raster (`AmigaInitialTerrain`, the `TINI` table: area 1's room 11).
+     Worlds 2 and 3 paint theirs during the handoff: 347 ms of world 2's
+     890 ms re-entry, and 573–574 ms of world 3's re-entry and entry (paint
+     260, three-plane transfer 152, ring clear waiting 138).
+   - Change: compose each area's start rooms at installation, with wall
+     tile, scenery and the third plane, in the retained raster's layout,
+     and borrow them as area 1 does. Where pieces vary per level, compose
+     the invariant rows and paint only the rest.
+   - Expected saving: about 300 ms off each world-2 handoff and about
+     500 ms off each world-3 handoff.
+   - Verify: the converter generates and audits the tables like the other
+     banks. Account for their Fast residency per area.
+7. **A3.7 Draw Catacomb scenery through the batch (world 2).**
+   - Today, `drawCatacombScenery` draws each decoration through
+     `amigaRendererDrawAsset`: 34.6 ms of hard update 11308 (167 ms traced,
+     its scroll stage saturated), beside the batch flush waiting for the
+     blitter (11.9 ms) and the raster transfer (12.1 ms). Scroll averages
+     1.42 ms against 0.76 (3.95 against 0.67 in hard mode).
+   - Constraint: the sparse repaint is closed after C3's two rejections.
+     Keep the bounding-span repair and cut the cost per decoration instead.
+   - Change: emit scenery into the terrain batch or as prepared rows.
+   - Expected saving: 25–30 ms at 11308, and 1–3 ms of the hard scroll
+     mean.
+8. **A3.8 Speed up the Aquifer's simulation (world 3).**
+   - Today, the step averages 21.9 ms, against 15.2 (23.0 against 14.0 in
+     hard mode):
+     - `stepAquiferBubbles`: 4.5–6.0 ms on typical updates and 12.2 ms at
+       25332, nearly all in each bubble's `solidMeetingQ16` box query;
+     - `AquiferInk::step`: 2.6–9.4 ms, mostly `FixedTrig::lengthdir`;
+     - the turtles' swim: 1.2–2.4 ms;
+     - the ink animation: 1.3–4.2 ms.
+   - Change: answer a bubble's meeting from the solid grid for the cells
+     its box enters. Take the ink's direction vector from its setters where
+     the VM keeps the direction between them. Keep RNG draws and event
+     order.
+   - Expected saving: 4–8 ms per update.
+   - Verify: the Aquifer witnesses, whose focus windows include bubbles,
+     ink and turtles.
+9. **A3.9 Take the remaining gameplay owners.**
+   - Re-census after A3.1–A3.8, then take the remaining owners in census
+     order until the gameplay checks pass. Trace any update still above
+     world 1's worst.
+   - Known now:
+     - the world-3 ammo gauge redraw (`redrawAmmo` 38.1 ms at 25332 and
+       29.7 ms at hard 21331, of which `amigaRendererApplyHudColumns`
+       12.7 ms);
+     - the side-room camera updates (101 ms mean against 45);
+     - smoke composition (6.0 ms at 19570);
+     - the world-2 step (jumpy-skull meetings 2.2 ms, fliers 1.6 ms), if
+       world 2 still misses.
+10. **A3.10 Shorten the remaining handoff work.**
+    - Trace the handoffs again after A3.5 and A3.6.
+    - Known now: the 2-3 to 3-1 entry prepares a cold actor-frame table
+      (233 ms) and validates the plane bank (70 ms). 1-3 to 2-1 does the
+      same kinds of work after C3's saving.
+    - Each re-entry also reloads a bank (68 ms), as world 1's does.
+    - Change: remove the work that world 1's 1-1 entry does not do, until
+      the handoff checks pass.
+11. **A3.11 Run the parity census, then measure memory.**
+    - Re-run both census replays. Every parity check must pass, world 1
+      must stay within section 5's tolerances of the baseline, and the
+      quiet fall must stay at 164 fields.
+    - Then measure, in the stripped build: peak Chip, public and stack use
+      at the 2-3 to 3-1 overlap; same-bank re-entry; and the return to an
+      earlier run after death.
+    - Record the parity tables in the frame-cost audit. Report any gameplay
+      still over 20 ms in the release notes.
+    - [Profiling procedure](amiga-profiling.md#per-update-work-census) ·
+      [Memory budget](amiga-memory.md#target-budget)
 
 ### A4. Release candidate
 
@@ -365,7 +550,7 @@ census shows them, after the algorithmic work there):
       no pinned sound summary yet. After its candidate filter (4.12.2026,
       [evidence](amiga-frame-cost.md#laser-sight-candidates-w314)) the
       sight still costs about 3.3 ms of collect and 1.8 ms of line draw
-      an update;
+      an update (worlds 2 and 3 carry it: A3.4);
     - side rooms: the spray route reaches the first side room's time-stop
       field (875–1009); still to cover are a torch room and gem high with a
       `gemChunk`'s gems on screen. Room speed 30 makes 25 updates per second

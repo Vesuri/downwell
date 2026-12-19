@@ -306,6 +306,38 @@ census flags. Pass `DOWNWELL_ROUTE_TRACE=N`,
 directory to the same verifier, then copy the matching `Downwell.elf` to
 that directory for `amiga-trace-report.py`.
 
+#### All three worlds on one tape (A3)
+
+The Aquifer tapes replay worlds 1 and 2 on the way. Prepare them with
+`make test-world-three-ownership`, then build `FPSCOUNT=1 CENSUS=1
+CENSUS_PARTS=1 COLLISION_OWNER=0 STRIP=0`. Copy `amiga/out` to a private
+directory for `DOWNWELL_AMIGA_OUT` and restore the normal build. Then run
+`DOWNWELL_ROUTE_CENSUS=1 CENSUS_PARTS=1 tools/verify-world-three-native.sh
+world-three` (or `world-three-hard`).
+
+The replay writes `census-world-one`, `-two` and `-three` (`.bin`, `.log`
+and `census-parts-*.bin`) into its `amiga/.run`. They are dumped at 2-1
+entry, at the 3-1 handoff and at the end screen. Each dump holds the 16,384
+updates before it, which covers one world on these tapes. Run
+`tools/amiga-census-parity.py RUN/amiga/.run` to get each world's classes,
+levels, stage means and handoffs, plus A3's parity checks against world 1
+of the same tape. A replay takes about 10 minutes.
+
+To trace these tapes, use an `FPSCOUNT=1 TRACE_FRAMES=1` build and pass
+`DOWNWELL_ROUTE_TRACES=N[:F],...` with an absolute
+`DOWNWELL_ROUTE_TRACE_OUTPUT`. Each capture records F fields (default
+`DOWNWELL_ROUTE_TRACE_FIELDS`, 4) from the input sample of gameplay update
+N−1, so update N needs F of at least 1 plus its own length in fields.
+
+Input samples are not driven while a capture runs. A capture before the
+last therefore waits, for up to 60 updates, until the tape holds one input
+for F+2 ticks; otherwise it is skipped. The last capture is taken wherever
+the input stands, and ends the route. The bot tapes change input often, so
+look for held windows in `tmp/world-three-routes/*.inputs` first: a
+gameplay frame is the tape tick plus about 4–24. Report each capture with
+`--frames`. A scene handoff needs `--allow-stopped`, because the CPU stops
+while files load.
+
 `REFERENCE_ACTOR_FRAME_PREPARE=1` resolves the geometry and sprite parts of
 each actor through the individual DWAP lookups. The shipping path walks
 the sorted directory at cold bind and retains its frame table across a

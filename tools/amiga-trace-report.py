@@ -38,6 +38,12 @@ import subprocess
 import sys
 
 FIELD_CYCLES = 142102  # until main() reads the captures' clock
+# --allow-stopped: fields whose instructions account for less than the field
+# by more than 65,535 cycles are counted here instead of rejected. A stopped
+# CPU (Exec idle while a file loads in a scene handoff) or a debugger stop
+# executes nothing to trace; those cycles belong to no call stack.
+ALLOW_STOPPED = False
+STOPPED_CYCLES = [0, 0]  # cycles, fields
 IRQ_PC = 0x7fffffff
 # AmigaXDev's shared package resolves the installed toolchain under any python3.
 sys.path.insert(0, os.environ.get('AMIGA_PYLIB') or os.path.expanduser('~/.local/share/amiga/pylib'))
@@ -144,6 +150,10 @@ def field_cycle_carry(accounted, elapsed, first_cost, pending=0):
     """
     tolerance = max(100, elapsed // 1000)
     delta = accounted - elapsed
+    if ALLOW_STOPPED and pending <= tolerance and delta < -65535:
+        STOPPED_CYCLES[0] -= delta
+        STOPPED_CYCLES[1] += 1
+        return 0
     if pending > tolerance:
         if first_cost < pending or abs(delta - pending) > tolerance:
             raise ValueError('unreconciled instruction crossing a field boundary')
@@ -632,7 +642,12 @@ def main():
                         help='per-frame columns come from this depth below runDownwell')
     parser.add_argument('--causes', action='store_true',
                         help='also charge each stack to a cost owner (see CAUSES)')
+    parser.add_argument('--allow-stopped', action='store_true',
+                        help='count fields with far fewer traced cycles than elapsed '
+                             '(stopped CPU during a file read, debugger stop) instead of rejecting them')
     args = parser.parse_args()
+    global ALLOW_STOPPED
+    ALLOW_STOPPED = args.allow_stopped
 
     directory = args.trace_dir
     elf = os.path.join(directory, 'Downwell.elf')
@@ -752,6 +767,10 @@ def main():
     print(f'{len(traces)} capture(s), {total_fields} PAL fields; '
           f'{len(complete)} complete game frames; selected {len(chosen)} '
           f'{unit}(s), {selected:,} cycles = {ms(selected) / max(1, len(chosen)):.1f} ms/{unit}\n')
+    if STOPPED_CYCLES[1]:
+        print(f'Untraced: {STOPPED_CYCLES[0]:,} cycles ({ms(STOPPED_CYCLES[0]):.1f} ms) in '
+              f'{STOPPED_CYCLES[1]} field(s) of all captures read (stopped CPU or debugger stop), '
+              'outside every frame above.\n')
     print('## Captured partial frame slice' if args.partial_frame is not None else
           f'## Game frames (frame mark to next mark; ms = cycles / {FIELD_CYCLES} x 20)')
     print('| frame | ms | fields | largest parts below runDownwell (ms) |')

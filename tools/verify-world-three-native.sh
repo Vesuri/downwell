@@ -33,6 +33,9 @@ fi
 work=$(mktemp -d "$root/tmp/verify-$route.XXXXXX")
 mkdir "$work/amiga"
 cp "$root/amiga/"{env.sh,machine.sh,verify_startup.sh,verify_startup.gdb} "$work/amiga/"
+if [[ ${DOWNWELL_ROUTE_CENSUS:-0} == 1 ]]; then
+  cp "$root/amiga/census_dump.gdb" "$work/amiga/"
+fi
 ln -s "$out" "$work/amiga/out"
 echo "Native replay evidence in $work"
 unset VERIFY_SAVE

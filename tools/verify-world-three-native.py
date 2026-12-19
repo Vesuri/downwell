@@ -29,6 +29,30 @@ DETAIL = (
     'aquifer_.inkCount', 'enemyCount_',
 )
 RECORDS = ('$save->furthestReached', '$save->totalGems', '$save->bestRunGems', '$save->bestCombo')
+# DOWNWELL_ROUTE_CENSUS=1 (a CENSUS=1 FPSCOUNT build): read the per-update
+# work census at each world boundary, so one route measures all three worlds
+# on the same build: at 2-1 entry (world one), at the 3-1 handoff (world two)
+# and at the end screen (world three). Each dump needs fewer updates since
+# the previous one than the ring holds (16384 covers a world on the tapes).
+# The input stops halt the emulated machine, beam included, so they add no
+# work to the measured updates.
+CENSUS = os.environ.get('DOWNWELL_ROUTE_CENSUS') == '1'
+# DOWNWELL_ROUTE_TRACES=N[:F],M[:F],... (a TRACE_FRAMES build): record F
+# (default DOWNWELL_ROUTE_TRACE_FIELDS, 4) whole fields of every instruction
+# from the input sample of gameplay update N-1 into
+# DOWNWELL_ROUTE_TRACE_OUTPUT/trace-<N-1>.bin, for each listed update in
+# order. Input samples during a capture are not driven, so a capture is
+# taken in place only where the tape holds the same input for the next F+2
+# ticks (an update takes at least a field); the route then resumes at the
+# game's own tick. Otherwise
+# the capture moves to the first later update with such a window (at most
+# TRACE_SLIDE updates on) or is skipped. The last listed capture is taken at
+# its update whatever the input, and ends the route.
+TRACE_FIELDS = int(os.environ.get('DOWNWELL_ROUTE_TRACE_FIELDS', '4'))
+TRACES = sorted((int(frame), int(fields or TRACE_FIELDS)) for frame, _, fields in
+                (v.partition(':') for v in os.environ.get('DOWNWELL_ROUTE_TRACES', '').split(',') if v))
+TRACE_OUTPUT = os.environ.get('DOWNWELL_ROUTE_TRACE_OUTPUT', '')
+TRACE_SLIDE = 60
 
 
 def require(condition, message):
@@ -75,6 +99,8 @@ class Replay:
         self.prefix_count = 0
         self.entry_inventory = None
         self.retry = False
+        self.census = []
+        self.traced = False
 
     def command(self, command):
         reply = self.gdb.cmd(command, timeout=60)
@@ -107,6 +133,52 @@ class Replay:
                          'gDownwellGamePlaneResidentBytes', 'gDownwellBuilderPatternLoads',
                          'gDownwellGameArtLoads', 'gDownwellGamePlaneLoads',
                          'gDownwellBuilderPatternReleases', '$audio->slots_[0].bank', '$audio->slots_[1].bank')
+
+    def dump_census(self, world):
+        if not CENSUS or world in self.census:
+            return
+        self.census.append(world)
+        lines = [self.command('source census_dump.gdb').strip(), self.command(
+            'printf "CENSUS fields gameplay frames=%lu fields=%lu\\n", '
+            'gDownwellProfileFrames[3],gDownwellProfileFields[3]').strip()]
+        run = Path('.run')
+        (run / 'census.bin').rename(run / f'census-{world}.bin')
+        if os.environ.get('CENSUS_PARTS') == '1':
+            self.command(f'dump binary memory .run/census-parts-{world}.bin '
+                         '&gDownwellCensusParts[0] &gDownwellCensusParts[gDownwellCensusCapacity]')
+        (run / f'census-{world}.log').write_text('\n'.join(lines) + '\n')
+        print(f'CENSUS {world}', *lines, sep='\n', flush=True)
+
+    def trace(self, tick, packed):
+        # Returns True when the route should end after this sample.
+        if not TRACES:
+            return False
+        update = self.read('gDownwellProfileFrames[3]+1')[0]
+        target, fields = TRACES[0][0] - 1, TRACES[0][1]
+        if update < target:
+            return False
+        last = len(TRACES) == 1
+        held = all(t >= len(self.tape) or self.tape[t] == packed
+                   for t in range(tick + 1, tick + 3 + fields))
+        if not held and not last:
+            if update < target + TRACE_SLIDE:
+                return False
+            print(f'TRACE skipped wanted={target}: no held input by frame {update}', flush=True)
+            TRACES.pop(0)
+            return False
+        TRACES.pop(0)
+        out = Path(TRACE_OUTPUT) / f'trace-{update}.bin'
+        out.parent.mkdir(parents=True, exist_ok=True)
+        print(f'TRACE start frame={update} tick={tick} wanted={target} held={packed} '
+              f'{"in place" if held else "input differs"}', flush=True)
+        self.command('disable breakpoints')
+        native.profile(self.gdb, fields, out.resolve())
+        print(self.command('printf "TRACE end start=%lu frames_completed=%lu tick=%ld\\n", '
+                           f'{update}, gDownwellProfileFrames[3], $w->tick_').strip(), flush=True)
+        if last or not held:
+            return True
+        self.command('enable breakpoints')
+        return False
 
     def bank_sizes(self, *names):
         return [Path(f'out/Downwell.{name}').stat().st_size for name in names]
@@ -210,6 +282,7 @@ class Replay:
         require(banks[:3] == [0, 0, 0] and banks[3:6] == self.admissions[1][3:6] and
                 banks[6:] == [self.admissions[1][6] + 1, 0, 0], f'wrong Limbo banks {banks}')
         require(self.read(*RECORDS) == self.route['records'], 'wrong Limbo save records')
+        self.dump_census('world-three')
         self.screenshot('limbo')
         print('LIMBO', self.route['endpoint'], banks, self.route['records'], flush=True)
 
@@ -259,12 +332,21 @@ class Replay:
                 raise RuntimeError(stop + '\n' + self.command('bt'))
             if 'downwellWorldTwoComplete' in stop:
                 self.check_handoff()
+                self.dump_census('world-two')
                 continue
             require('AmigaInput::sample' in stop, f'unexpected native stop: {stop}')
-            scene, tick, area, level, hp, generated, pending, garden = self.read(
-                '$scene->scene_', 'tick_', 'run_.stage.area', 'run_.stage.level', 'health_',
-                'generationSucceeded_', '$w->run_.levelResultRequested&&!$w->run_.levelClearActive',
-                '(int)(($scene->menuX_+128)>>8)')
+            for _ in range(3):
+                # A corrupted debugger reply can still decode as numbers.
+                sample = self.read(
+                    '$scene->scene_', 'tick_', 'run_.stage.area', 'run_.stage.level', 'health_',
+                    'generationSucceeded_', '$w->run_.levelResultRequested&&!$w->run_.levelClearActive',
+                    '(int)(($scene->menuX_+128)>>8)')
+                scene, tick, area, level, hp, generated, pending, garden = sample
+                if 0 <= scene <= 3 and 0 <= tick < 1 << 20 and 0 <= area <= 4 and 0 <= level <= 4:
+                    break
+                print('Retrying implausible sample', sample, flush=True)
+            else:
+                raise RuntimeError(f'implausible input sample {sample}')
             if self.scene != scene:
                 self.scene, self.scene_frame = scene, 0
             self.scene_frame += 1
@@ -277,6 +359,8 @@ class Replay:
             else:
                 if self.stage != (area, level):
                     self.stage, self.stage_tick = (area, level), tick
+                if area == 2:
+                    self.dump_census('world-one')
                 require(generated, f'generation failed at {area}-{level} tick {tick}')
                 if self.retry and area == 1 and tick >= 46:
                     self.check_retry()
@@ -285,6 +369,11 @@ class Replay:
                     packed = 0
                 elif area < 3 and tick < self.entry:
                     require(hp > 0, f'prefix death at tick {tick}')
+                    if TRACES:
+                        self.input(self.tape[tick])
+                        if self.trace(tick, self.tape[tick]):
+                            self.traced = True
+                            break
                     if tick and tick % 64 == 0 and not pending and tick != self.stage_tick:
                         witness = [level] + self.read('player_.x_', 'player_.y_', 'health_', STATE[7],
                                                      'currencyAccount_.currency', 'run_.shops.noControl', 'shopSpeechLive_')
@@ -292,9 +381,16 @@ class Replay:
                         self.prefix_count += 1
                     packed = self.tape[tick]
                 elif area == 3 and tick < len(self.tape):
-                    self.check_aquifer(tick, level, pending)
-                    self.check_title(level)
+                    if not TRACES:
+                        self.check_aquifer(tick, level, pending)
+                        self.check_title(level)
                     packed = self.tape[tick]
+                    if TRACES:
+                        self.input(packed)
+                        if self.trace(tick, packed):
+                            self.traced = True
+                            break
+                        continue
                     if outcome == 'limbo' and tick == len(self.tape) - 1:
                         self.input(packed)
                         self.limbo()
@@ -313,10 +409,14 @@ class Replay:
             self.input(packed)
         else:
             raise RuntimeError('route exhausted its sample bound')
+        if self.traced:
+            print('TRACED', flush=True)
+            return
         require(self.clears == set(self.route.get('clear_ticks', [])), f'missing clear checks: {self.clears}')
         require(set(self.admissions) == ({1, 2, 3} if outcome == 'limbo' else {1}), 'missing Aquifer admissions')
         require(not self.entry or self.entry_inventory, 'missing Catacomb handoff')
         require(self.titles == set(self.admissions), f'missing Aquifer titles: {self.titles}')
+        require(not CENSUS or outcome != 'limbo' or len(self.census) == 3, f'missing census dumps: {self.census}')
         for first, last in self.route['focus']:
             require(all(tick in self.checked for tick in range(first, last + 1)),
                     f'incomplete focused sample window {first}–{last}')
