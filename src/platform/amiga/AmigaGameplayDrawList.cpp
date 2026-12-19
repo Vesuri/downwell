@@ -750,8 +750,13 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
         downwell::RunnerImageValue shotDepth;
         unsigned compactBoneEnd;port.compactBones(compactBoneEnd);
         bool bonesPending=compactBoneEnd!=0;
+        bool waterPending=water.present();
         if(!port.visitRoomActorsReadOnly([&](GameplayWorld::DrawActor kind,downwell::InstanceHandle key,downwell::RunnerImageValue depth){
             DW_PROFILE_SCOPE(profileActorPreparation);
+            if(waterPending&&downwell::RunnerSpatialSplit::less(depth,shotDepth)){
+                waterPending=false;
+                if(!drawWater())return false;
+            }
             if(bonesPending&&downwell::RunnerSpatialSplit::less(depth,shotDepth)){
                 bonesPending=false;
                 if(!drawCompactBones())return false;
@@ -870,9 +875,9 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
             }
             if(kind==GameplayWorld::DrawActor::bullet){
                 const auto* bullet=port.resolveBulletLifetime(key);
-                return bullet&&(!bullet->active||append(bullet->sprite,
+                return bullet&&(!bullet->active||(drawSplashBefore(bullet->lifetimeId)&&append(bullet->sprite,
                     bullet->drawFrame(),downwellPlayfieldX+80+bullet->x-port.cameraSteadyOffsetX(),
-                    playerStartY+bullet->y-port.cameraOffsetY(),0));
+                    playerStartY+bullet->y-port.cameraOffsetY(),0)));
             }
             if(kind==GameplayWorld::DrawActor::bone||kind==GameplayWorld::DrawActor::skeleton){
                 const bool skeleton=kind==GameplayWorld::DrawActor::skeleton;
@@ -1020,7 +1025,7 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
             failedSprite=failedFrame=0;
             return append(effect.spriteId,frame,downwellPlayfieldX+x-worldViewX,y-worldViewY,0);
         }))return false;
-        if((bonesPending&&!drawCompactBones())||!drawBlasts())ready=false;
+        if((waterPending&&!drawWater())||(bonesPending&&!drawCompactBones())||!drawBlasts())ready=false;
     } else {
         // Without a collision owner the world-1 room actors follow the
         // runner's layer order directly: bullets (depth 0), the foreground

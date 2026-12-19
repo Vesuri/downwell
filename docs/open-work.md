@@ -76,20 +76,6 @@ admitting each family.
 - **Restructuring** must preserve behaviour and pass the existing gates.
   Put native verifier code in the relevant `DownwellAmiga*Verify.inc` fragment.
 
-### A1. Gameplay and visuals
-
-10. **A1.10 Pin the routes.** Extend `world-two` and `world-two-hard` into
-    `world-three` and `world-three-hard`, retaining the earlier evidence with
-    the new 3-1 entry assertions. Produce pinned boot-to-Limbo input tapes and
-    cover a natural Aquifer death and Retry, shops, side rooms, enemy
-    encounters and upgrades carried underwater with focused tapes. Seed the
-    hard-mode unlock and option as in the Catacomb replay, then drive the run by input.
-    Compare host ownership paths for RNG, oxygen, player state, water contact,
-    spawns, collisions, draws and sound requests. Replay on a `START_AREA=1`,
-    `COLLISION_OWNER=0` Amiga build and use dense checks around the surface,
-    bubbles, drowning, clear and bank handoffs. Record seed, input hashes,
-    witness ticks, flags and target in the commit. [Natural route verification](natural-route-verification.md)
-
 ### A2. Sound effects
 
 Preserve sound request order and its RNG effects while implementing A1.

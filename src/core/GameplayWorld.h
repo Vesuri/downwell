@@ -1772,7 +1772,7 @@ public:
     bool advanceBoxRoomAlarm(downwell::InstanceHandle key,unsigned alarm);
     bool advanceCompactSceneryAlarm(unsigned alarm);
     unsigned orderedSceneryAlarmColumns()const{
-        return roomAlarmsOrderScenery_&&run_.stage.area==2&&
+        return roomAlarmsOrderScenery_&&(run_.stage.area==2||run_.stage.area==3)&&
             (scenery_.gemChunkEnd||scenery_.trapEnd||compactDebris_.size())?7u:0u;
     }
     void configureRoomAlarms(bool (*callback)(void*),void* context,bool orderScenery=false){

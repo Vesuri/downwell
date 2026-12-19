@@ -3320,6 +3320,10 @@ test-world-two-ownership: build/amiga-world-one-replay-test test-sound-routes ge
 	generate-amiga-game generated/downwell-area-two-patterns.dwbp
 	python3 tools/verify-world-two-host.py
 test: test-world-two-ownership
+.PHONY: test-world-three-ownership
+test-world-three-ownership: test-world-two-ownership generated/downwell-area-three-patterns.dwbp
+	python3 tools/verify-world-two-host.py --aquifer
+test: test-world-three-ownership
 # WR.5 host replay of the slice routes (see the source for its switches).
 WORLD_ONE_REPLAY_TEST_SOURCES := tests/platform/amiga/AmigaWorldOneReplayTest.cpp $(filter-out tests/platform/amiga/AmigaSceneRuntimeTest.cpp,$(AMIGA_SCENE_TEST_SOURCES)) src/platform/amiga/AmigaGameplayDrawList.cpp src/platform/amiga/AmigaRenderer.c
 build/amiga-world-one-replay-test: $(WORLD_ONE_REPLAY_TEST_SOURCES) tests/platform/amiga/AmigaSceneRuntimeTest.cpp $(HOST_CHECK_HEADERS) generated/downwell-area-titles.h

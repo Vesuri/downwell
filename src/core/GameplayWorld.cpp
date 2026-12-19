@@ -1716,9 +1716,9 @@ void GameplayWorld::advanceEnemyAlarms()
     if(roomAlarms_){
         const bool sceneryOrdered=orderedSceneryAlarmColumns()!=0;
         if(!roomAlarms_(roomAlarmsContext_)){run_.effectsSucceeded=false;return;}
-        // Compact time effects and corpses draw no RNG. In the catacombs
-        // the room walk interleaves scenery by index: gemChunk draws RNG
-        // before the next column's skeleton and flier events.
+        // Compact time effects and corpses draw no RNG. In the Catacombs
+        // and Aquifer, gemChunk can consume RNG before the next column's
+        // enemy alarms. The room walk interleaves scenery by index.
         if(timeStop_.changes.size()||timeStop_.shards.size()){
             const auto changePhase=timeStop_.changes.beginPhase();
             const auto shardPhase=timeStop_.shards.beginPhase();

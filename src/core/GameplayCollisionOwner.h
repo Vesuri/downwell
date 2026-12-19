@@ -3131,7 +3131,7 @@ public:
     }
     static bool hasCompactEnemyEndStep(int object){
         return hasSimpleOutOfViewEndStep(object)||object==114||object==115||object==118||object==173||
-            object==121||object==123||object==124;
+            object==121||object==123||object==124||(object>=128&&object<=131);
     }
     // Production handoff for the currently owned End Step actors. Keep its
     // actor capture off the Amiga task stack. Reference boxes borrow the idle

@@ -1,4 +1,4 @@
-# Natural cavern route verification
+# Natural route verification
 
 ## Full startup scene gate
 
@@ -103,3 +103,49 @@ The hard replay seeds only the hard-mode unlock and option in its save.
 The launcher prints its private evidence directory with the debugger log
 and the final screenshot. `DOWNWELL_AMIGA_OUT` selects the build to replay
 and `DEBUG_PORT` selects a free localhost port.
+
+## Aquifer routes
+
+`make test-world-three-ownership` runs the Catacomb gate and extends its
+pinned normal and hard inputs through the three Aquifer clears to Limbo.
+Both full routes start with WELL seed 2 and retain the 0.5 prefix inputs and
+witnesses. The focused Timeout route branches during 2-3 to earn the upgrade
+through the clear. The normal shop and drowning tapes also use the pinned
+prefix. The hard reward-room tape starts directly at generated 3-1 with seed
+2. The [route manifest](../tests/data/world-three/routes.json) pins input
+hashes, entry, clear and end checkpoints, and the Aquifer witness stream.
+
+The paired host gate compares every input tick's player, oxygen, water,
+spawn and collision state including all 16 WELL words and the index. It
+compares the draw lists and sound requests, including voices that have no
+resident Paula sample. The shop tape buys a heart and checks the keeper's
+oxygen refill and return to the shaft. The reward tape crosses the side room,
+takes the gun module and returns. The hard full tape exercises the carried
+machine gun and Laser Sight. The Timeout tape checks the creation of its
+underwater field and the first stopped update.
+
+After preparing the host witnesses, run these commands from the repository
+root. The native drivers start in the menus and send joystick events. For
+the two hard routes the launcher seeds the hard unlock and option in a
+private save.
+
+```sh
+. amiga/env.sh
+make -C amiga -j4 START_AREA=1 COLLISION_OWNER=0 STRIP=1
+tools/verify-world-three-native.sh world-three
+tools/verify-world-three-native.sh world-three-hard
+tools/verify-world-three-native.sh aquifer-drown
+tools/verify-world-three-native.sh aquifer-shop
+tools/verify-world-three-native.sh aquifer-timeout
+make -C amiga -j4 START_AREA=3 COLLISION_OWNER=0 STRIP=0
+tools/verify-world-three-native.sh aquifer-reward
+```
+
+The default target is PAL A1200 with 2 MB Chip and 4 MB Fast. The driver
+checks the 3-1 handoff, level titles and Aquifer bank residency. It samples
+every eighth gameplay tick and densely around water contact, refills,
+damage, room entry and clears. Both full tapes check the bank release and
+saved records at Limbo. After normal drowning, the driver uses the Results
+menu to Retry and checks the clean 1-1 state and reopened cavern banks. The
+launcher prints the private directory containing its debugger log and
+screenshots. `DOWNWELL_AMIGA_OUT` can select a previously built copy.

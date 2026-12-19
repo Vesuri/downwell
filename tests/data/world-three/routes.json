@@ -1,0 +1,252 @@
+{
+  "world-three": {
+    "prefix": "world-two",
+    "prefix_ticks": 18340,
+    "entry_tick": 18340,
+    "hard": false,
+    "outcome": "limbo",
+    "input_sha256": "b90fbe1bea70b02cd19e733733b292799d4807ff8d2631f09f82543d99f1ef6a",
+    "aquifer_sha256": "504d7dd3df72e50040c373b3a9e3cc74ec29c0b7df5492462b91b478539357e2",
+    "handoff": [
+      18340,
+      2,
+      447042,
+      1314,
+      6,
+      0
+    ],
+    "endpoint": [
+      4,
+      1,
+      27000,
+      1,
+      525177,
+      1550,
+      9,
+      0
+    ],
+    "clear_ticks": [
+      20975,
+      23914,
+      26789
+    ],
+    "focus": [
+      [
+        19143,
+        19151
+      ],
+      [
+        25313,
+        25320
+      ],
+      [
+        22825,
+        22837
+      ]
+    ],
+    "records": [
+      41,
+      1850,
+      1850,
+      19
+    ]
+  },
+  "world-three-hard": {
+    "prefix": "world-two-hard",
+    "prefix_ticks": 16758,
+    "entry_tick": 16758,
+    "hard": true,
+    "outcome": "limbo",
+    "input_sha256": "b181e9f12d4a17359610d33d615f4de935d5a4123c60519ce852e040889029cc",
+    "aquifer_sha256": "df7fd6771f972c248709bae0373f72e165ec007684853f0d65562ee72aac507c",
+    "handoff": [
+      16758,
+      1,
+      366566,
+      960,
+      6,
+      1
+    ],
+    "endpoint": [
+      4,
+      1,
+      23034,
+      1,
+      450024,
+      1318,
+      9,
+      1
+    ],
+    "clear_ticks": [
+      18866,
+      20665,
+      22823
+    ],
+    "focus": [
+      [
+        17140,
+        17170
+      ],
+      [
+        22299,
+        22338
+      ]
+    ],
+    "records": [
+      141,
+      1918,
+      1918,
+      20
+    ]
+  },
+  "aquifer-drown": {
+    "prefix": "world-two",
+    "prefix_ticks": 18340,
+    "entry_tick": 18340,
+    "hard": false,
+    "outcome": "retry",
+    "input_sha256": "192df297d6d9ec919922755834636f68e5f5d1a1d4eb16c5bf067b5df42b6c5e",
+    "aquifer_sha256": "598fbcf46662e45074529741a3f521684143fc4d7ad8984fa41ef9a6fd453bc4",
+    "handoff": [
+      18340,
+      2,
+      447042,
+      1314,
+      6,
+      0
+    ],
+    "endpoint": [
+      3,
+      1,
+      20004,
+      0,
+      451317,
+      1314,
+      6,
+      0
+    ],
+    "focus": [
+      [
+        19980,
+        20003
+      ]
+    ],
+    "records": [
+      31,
+      1614,
+      1614,
+      19
+    ]
+  },
+  "aquifer-shop": {
+    "prefix": "world-two",
+    "prefix_ticks": 18340,
+    "entry_tick": 18340,
+    "hard": false,
+    "outcome": "sample",
+    "input_sha256": "b51701976268184bf68a7118c4a1bd1920f06049c2d5cced3d2a8d7cca3139ec",
+    "aquifer_sha256": "b25dd3039ab6dc2e5f4fb98cffc934b10235cda5cf40fb84e8719b265e776b04",
+    "handoff": [
+      18340,
+      2,
+      447042,
+      1314,
+      6,
+      0
+    ],
+    "endpoint": [
+      3,
+      1,
+      19219,
+      3,
+      452634,
+      684,
+      6,
+      0
+    ],
+    "focus": [
+      [
+        18760,
+        18836
+      ],
+      [
+        18878,
+        18886
+      ],
+      [
+        18958,
+        18987
+      ],
+      [
+        19076,
+        19094
+      ]
+    ]
+  },
+  "aquifer-reward": {
+    "prefix": null,
+    "prefix_ticks": 0,
+    "entry_tick": 0,
+    "hard": true,
+    "outcome": "sample",
+    "input_sha256": "3231f5fff6a3c6d73ce128c76cce1c1a20204a298c4c5d99668df080a1028032",
+    "aquifer_sha256": "a3775473a4d16ac350326c2f560a93bffceca0ff026cee8e697703dc5949e08f",
+    "endpoint": [
+      3,
+      1,
+      1837,
+      2,
+      21875,
+      10,
+      0,
+      1
+    ],
+    "focus": [
+      [
+        1635,
+        1660
+      ],
+      [
+        1688,
+        1699
+      ],
+      [
+        1819,
+        1836
+      ]
+    ]
+  },
+  "aquifer-timeout": {
+    "prefix": "world-two",
+    "prefix_ticks": 17970,
+    "entry_tick": 18343,
+    "hard": false,
+    "outcome": "sample",
+    "input_sha256": "d6d3570e67627ee6a26866b36fe2e7640f3c6d0635f9b19e706b091d5de83128",
+    "aquifer_sha256": "538dbca13619c5b24c624543d920918e5f926afdc423d956ba50a8617e0c7b33",
+    "handoff": [
+      18343,
+      2,
+      447054,
+      1314,
+      6,
+      0
+    ],
+    "endpoint": [
+      3,
+      1,
+      19268,
+      0,
+      451914,
+      1328,
+      6,
+      0
+    ],
+    "focus": [
+      [
+        19162,
+        19192
+      ]
+    ]
+  }
+}

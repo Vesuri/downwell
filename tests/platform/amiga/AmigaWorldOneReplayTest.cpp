@@ -1,7 +1,7 @@
 #include <type_traits>
 // Host replay of the recorded slice routes (.inputs and .states, and an
-// .end record for catacomb routes).
-//   build/amiga-world-one-replay-test <rooms> <objects> <patterns> <route base> [catacomb patterns]
+// .end record for later areas). Aquifer routes also produce .aquifer witnesses.
+//   build/amiga-world-one-replay-test <rooms> <objects> <patterns> <route base> [catacomb patterns [aquifer patterns]]
 // replays the tape through the shipping world and checks every recorded
 // witness, in seconds rather than an emulator run.
 //   DOWNWELL_REPLAY_RECORD=1   write witnesses from the replay
@@ -28,10 +28,13 @@ int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD){return 0;}
 int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD){return 0;}
 
 static void replaySlice(const char* roomPath, const char* objectPath, const char* patternPath,
-                        const std::string& base, const char* catacombPath) {
+                        const std::string& base, const char* catacombPath, const char* aquiferPath) {
     const bool worldTwo=catacombPath!=nullptr;
+    const bool worldThree=aquiferPath!=nullptr;
+    const bool aquiferStart=worldThree&&std::getenv("DOWNWELL_REPLAY_AQUIFER_START");
     auto rb=readFile(roomPath),ob=readFile(objectPath),pb=readFile(patternPath);
     auto catacombPatterns=worldTwo?readFile(catacombPath):std::vector<std::uint8_t>{};
+    auto aquiferPatterns=worldThree?readFile(aquiferPath):std::vector<std::uint8_t>{};
     downwell::RoomPack rooms(rb.data(),rb.size());
     downwell::ObjectPack objects(ob.data(),ob.size());
     downwell::BuilderPatternPack patterns(pb.data(),pb.size());
@@ -73,7 +76,10 @@ static void replaySlice(const char* roomPath, const char* objectPath, const char
         require(session->start(),"replay encounter session");
     }
     LiveSceneWorld live(patterns,objects);
-    live.bind(game,rooms,room);
+    if(aquiferStart){
+        require(game.restartFromResults(downwell::DeathMenuSequence::Action::Retry,2,1201-176)
+            !=downwell::ResultsDestination::none&&game.startRunAtArea(3),"direct Aquifer entry");
+    }else live.bind(game,rooms,room);
     if(std::getenv("DOWNWELL_SLICE_HARD")){
         require(game.beginRun(0,true),"hard-mode replay begins the run");
         live.builder.applyRunStyle(0,true);
@@ -98,6 +104,17 @@ static void replaySlice(const char* roomPath, const char* objectPath, const char
     if(const char* path=std::getenv("DOWNWELL_REPLAY_DRAWS"))draws.reset(new std::ofstream(path));
     static AmigaGameplayDrawList list;
     static downwell::EffectMaskAssets effects;require(effects.bind(art.data(),art.size()),"replay effect assets");
+    auto loadArea=[&](const std::vector<std::uint8_t>& data,const char* artPath){
+        patterns=downwell::BuilderPatternPack(data.data(),data.size());
+        require(patterns.valid(),"replay area patterns");
+        art=readFile(artPath);
+        require(frames.prepare(art.data(),art.data()+art.size())&&effects.bind(art.data(),art.size()),
+            "replay area actor frames and effects");
+    };
+    if(aquiferStart){
+        loadArea(aquiferPatterns,"generated/amiga-aquifer.dwap");
+        live.bind(game,rooms,room,true);
+    }
     const bool promotionCheck=std::getenv("DOWNWELL_REPLAY_PROMOTION")!=nullptr;
     static AmigaGameplayDrawList promotion;
     static downwell::CurrencySmokeComposition allGems,partitioned;
@@ -221,8 +238,66 @@ static void replaySlice(const char* roomPath, const char* objectPath, const char
         require(bool(in),"open replay witnesses");
         std::string line;while(std::getline(in,line))witnesses.push_back(line);
     }
-    std::size_t t=0,w=0;
+    std::size_t t=0,w=0,aquiferWitnesses=0;
+    std::ofstream aquifer;
+    if(worldThree){
+        aquifer.open(base+".aquifer");
+        require(bool(aquifer),"open Aquifer witness output");
+    }
+    auto endpoint=[&]{
+        std::ostringstream state;
+        state<<game.runStage().area<<' '<<game.runStage().level<<' '<<game.tick()<<' '
+            <<game.health()<<' '<<game.randomDrawCount()<<' '<<game.currency()<<' '
+            <<game.upgrades().count<<' '<<game.hardMode();
+        return state.str();
+    };
+    auto checkAquifer=[&]{
+        const auto& p=game.player();
+        const auto& water=game.aquiferWater();
+        const auto& scenery=game.aquiferScenery();
+        const auto& oxygen=game.oxygenHud();
+        // Explicit fields avoid padding or owner-specific lifetime keys.
+        downwell::StateDigest rng,contacts,terrain;
+        rng.addU32(game.randomState().stateIndex());
+        for(unsigned word=0;word<16;++word)rng.addU32(game.randomState().stateWord(word));
+        for(unsigned i=0;i<game.enemyCount();++i){
+            const auto& enemy=game.enemyAt(i);
+            contacts.addI32(enemy.objectId);contacts.addI32(enemy.x);contacts.addI32(enemy.y);
+            contacts.addI32(enemy.health);contacts.addBool(enemy.active);contacts.addBool(enemy.awake);
+        }
+        for(unsigned i=0;i<game.bulletSlotEnd();++i){
+            const auto& bullet=game.bulletAt(i);
+            if(!bullet.active)continue;
+            contacts.addI32(bullet.x);contacts.addI32(bullet.y);contacts.addI32(bullet.damage);
+            contacts.addBool(bullet.wallMet);contacts.addU32(bullet.laserHitCount);
+        }
+        // Registered End Step can drop platforms behind the camera while
+        // the compact index retains them. Check the collision geometry
+        // in the view and in reach of a shot on either side of it.
+        const int top=34+game.cameraOffsetY();
+        require(live.terrainLifetimes->visit([&](const auto& id,bool active,bool destroyed){
+            if(id.y<top-96||id.y>top+384)return true;
+            terrain.addI32(id.object);terrain.addI32(id.x);terrain.addI32(id.y);
+            terrain.addI32(id.creationCode);terrain.addBool(active);terrain.addBool(destroyed);
+            return true;
+        }),"replay terrain geometry and collision membership");
+        aquifer<<game.tick()<<' '<<game.runStage().area<<' '<<game.runStage().level
+            <<' '<<p.offsetXFixed()<<' '<<p.offsetYFixed()<<' '<<game.health()<<' '<<game.oxygen().v
+            <<' '<<p.inWater()<<' '<<game.randomDrawCount()<<' '<<game.currency()
+            <<' '<<game.upgrades().count<<' '<<game.gunType()<<' '<<game.timeStopped()
+            <<' '<<game.levelClearActive()<<' '<<game.dead()
+            <<' '<<water.present()<<' '<<water.surface()<<' '<<water.splashCount()
+            <<' '<<oxygen.ringSprite<<' '<<oxygen.readoutVisible
+            <<' '<<game.cameraSideLocked()<<' '<<game.shops().noControl
+            <<' '<<unsigned(game.upgrades().levels[17])<<' '<<game.timeFields().size()
+            <<' '<<p.shots()<<' '<<unsigned(game.upgrades().levels[12])
+            <<' '<<scenery.bubbleCount<<' '<<scenery.clamCount<<' '<<scenery.inkCount
+            <<' '<<game.enemyCount()<<' '<<terrain.value()
+            <<' '<<rng.value()<<' '<<contacts.value()<<'\n';
+        ++aquiferWitnesses;
+    };
     auto check=[&]{
+        if(worldThree&&game.runStage().area==3){checkAquifer();return;}
         std::ostringstream state;
         state<<game.tick()<<' '<<game.runStage().level<<' '<<game.player().offsetXFixed()<<' '<<game.player().offsetYFixed()
             <<' '<<game.health()<<' '<<game.randomDrawCount()<<' '<<game.currency()
@@ -268,8 +343,8 @@ static void replaySlice(const char* roomPath, const char* objectPath, const char
             "the entry wipe falls 16 per Step");
     };
     entryBorn();
-    const unsigned roomsToReplay=worldTwo?6:3;
-    for(unsigned roomIndex=1;roomIndex<=roomsToReplay&&t<tape.size();++roomIndex){
+    const unsigned roomsToReplay=worldThree?9:worldTwo?6:3;
+    for(unsigned roomIndex=aquiferStart?7:1;roomIndex<=roomsToReplay&&t<tape.size();++roomIndex){
         while(t<tape.size()&&!game.levelResultRequested()&&!game.dead()){
             check();
             const auto packed=std::uint8_t(tape[t++]);
@@ -278,14 +353,19 @@ static void replaySlice(const char* roomPath, const char* objectPath, const char
             require(game.effectsSucceeded()&&game.generationSucceeded(),"replay gameplay step");
         }
         if(game.dead()){
-            if(worldTwo)require(game.runStage().area==2,"world-two death occurs in the catacombs");
-            while(t<tape.size()){const auto packed=std::uint8_t(tape[t++]);frameStep([&]{game.step(packed);});}
+            if(worldTwo)require(game.runStage().area==(worldThree?3:2),"replay death occurs in its final area");
+            while(t<tape.size()){
+                if(worldThree)checkAquifer();
+                const auto packed=std::uint8_t(tape[t++]);
+                frameStep([&]{game.step(packed);});
+            }
             break;
         }
         if(worldTwo&&t==tape.size()&&!game.levelResultRequested()){
-            require(game.runStage().area==2,"world-two route reaches the catacombs");
+            require(game.runStage().area==(worldThree?3:2),"replay reaches its final area");
             break;
         }
+        if(worldThree&&roomIndex>=7)std::cout<<"AQUIFER CLEAR "<<game.tick()<<'\n';
         bool heart=false;require(game.enterLevelClear(0,heart),"replay Result Create");
         // AmigaUpgradeScene: left/right press edges against the previous
         // frame's input, the last gameplay frame's included.
@@ -293,20 +373,26 @@ static void replaySlice(const char* roomPath, const char* objectPath, const char
         while(t<tape.size()&&!game.nextLevelRequested()){
             check();
             const auto input=downwell::unpackReplayInput(std::uint8_t(tape[t++]));
-            const bool left=input.left&&!previous.left,right=input.right&&!previous.right;previous=input;
-            bool fire=input.fire;
+            const bool left=input.left&&!previous.left,right=input.right&&!previous.right;
+            bool fire=input.fire&&(roomIndex<=6||!previous.fire);
+            previous=input;
             frameStep([&]{require(game.stepLevelClear(fire,left,right,heart,[](auto,unsigned){}),"replay Result Step");});
         }
         if(roomIndex<roomsToReplay&&game.nextLevelRequested()){
+            if(worldThree&&roomIndex==6){
+                // Observe the same boundary as the 0.5 gate before admitting 3-1.
+                const auto& stage=game.runStage();
+                require(stage.area==2&&stage.level==3,"replay Catacomb handoff");
+                std::cout<<"AQUIFER HANDOFF "<<game.tick()<<' '<<game.health()<<' '
+                    <<game.randomDrawCount()<<' '<<game.currency()<<' '<<game.upgrades().count
+                    <<' '<<game.hardMode()<<'\n';
+            }
             if(!worldTwo){previous={};previous.fire=true;}
             require(game.prepareNextLevel(previous,300),"replay next level");
             if(worldTwo&&roomIndex==3){
-                patterns=downwell::BuilderPatternPack(catacombPatterns.data(),catacombPatterns.size());
-                require(patterns.valid(),"replay catacomb patterns");
-                art=readFile("generated/amiga-catacomb.dwap");
-                require(frames.prepare(art.data(),art.data()+art.size())&&
-                    effects.bind(art.data(),art.size()),"replay catacomb actor frames");
+                loadArea(catacombPatterns,"generated/amiga-catacomb.dwap");
             }
+            if(worldThree&&roomIndex==6)loadArea(aquiferPatterns,"generated/amiga-aquifer.dwap");
             live.bind(game,rooms,room,true);
             entryBorn();
             if(worldTwo&&roomIndex==3){
@@ -318,22 +404,23 @@ static void replaySlice(const char* roomPath, const char* objectPath, const char
             if(worldTwo)std::cout<<"ARRIVAL "<<game.runStage().area<<' '<<game.runStage().level
                 <<' '<<game.tick()<<' '<<game.health()<<' '<<game.randomDrawCount()<<' '<<game.upgrades().count<<'\n';
         }else if(worldTwo&&roomIndex==roomsToReplay&&game.nextLevelRequested()){
-            require(game.stopBeforeNextArea(),"replay aquifer handoff");
+            require(game.stopBeforeNextArea(),"replay slice handoff");
+            if(worldThree){
+                require(!game.aquiferWater().present()&&!game.enemyCount()&&!game.player().inWater()
+                    &&!game.oxygenHud().readoutVisible,"Aquifer room retires at Limbo");
+                game.recordRunEnd();
+            }
         }
     }
     if(worldTwo){
-        std::ostringstream endpoint;
-        endpoint<<game.runStage().area<<' '<<game.runStage().level<<' '<<game.tick()<<' '
-            <<game.health()<<' '<<game.randomDrawCount()<<' '<<game.currency()<<' '
-            <<game.upgrades().count<<' '<<game.hardMode();
         if(record){
             std::ofstream end(base+".end");
-            end<<endpoint.str()<<'\n';
-            require(bool(end),"write world-two endpoint");
+            end<<endpoint()<<'\n';
+            require(bool(end),"write replay endpoint");
         }else{
             std::ifstream end(base+".end");
             std::string expected;
-            require(bool(std::getline(end,expected))&&expected==endpoint.str(),"world-two endpoint matches");
+            require(bool(std::getline(end,expected))&&expected==endpoint(),"replay endpoint matches");
         }
     }
     if(sounds){
@@ -344,23 +431,27 @@ static void replaySlice(const char* roomPath, const char* objectPath, const char
                 std::cerr<<reason<<'\n';
                 std::exit(1);
             }
-            require(!sounds->dropped(),"replay sound request ring has no drops");
         }
+        require(!sounds->dropped(),"replay sound request ring has no drops");
     }
     if(promotionCheck){
         std::cout<<"PROMOTION "<<promotionFrames<<" exact frames ("<<partialFrames<<" over retained raster currency); "
             <<titleFrames<<" title frames skipped"<<std::endl;
     }
-    std::cout<<"REPLAY "<<(owned?"owned":"unowned")<<" matched "<<w<<" witnesses over "<<t<<" of "<<tape.size()
+    std::cout<<"REPLAY "<<(owned?"owned":"unowned")<<" matched "<<w+aquiferWitnesses<<" witnesses over "<<t<<" of "<<tape.size()
         <<" inputs; tick="<<game.tick()<<" area="<<game.runStage().area<<" level="<<game.runStage().level
         <<" hp="<<game.health()<<" draws="<<game.randomDrawCount()
         <<" terrain-peak="<<nativeTerrainPeak<<" run-peak="<<nativeRunPeak<<" enemy-peak="<<enemyPeak<<" bullet-peak="<<bulletPeak<<" breakable-peak="<<breakablePeak<<" gem-peak="<<gemPeak<<std::endl;
-    require((record?bool(recorded):w==witnesses.size())&&t==tape.size(),"replay consumes the whole route");
+    require((record?bool(recorded):w==witnesses.size())
+        &&(!worldThree||(bool(aquifer)&&w+aquiferWitnesses==t))&&t==tape.size(),"replay consumes the whole route");
 }
 
 
 int main(int argc, char** argv) {
-    if(argc!=5&&argc!=6){std::fprintf(stderr,"usage: %s rooms objects patterns route-base [catacomb-patterns]\n",argv[0]);return 2;}
-    replaySlice(argv[1],argv[2],argv[3],argv[4],argc==6?argv[5]:nullptr);
+    if(argc<5||argc>7){
+        std::fprintf(stderr,"usage: %s rooms objects patterns route-base [catacomb-patterns [aquifer-patterns]]\n",argv[0]);
+        return 2;
+    }
+    replaySlice(argv[1],argv[2],argv[3],argv[4],argc>=6?argv[5]:nullptr,argc==7?argv[6]:nullptr);
     return 0;
 }
