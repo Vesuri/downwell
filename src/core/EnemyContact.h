@@ -51,6 +51,11 @@ constexpr ContactBounds contactSpriteBoundsReference(int sprite) {
         case 472: return {4, 8, -2, 2};
         case 473: return {4, 9, -3, 3};
         case 526: return {-5, 6, -13, -1};
+        case 539: return {-11, 11, -4, 9};
+        case 541: return {-13, 13, -7, 8};
+        case 543: return {-13, 13, -7, 9};
+        case 545: return {-13, 12, -6, 9};
+        case 547: return {-7, 7, -4, 8};
         case 550: return {-6, 6, -1, 8};
         case 568: return {-6, 6, -5, 7};
         case 569: return {-9, 10, -7, 9};
@@ -66,6 +71,9 @@ constexpr ContactBounds contactSpriteBoundsReference(int sprite) {
         case 638: return {-10, 10, -1, 8};
         case 702: return {-8, 8, -10, 7};
         case 710: return {-2, 2, -2, 2};
+        case 722: return {-5, 5, -5, 5};
+        case 723: return {-1, 1, -3, -1};
+        case 724: return {-2, 2, -2, 2};
         default: return {0, 0, 0, 0};
     }
 }
@@ -73,9 +81,9 @@ namespace detail {
 // A sprite's byte entry index, then each record's edges (all within a
 // signed byte): one indexed load instead of a search of the cases per call.
 struct ContactSpriteTable {
-    static constexpr int sprites = 712;
+    static constexpr int sprites = 725;
     unsigned char entry[sprites];
-    signed char edges[60][4];
+    signed char edges[72][4];
 };
 constexpr ContactSpriteTable makeContactSpriteTable() {
     ContactSpriteTable table{};

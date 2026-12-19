@@ -873,9 +873,12 @@ struct RunSession {
     }
     struct PlayerFloor { int operator()()const{return 2;} };
     struct NoRocketJump { bool operator()(PlayerMotion&)const{return true;} };
-    template<class Floor=PlayerFloor,class Rocket=NoRocketJump>
+    struct NoWaterJump {
+        bool operator()(PlayerMotion&,GameMakerRandom& random)const{random.advance(10);return true;}
+    };
+    template<class Floor=PlayerFloor,class Rocket=NoRocketJump,class WaterJump=NoWaterJump>
     bool playPlayerSounds(PlayerMotion& player,GameMakerRandom& random,bool dead,Floor floor={},bool fullStepGain=false,
-                          Rocket rocket={}){
+                          Rocket rocket={},WaterJump waterJump={}){
         using Event=PlayerMotion::SoundEvent;
         // initSfxFs / initSfxJl: global.sfxFs[i] and global.sfxJl[i].
         static const std::uint8_t steps[5][5]={{3,48,49,50},{3,63,64,65},{4,51,52,53,54},{4,55,56,57,58},{4,59,60,61,62}};
@@ -888,7 +891,7 @@ struct RunSession {
                 break;
             case Event::waterJump:
                 soundPlayOL(313+random.chooseIndexSmall(2),80,false,true,"waterThings");
-                random.advance(10); // two airBubbleMicro Creates, whose lives belong to A1.4
+                if(!waterJump(player,random))return effectsSucceeded=false;
                 break;
             case Event::land:
                 soundLand(random,material(),dead);

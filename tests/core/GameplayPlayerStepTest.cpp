@@ -1,6 +1,7 @@
 #include "core/GameplayPlayerStep.h"
 #include "core/AquiferWater.h"
 #include "core/AquiferOxygen.h"
+#include "core/AquiferScenery.h"
 #include <cstdlib>
 #include <iostream>
 #include <fstream>
@@ -27,6 +28,46 @@ struct Fixture {
 }
 
 int main() {
+    {
+        using Q=downwell::Fixed16;
+        downwell::AquiferWater water;
+        water.create(176);
+        downwell::GameMakerRandom random{13};
+        downwell::AquiferBubble bubble;
+        bubble.xx=Q::fromInteger(240).v;
+        bubble.yy=Q::fromInteger(190).v+32768;
+        bubble.publish();
+        bubble.drawMotion(random,false);
+        bubble.drawAnimation(random);
+        const auto decoded=downwell::AquiferBubble::fromBuilder(bubble.builderCommand());
+        require(decoded.yy==bubble.yy&&decoded.vx==bubble.vx&&decoded.rise==bubble.rise&&decoded.phase==bubble.phase,
+                "builder retains the microbubble's fractional position, motion and image");
+        require(random.drawCount()==5&&!bubble.obtainable(),"microbubble consumes five Create draws and gives no air");
+        const auto noWall=[](int,std::int32_t,std::int32_t,bool& hit){hit=false;return true;};
+        const auto oldY=bubble.yy;
+        require(bubble.step(false,true,water,170,noWall)&&bubble.yy<oldY&&bubble.live,"wet microbubble rises");
+        require(bubble.step(false,true,water,200,noWall)&&!bubble.live,"microbubble retires above view");
+        bubble.drawMotion(random,true);
+        bubble.drawAnimation(random);
+        bubble.live=true;
+        auto hard=bubble;
+        require(!bubble.obtainable(),"small bubble has a collection delay");
+        bubble.age=10;
+        require(bubble.obtainable(),"small bubble becomes collectible at alarm 1");
+        const auto start=bubble.yy;
+        require(bubble.step(false,false,water,170,noWall)&&bubble.yy==start&&!bubble.animate,
+                "small bubble holds in stopped time");
+        require(bubble.step(false,true,water,170,noWall)&&hard.step(true,true,water,170,noWall)&&
+                bubble.yy==start-bubble.rise&&hard.yy==start-hard.rise/3,"hard small bubble rises one third as fast");
+        bubble.xx=Q::fromInteger(240).v;
+        bubble.yy=Q::fromInteger(190).v;
+        require(bubble.reaches({252,256,189,193},Q::fromInteger(100))&&
+                !bubble.reaches({252,256,189,193},Q::fromInteger(20)),"collection radius scales with oxygen");
+        require(bubble.reaches({248,252,190,193},Q::fromInteger(0)),"collection radius floors at eight");
+        bubble.yy=Q::fromInteger(150).v;
+        bubble.publish();
+        require(bubble.step(false,true,water,140,noWall)&&!bubble.live,"small bubble retires outside water");
+    }
     for (bool hard : {false,true}) {
         using Air = downwell::AquiferOxygen;
         using Q = downwell::Fixed16;

@@ -1,4 +1,5 @@
 #include "AreaOneBuilder.h"
+#include "AquiferScenery.h"
 #include "core/GunTable.h"
 #include "BuilderRewardChoice.h"
 #include "CavernEnemyChoice.h"
@@ -229,14 +230,16 @@ bool AreaOneBuilder::emitObject(std::int32_t objectId, int x, int y,
     case 82:
         command.setTimeFieldRadiusWord(random.nextU32());
         break;
-    case 297:
-        // catacombThings Create: image_index = irandom(image_number - 1) of
-        // sprCatacombThings' five frames.
+    case 297: case 298:
+        // catacombThings and coralSpike each choose one of five frames.
         command.imageSpeed = 0.0F;
         command.integerImageIndex = random.irandomSmall(4);
 #ifndef DOWNWELL_FREESTANDING
         command.imageIndex = static_cast<float>(command.integerImageIndex);
 #endif
+        break;
+    case 288:
+        command.auxiliaryState=random.irandomSmall(3); // Clam's tankType.
         break;
     case 293: {
         command.imageSpeed = 0.0F;
@@ -497,27 +500,24 @@ bool AreaOneBuilder::emitLiteralText(const std::uint8_t* text, std::uint32_t len
     const bool ok = traversal.run(text, length, extraRows,
         [&](char symbol, int x, int y) {
             if (area_ == 3) {
-                // The later owners are admitted in A1.4 and A1.5.
-                // Preserve the synchronous Create draws at each birth.
                 switch (symbol) {
-                case 'A': // coralSpike chooses its initial frame.
-                    random.irandomSmall(4); // sprCoral has five frames.
-                    ++deferredCreates_;
-                    break;
+                case 'A': return emitObject(298,x,y,random,emit,context);
                 case 'T':
-                    if (!hard_) {
-                        random.chooseIndexSmall(1);
-                        random.irandomSmall(3); // Clam's tankType.
-                        ++deferredCreates_;
-                    }
-                    break;
+                    if(hard_)return true;
+                    random.chooseIndexSmall(1); // choose(Clam)
+                    return emitObject(288,x,y,random,emit,context);
                 case '`':
                     for (unsigned i = 0; i < 4; ++i) {
-                        // Position (2), then the child's rates, choose and frame (5).
-                        random.advance(7);
-                        ++deferredCreates_;
+                        AquiferBubble bubble;
+                        // VM evaluates y before x, then executes the child's Create.
+                        bubble.yy=y*65536+aquiferRandom(random,-16*65536,32*65536);
+                        bubble.xx=x*65536+aquiferRandom(random,-32*65536,64*65536);
+                        bubble.publish();
+                        bubble.drawMotion(random,false);
+                        bubble.drawAnimation(random);
+                        if(!emit||!emit(context,bubble.builderCommand()))return false;
                     }
-                    break;
+                    return true;
                 case '~': return emitObject(95,160,y,random,emit,context);
                 default: break;
                 }

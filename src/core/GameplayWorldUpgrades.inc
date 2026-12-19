@@ -6,7 +6,8 @@ using UpgradeReal=downwell::MotionBinary64;
 // hitIgnoreCheck keys: the target family in the top nibble.
 enum : std::uint32_t {
     blastHitEnemy=1u<<28,blastHitBox=2u<<28,blastHitScattered=3u<<28,blastHitFire=4u<<28,
-    blastHitModule=5u<<28,blastHitGemChunk=6u<<28,blastHitCorpse=7u<<28,blastHitBone=8u<<28
+    blastHitModule=5u<<28,blastHitGemChunk=6u<<28,blastHitCorpse=7u<<28,blastHitBone=8u<<28,
+    blastHitClam=9u<<28
 };
 }
 
@@ -210,6 +211,11 @@ bool GameplayWorld::blastShootables(downwell::CompactBlastRecord& blast,const do
     for(unsigned i=0;i<guns_.moduleEnd;++i){auto& m=guns_.modules[i];
         if(m.live&&downwell::contactBoundsOverlap(bounds,downwell::contactPixelBounds(m.x,m.y,1,1,m.sprite()))&&
            !hit(blastHitModule|i,m.objHp))return false;
+    }
+    for(unsigned i=0;i<aquifer_.clamCount;++i){
+        auto& clam=aquifer_.clams[i];
+        if(clam.live&&downwell::contactBoundsOverlap(bounds,clam.bounds())&&
+           !hit(blastHitClam|i,clam.health))return false;
     }
     auto& sc=scenery_;
     for(unsigned i=0;i<sc.scatteredEnd;++i){auto& r=sc.scattered[i];

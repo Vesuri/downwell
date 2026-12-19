@@ -409,6 +409,7 @@ bool GameplayWorld::retireGameplayRoom() {
     if(!resetCompactScenery())return false;
     resetCompactSpawning();
     water_.reset();
+    aquifer_.reset();
     run_.inWater=false;
     return true;
 }
@@ -432,11 +433,9 @@ bool GameplayWorld::checkAquiferWater(PlayerMotion& player,bool dead){
 
 bool GameplayWorld::advanceAquiferOxygenAlarms(){
     using Air=downwell::AquiferOxygen;
-    using Q=downwell::Fixed16;
     const auto breath=oxygen_.advanceBreath(run_.oxygen,run_.inWater&&!dead()&&!run_.goalStopped);
     if(breath!=Air::Breath::none){
-        // airBubbleMicro Create uses five random words. A1.4 owns its lifetime.
-        enemyRandom_.advance(5);
+        if(!createAquiferBubble(playerInstance_.x,playerInstance_.y,false))return false;
         if(breath!=Air::Breath::bubble){
             run_.soundPlayOL(breath==Air::Breath::breathe?306:310,80,false,true,"waterThings");
             if(breath==Air::Breath::breathe){
@@ -465,9 +464,10 @@ bool GameplayWorld::advanceAquiferOxygenAlarms(){
     run_.startRechargeSounds(player_);
     if(!applyRechargeEffects())return false;
     // Surviving hits create spPlayerDamageSpark at the old player globals.
-    return health_<=0||compactCosmeticEffect(Q::raw(px*256+240L*65536),
-        Q::raw(py*256+176L*65536),114,{0x3ecccccd},-100000);
+    return playerDamageSpark();
 }
+
+#include "GameplayWorldAquifer.inc"
 
 bool GameplayWorld::stopBeforeNextArea() {
     if (!run_.effectsSucceeded || !run_.levelClearActive || !run_.nextLevelRequested ||
@@ -2281,6 +2281,11 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     run_.advanceFlashAnimation();
     run_.advanceSmokeAnimation();
     run_.advanceCorpseExpiryAnimation();
+    if(water_.present()){
+        for(unsigned i=0;i<aquifer_.clamCount;++i)
+            if(aquifer_.clams[i].live)aquifer_.clams[i].advanceAnimation();
+        for(unsigned i=0;i<aquifer_.bubbleCount;++i)aquifer_.bubbles[i].advanceAnimation();
+    }
     sceneryRepaintCount_=catacombRepaintCount_=0;
     (void)advanceCompactSceneryAnimation();
     if(!guns_.empty())(void)advanceCompactGunAnimation();
@@ -2469,6 +2474,9 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
                         176+int(downwell::roundGameMakerQ8(player.rocketY())),
                         240+int(downwell::roundGameMakerQ8(player.frameStartXFixed())),
                         176+int(downwell::roundGameMakerQ8(player.frameStartYFixed())));
+                },[this](PlayerMotion&,downwell::GameMakerRandom&){
+                    return createAquiferBubble(playerInstance_.x,playerInstance_.y,false)&&
+                        createAquiferBubble(playerInstance_.x,playerInstance_.y,false);
                 });
         });
     if(water_.present())player_.configureWaterContact(nullptr,nullptr);
@@ -2566,8 +2574,16 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     // fxRisingText 212 Alarms 0 and 1; no RNG, no cross-family effects.
     if(shopSpeechLive_)for(unsigned index=0;index<2;++index)
         for(auto& r:shopSpeech_)if(r.rise.live&&!r.rise.alarmEvent(index))--shopSpeechLive_;
-    if(water_.present()&&playerInstance_.lifetimeId&&!advanceAquiferOxygenAlarms())return {};
+    if(water_.present()){
+        for(unsigned i=0;i<aquifer_.clamCount;++i){
+            auto& clam=aquifer_.clams[i];
+            if(clam.live&&downwell::AlarmBank::advanceValue(clam.stunAlarm))clam.stunned=false;
+        }
+        for(unsigned i=0;i<aquifer_.bubbleCount;++i)++aquifer_.bubbles[i].age;
+        if(playerInstance_.lifetimeId&&!advanceAquiferOxygenAlarms())return {};
+    }
     if(!reconcilePhase(PhaseBoundary::alarm))return {};
+    const auto aquiferStepLastSerial=aquifer_.serial;
     currencyStepOrder_.clear();
     if(currencyInstances_&&currencyInstances_->size()&&(!currencyOrderCapture_||!currencyEventDispatch_||
         !currencyOrderCapture_(currencyOrderContext_,currencyStepOrder_))){run_.effectsSucceeded=false;return {};}
@@ -2845,6 +2861,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     if(compactBoneEnd_&&!stepCompactBones())return {};
     // bulletExplosion1 272, explosionSmall 274 and bulletBlast 276.
     if(blastEnd_&&!stepCompactBlasts(blastStepLastSerial))return {};
+    if(aquifer_.clamCount&&!stepClams(aquiferStepLastSerial))return {};
     if(!scenery_.empty()&&!stepCompactScenery())return {};
     if(compactDebris_.size()&&!stepCompactDebris(compactDebrisStepPhase)){run_.effectsSucceeded=false;return {};}
     if(debrisStepDispatch_)for(unsigned i=0;i<debrisStepOrder_.size();++i){
@@ -2863,6 +2880,8 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     while (bulletSlotEnd_ && bullets_[bulletSlotEnd_-1].identitySlot>=bulletCapacity) --bulletSlotEnd_;
     while (gemSlotEnd_ && !gems_[gemSlotEnd_-1].active) --gemSlotEnd_;
     run_.exitDither.step(34 + downwell::floorQ8Coordinate(generationCameraY), 284);
+    if(aquifer_.bubbleCount&&!stepAquiferBubbles(aquiferStepLastSerial,34+downwell::floorQ8Coordinate(generationCameraY)))
+        return {};
     // Moving the followed instance does not dirty the camera cache. End Step
     // still reads the previous Draw's view, including after a Collision snap.
     const long viewTop = 34L * 4096 + generationCameraY * 16;
@@ -2924,6 +2943,7 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     if (run_.upgrades.levels[8] && guns_.casingEnd && !collideHotCasings()) return {};
     if (blastEnd_ && !collideCompactBlasts()) return {};
     if (!scenery_.empty() && !collideCompactScenery()) return {};
+    if(water_.present()&&!collideAquiferScenery())return {};
     run_.collideLevelExit(240 + downwell::roundGameMakerQ8(player_.offsetXFixed()),
         176 + downwell::roundGameMakerQ8(player_.offsetYFixed()), death_.active);
     if(collisionPass_){
@@ -4125,6 +4145,19 @@ bool GameplayWorld::hitCompactShootable(const downwell::ProjectileSegment& path,
         if(!hitGunModule(shot,damage,module))return false;
         if(module){consumed=true;return true;}
     }
+    if(aquifer_.clamCount)if(auto* clam=clamAt(shot)){
+        if(clam->health<=0)return true;
+        clam->health-=damage;
+        clam->hit=true;
+        downwell::RunnerImageValue angle;
+        downwell::Fixed16 qx,qy,qa;
+        if(!downwell::ProjectilePublication::angle(bulletDirection(bullet),angle)||
+           !downwell::Fixed16::fromBinary32(bx.bits,qx)||!downwell::Fixed16::fromBinary32(by.bits,qy)||
+           !downwell::Fixed16::fromBinary32(angle.bits,qa)||!compactEffects_.spawnNoLoop(qx,qy,605,fourTenths,qa))
+            return run_.effectsSucceeded=false;
+        consumed=true;
+        return true;
+    }
     auto& sc=scenery_;
     // objGrass (rmMenu): objHp 1, hitEffect 0; a laid grass has noMask.
     for(unsigned i=0;i<sc.grassEnd;++i){
@@ -4621,7 +4654,7 @@ bool GameplayWorld::bulletSolidContact(BulletState& bullet,const downwell::Proje
     if(segmentSolid(path)){consumed=true;return compactBulletWallHit(path,gardenRoom_?gardenWallMaterial(path):2);}
     // W2.6: shopTable and objInvisWall are subparentSolidWall too.
     if(const int material=shopWallOn(path,false);material>=0){consumed=true;return compactBulletWallHit(path,material);}
-    if((!scenery_.empty()||guns_.moduleEnd)&&!hitCompactShootable(path,bullet,consumed))return false;
+    if((!scenery_.empty()||guns_.moduleEnd||aquifer_.clamCount)&&!hitCompactShootable(path,bullet,consumed))return false;
     return true;
 }
 
@@ -4680,6 +4713,10 @@ bool GameplayWorld::stepLaserBullet(BulletState& bullet,long generationCameraY){
             run_.shops.wallMaterialAt(px+240,py+176,true)>=0; // W2.6: every shop child is parentWall
     };
     const auto shootableAt=[&](const downwell::ContactBounds& box){
+        if(aquifer_.clamCount){
+            const downwell::ContactBounds room{box.left+240,box.right+240,box.top+176,box.bottom+176};
+            if(const auto* clam=clamAt(room);clam&&clam->health>0)return true;
+        }
         for(unsigned i=0;i<guns_.moduleEnd;++i){const auto& m=guns_.modules[i];
             if(m.live&&m.objHp>0&&downwell::contactBoundsOverlap(box,downwell::contactPixelBounds(m.x-240,m.y-176,1,1,m.sprite())))return true;}
         for(unsigned i=0;i<scenery_.scatteredEnd;++i){const auto& r=scenery_.scattered[i];
@@ -4757,6 +4794,15 @@ bool GameplayWorld::stepLaserBullet(BulletState& bullet,long generationCameraY){
         }
     }else{
         const auto box=mask(py);
+        if(aquifer_.clamCount){
+            const auto room=downwell::contactPixelBounds(x+240,py+176,1,1,585);
+            if(auto* clam=clamAt(room);clam&&clam->health>0){
+                clam->health-=bullet.damage;
+                // bulletLaser keeps bConsistent for both gun levels.
+                if(!run_.emitFlash<1,0,0>(downwell::Fixed16::fromInteger(x+240),
+                    downwell::Fixed16::fromInteger(py+176),enemyRandom_))return false;
+            }
+        }
         for(unsigned i=0;i<guns_.moduleEnd;++i){auto& m=guns_.modules[i];
             if(m.live&&m.objHp>0&&downwell::contactBoundsOverlap(box,downwell::contactPixelBounds(m.x-240,m.y-176,1,1,m.sprite()))){
                 m.objHp-=bullet.damage;break;}}
@@ -4928,6 +4974,17 @@ bool GameplayWorld::stepCasings(){
             for(unsigned g=0;g<scenery_.grassEnd&&!hit;++g){auto& r=scenery_.grass[g];
                 if(r.live&&r.active&&r.objHp>0&&
                    downwell::contactBoundsOverlap(mask,downwell::contactPixelBounds(r.x,r.y,1,1,r.sprite)))hit=true;}
+        }
+        if(!hit&&aquifer_.clamCount){
+            const auto mask=downwell::contactPixelBounds(downwell::Fixed16::roundQ16(c.x),
+                downwell::Fixed16::roundQ16(c.y),1,1,c.sprite());
+            if(auto* clam=clamAt(mask);clam&&clam->health>0){
+                clam->health-=c.damage;
+                clam->hit=true;
+                if(!compactEffects_.spawnNoLoop(downwell::Fixed16::raw(c.x),downwell::Fixed16::raw(c.y),
+                    605,fourTenths,downwell::Fixed16::fromInteger(270)))return run_.effectsSucceeded=false;
+                hit=true;
+            }
         }
         if(hit){c.live=false;continue;}
         if(timeStopBound(c.sprite(),int((c.x+(1L<<15))>>16),int((c.y+(1L<<15))>>16))){c.x+=c.xsp;c.y+=c.ysp;}

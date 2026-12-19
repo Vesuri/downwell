@@ -78,19 +78,6 @@ admitting each family.
 
 ### A1. Gameplay and visuals
 
-4. **A1.4 Coral spikes, breakables and bubbles.** Connect `coralSpike` (298)
-   including its Create frame draw, overlap, damage and presentation. Port
-   the Aquifer rock and box material rules. In particular, `objBox_n` still
-   draws its gem chance before the area 3 override clears it. Implement
-   normal-only `Clam` (288), its hit/rupture, reward and bubble events, and
-   `airBubbleS` (380) and `airBubbleMicro` (381). Preserve the backtick
-   symbol's four microbubble births and the synchronous child RNG. Check
-   decorative versus collectible bubbles, merging, rise, collection and
-   retirement at the water and view boundaries. Audit other refill producers
-   such as `Bottle`, `bubbleDome` and `airPocket` for live creation before
-   admitting them. Close with a coral hit, a broken rock or box and a normal
-   clam refill on natural play, and verify the hard-mode `T` branch.
-
 5. **A1.5 Aquifer spawner and turtles.** Extend the existing depth scheduler
    to the `Spawner` (78) path and its normal and hard Aquifer channels. Keep
    per-level timings, repeated entries, attempt draws and caps, child mask

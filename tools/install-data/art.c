@@ -456,7 +456,8 @@ static int sprite_frames(Art* a, const Selection* sel)
             TRY(ok);
             canvas = cropped; ox -= box[0]; oy -= box[1];
         }
-        if (id == 72 || id == 722 || id == 723 || id == 725 || id == 734) {
+        if (id == 72 || id == 539 || id == 541 || id == 543 || id == 545 || id == 548 ||
+            id == 722 || id == 723 || id == 725 || id == 734) {
             u32 p, pixels = (u32)canvas.w * canvas.h;
             u8* blue = dw_zalloc(pixels);
             int any_blue = 0;

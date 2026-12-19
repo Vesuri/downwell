@@ -81,8 +81,9 @@ SELECTIONS = {
     },
     "game": {
         114: None,   # Drowning damage spark.
-        722: [0],    # Oxygen readout icon.
+        722: None,   # Oxygen icon and collectible bubbles.
         725: None, 726: None,  # Player oxygen ring and its refill frames.
+        **{ident: None for ident in range(539, 549)},  # Aquifer tanks, coral and pickup.
         # W1.7 scrDrawHud4x3's owned-upgrade icons: global.ug[n][2], frame 1.
         # They live here, not in the HUD bank, which must leave the garden
         # region room for a 31,104-byte cover mask.
@@ -848,7 +849,7 @@ def build_records(manifest, extracted, profile, language_path=None):
                 sprite = dict(source_sprite, width=canvas.width, height=canvas.height,
                               originX=source_sprite["originX"] - left,
                               originY=source_sprite["originY"] - top)
-            if sprite_id in (72, 722, 723, 725, 734):
+            if sprite_id in (72, 539, 541, 543, 545, 548, 722, 723, 725, 734):
                 pixels = list(canvas.get_flattened_data())
                 blue = [int(a != 0 and (r, g, b) == (0, 126, 255)) for r, g, b, a in pixels]
                 if profile == "game" and any(blue):

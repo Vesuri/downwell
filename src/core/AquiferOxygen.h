@@ -11,6 +11,9 @@ namespace downwell {
 struct AquiferOxygen {
     enum class Breath { none, bubble, breathe, warning, urgent };
     static constexpr auto full = Fixed16::fromInteger(100);
+    static unsigned breathInterval(Fixed16 oxygen){
+        return oxygen.v>40*65536?120:oxygen.v>20*65536?60:40;
+    }
 
     unsigned breathAlarm = 60, depletionAlarm = 13;
     unsigned breath = 0, refillStun = 0;
@@ -42,12 +45,9 @@ struct AquiferOxygen {
             return Breath::bubble;
         }
         breath = 0;
+        breathAlarm = breathInterval(oxygen);
         if (oxygen.v > Fixed16::fromInteger(40).v) return Breath::breathe;
-        if (oxygen.v > Fixed16::fromInteger(20).v) {
-            breathAlarm = 60;
-            return Breath::warning;
-        }
-        breathAlarm = 40;
+        if (oxygen.v > Fixed16::fromInteger(20).v) return Breath::warning;
         return Breath::urgent;
     }
 

@@ -527,6 +527,21 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
     const auto drawWater = [&]{
         if (!water.present()) return true;
         if (!drawSplashBefore(0)) return false;
+        const auto& scenery=port.aquiferScenery();
+        for(unsigned i=scenery.bubbleCount;i--!=0;){
+            const auto& b=scenery.bubbles[i];
+            if(!append(b.sprite(port.hardMode()),b.frame(),downwellPlayfieldX+b.x-worldViewX,b.y-worldViewY,0))
+                return false;
+        }
+        for(unsigned i=scenery.clamCount;i--!=0;){
+            const auto& c=scenery.clams[i];
+            if(c.live&&!append(c.sprite(),c.frame(),downwellPlayfieldX+c.x-worldViewX,c.y-worldViewY,c.facing()<0))
+                return false;
+        }
+        for(unsigned i=scenery.coralCount;i--!=0;){
+            const auto& c=scenery.corals[i];
+            if(!append(547,c.frame,downwellPlayfieldX+c.x-worldViewX,c.y-worldViewY,0))return false;
+        }
         const int y = water.surface()-worldViewY;
         if (y >= -8 && y < downwellDisplayHeight+8) {
             for (int x = 0; x <= 480; x += 16)

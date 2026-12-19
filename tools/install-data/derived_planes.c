@@ -7,7 +7,8 @@
 
 /* tools/amiga_scene_contract.py CPU_ONLY_IDS: software-drawn art stays
    in the CPU pack. */
-static const u16 cpuOnly[] = {463, 62463, 470, 62470, 131, 526, 700, 701, 21, 22, 23, 114, 722, 725, 726};
+static const u16 cpuOnly[] = {463, 62463, 470, 62470, 131, 526, 700, 701, 21, 22, 23, 114, 722, 725, 726,
+    539, 540, 541, 542, 543, 544, 545, 546, 547, 548};
 
 typedef struct { u32 offset, plane; } Source;
 typedef struct { u32 start, len, slot; } Stream; /* slot: source * 3 + plane */

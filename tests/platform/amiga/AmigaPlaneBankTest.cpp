@@ -27,7 +27,8 @@ static void check(const char* sourcePath,const char* bankPath,unsigned expectedB
         const auto* r=source.data()+20+i*24;
         if(u16(r+14)!=3||u16(r+2)>=downwellBlueFrameOffset)continue;
         // tools/amiga_scene_contract.py CPU_ONLY_IDS: software-drawn art.
-        static const unsigned cpuOnly[]={463,62463,470,62470,131,526,700,701,21,22,23,114,722,725,726};
+        static const unsigned cpuOnly[]={463,62463,470,62470,131,526,700,701,21,22,23,114,722,725,726,
+            539,540,541,542,543,544,545,546,547,548};
         bool software=false;for(unsigned id:cpuOnly)software=software||u16(r)==id;
         if(software)continue;
         const unsigned size=u16(r+12)/8*u16(r+10);

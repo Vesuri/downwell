@@ -2802,9 +2802,9 @@ generated/amiga-game-planes.h: generated/amiga-game.planes
 generated/amiga-cavern-planes.h generated/amiga-catacomb-planes.h generated/amiga-aquifer-planes.h: generated/amiga-game.planes
 	@test -f $@ || python3 tools/generate-amiga-plane-bank.py
 
-build/amiga-plane-bank-test: tests/platform/amiga/AmigaPlaneBankTest.cpp src/platform/amiga/AmigaPlaneBank.h src/platform/amiga/AmigaGameplayAssetAdmission.h generated/amiga-game-planes.h generated/amiga-cavern-planes.h generated/amiga-catacomb-planes.h generated/amiga-aquifer-planes.h
+build/amiga-plane-bank-test: tests/platform/amiga/AmigaPlaneBankTest.cpp src/platform/amiga/AmigaPlaneBank.h src/platform/amiga/AmigaRenderer.h src/platform/amiga/AmigaGameplayAssetAdmission.h generated/amiga-game-planes.h generated/amiga-cavern-planes.h generated/amiga-catacomb-planes.h generated/amiga-aquifer-planes.h
 	@mkdir -p build
-	$(CXX_LINK) $(CXXFLAGS) -Isrc -o $@ $<
+	$(CXX_LINK) $(CXXFLAGS) -Isrc -Isrc/platform/sdl/compat -o $@ $<
 
 .PHONY: test-amiga-plane-bank
 test-amiga-plane-bank: build/amiga-plane-bank-test

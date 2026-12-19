@@ -62,9 +62,8 @@ families through `builderAquifer` and the common `scrBuilder` switch.
 | `G`, `J` | No creation in the Aquifer's area or common dispatch |
 | `S`, `>` | GateSwitch and shooter branches with zero placements. Neither is authored in a room, appears in the Aquifer spawner tables or has another `instance_create` call in the export |
 
-The compact world owns WaterLine. Coral, Clam, bubble and spawner ownership
-is deferred to A1.4 and A1.5. The builder and wet jumps consume the source
-Create draws for the deferred bubbles.
+The compact world owns WaterLine, coral, Clam and bubbles. The depth
+spawner's channels are covered by the next gameplay item.
 
 ### Water contact
 
@@ -86,7 +85,7 @@ apart. Its fourth event requests sound 306 above
 40 oxygen, or 310 at 40 and below. Above 40 the next cycle starts after
 120 steps and the pitch draw follows the sound request. At 21–40 it starts
 after 60, and at 20 and below it starts after 40 with pitch 1.2. The compact
-port consumes the five RNG draws per microbubble Create.
+port creates each microbubble with the five source RNG draws.
 
 Alarm 9 restores air to 100 on its first dry expiry. Underwater it subtracts
 one when time-stop and damage immunity allow it. The existing Begin Step
@@ -104,15 +103,53 @@ the damage spark (114) around its original anchor and the renderer fills
 the opaque backing of its first two frames. Oxygen and drowning art use
 the CPU pack.
 
+### Coral, breakables and bubbles
+
+Coral (298) chooses one of five frames with `irandom(4)`. It has a fixed
+sprite-547 rectangle and calls `scrTypicalDamage(1, 0, 2)`. A hit keeps
+horizontal velocity and applies the two-pixel upward jump, shake and
+ordinary damage effects. `objWall_n` uses material `foliage` with Aquifer
+tile 72. The gem chunk still uses `rock`. Boxes keep `breakable` and sounds
+171–174. Their gem roll is consumed before it is overwritten, and their
+destruction creates the area-3 rock debris (115).
+
+`T` spawns Clam (288) only in normal mode. Its Create selects one of four
+normal/hit sprite pairs (539–546), preserves the normal rectangle while
+flashing, and mirrors at x > 240. Clam starts at 30 HP. A player collision
+sets it to zero from either side and uses the style-dependent bounce.
+Projectile hits set the hit latch and the ordinary Step handles the flash
+and rupture. Rupture creates three microbubbles, the smoke and flash
+effects, the two-gem reward, and two or three refill bubbles. The refill
+count always draws `choose(2,2,3)` and draws again below 50 oxygen. Below
+30 it then forces three. All child Creates consume RNG synchronously.
+
+`airBubbleS` (380) rises, finds a playable position if born in a wall,
+and becomes collectible after ten steps. Its pickup radius ranges from
+8 to 16 pixels with oxygen. Collection adds 10 via `gainOxygen`, plays
+the pickup effect and schedules the next breathing interval at the new
+oxygen level. Small bubbles push apart on contact, with the younger
+bubble moving right at equal x. `airBubbleMicro` (381) is decorative and
+its self-collision event is empty. It drifts under time-stop, expires at
+the top of the view, and uses the source's one-in-three retirement while
+its population exceeds 48. Both check WaterLine bounds. Backticks create
+four microbubbles each, and wet jumps and breathing produce the same
+actor through their own Create calls.
+
+Standalone Bottle (290), bubbleDome (291), airPocket (362) and airBubble
+(364) have no authored room instances or reachable Aquifer Create call.
+Bottle-shaped Clams use object 288. The boss builder can create airTank
+(368), and the area-4 builder can create WaterLineBottom (96). The Aquifer
+spawner and shop refill paths are tracked with their gameplay items.
+
 ## Bank lifetime
 
 The Amiga loads `Downwell.aquiferpatterns`, `Downwell.aquifer` and
 `Downwell.aquiferplanes` at entry to 3-1. The CPU pack includes tile 72,
-rock debris and the shared objects and effects reachable in the shaft,
-plus the F and Q glyphs for `AQUIFER-1`. Tile 72, the normal surface and
-blue splash frames carry a companion coverage record. The gameplay
-renderer combines this with the two base planes to select palette pen 6,
-the shader's `colorS`. BPL5 follows the PF1 ring and horizontal scroll.
+rock debris, coral, Clams, bubbles, the shared art used in the shaft and
+the F and Q glyphs for `AQUIFER-1`. Frames that use blue carry a companion
+coverage record. The gameplay renderer combines this with the two base
+planes to select palette pen 6, the shader's `colorS`. BPL5 follows the
+PF1 ring and horizontal scroll.
 The entry and exit masks cover the picture using BPL6 on PF2. The clear
 room border continues to use its two-plane art.
 

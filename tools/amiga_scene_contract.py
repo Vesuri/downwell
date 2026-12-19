@@ -15,6 +15,7 @@ UPGRADE_PLAYER_IDS = frozenset({1, 3, 15, 20, 27, 31, 37})
 BLUE_FRAME_OFFSET = 4096
 
 GAME_IDS = frozenset({
+    *range(539, 549),  # Aquifer Clam variants, coral and pickup.
     114, 722, 725, 726, 65114,  # Aquifer oxygen HUD and drowning flash.
     # Aquifer and Catacomb wall tiles (scrInitialize).
     72, 74,
@@ -101,7 +102,7 @@ GAME_IDS = frozenset({
 SURFACE_ONLY_IDS = frozenset({463, 62463, 470, 62470, 131, 526, 700, 701, 21, 22, 23})
 # The oxygen icon and ring use CPU palette coverage, and the damage spark
 # is infrequent. Keep their art in public memory with the effect stamps.
-CPU_ONLY_IDS = SURFACE_ONLY_IDS | {114, 722, 725, 726}
+CPU_ONLY_IDS = SURFACE_ONLY_IDS | {114, 722, 725, 726, *range(539, 549)}
 
 # Ceilings are reviewed inputs, never inferred from generated payload sizes.
 # DMA gameplay currently uses 115806 bytes; its ceiling leaves 2754 bytes
@@ -266,14 +267,15 @@ BANK_BUDGETS.update({'catacomb': 550 * 1024, 'catacomb-planes': 228 * 1024,
 AQUIFER_ROOTS = (CAVERN_ROOTS - {51, 655, 656,
                                 158, 165, 168, 170, 172, 173, 175, 176, 177,
                                 178, 179, 181, 182, 183, 184, 185, 186, 187, 188,
-                                281, 337, 550, 551, 568}) | {72, 114, 493, 722, 723, 724, 725, 726, 734, 735}
+                                281, 337, 550, 551, 568}) | {72, 114, 493, 722, 723, 724, 725, 726, 734, 735,
+                                                             *range(539, 549)}
 AQUIFER_IDS = frozenset({root + offset for root in AQUIFER_ROOTS for offset in (0, 62000, 63000)} |
                        {ident for ident in CAVERN_IDS if ident >= 65000} | {65114, 65125, 65136}) & GAME_IDS
 BANK_BUDGETS.update({'aquifer': BANK_BUDGETS['cavern'],
                      'aquifer-planes': BANK_BUDGETS['cavern-planes']})
-# Aquifer oxygen art adds 24,662 bytes to the reference game pack.
-# The earlier areas' shipping banks and all DMA sets omit these frames.
-BANK_BUDGETS['game'] = 581 * 1024
+# The reference game pack also contains Aquifer oxygen and scenery art.
+# Earlier areas' shipping banks and the DMA sets omit these records.
+BANK_BUDGETS['game'] = 596 * 1024
 
 
 def require_budget(bank, size):

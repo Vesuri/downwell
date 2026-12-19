@@ -4,6 +4,7 @@
 #include "PlayerMotion.h"
 #include "AquiferWater.h"
 #include "AquiferOxygen.h"
+#include "AquiferScenery.h"
 #include "RunAudioBinding.h"
 #include "EncounterInput.h"
 #include "GameplayFrame.h"
@@ -2371,6 +2372,8 @@ public:
             return createGeneratedTerrain(command,terrain);
         if(!run_.effectsSucceeded)return false;
         if(command.objectId==95&&run_.stage.area==3){water_.create(command.y);return true;}
+        if(run_.stage.area==3&&(command.objectId==288||command.objectId==298||command.objectId==381))
+            return createAquiferScenery(command);
         // rmMain has no authored water or non-platform thin walls. Retain
         // attempted unsupported births even when the provisional generator
         // handoff below has no actor implementation; absence must not be faked.
@@ -2432,6 +2435,11 @@ public:
             unsigned source=0;
             if(!allocate(95,source))return run_.effectsSucceeded=false;
             water_.create(command.y);return true;
+        }
+        if(run_.stage.area==3&&(command.objectId==288||command.objectId==298||command.objectId==381)){
+            unsigned source=0;
+            return (allocate(command.objectId,source)&&createAquiferScenery(command))||
+                (run_.effectsSucceeded=false);
         }
         if(command.objectId==78){
             // The current run frontend admits normal cavern mode only.
@@ -2974,6 +2982,7 @@ public:
     const downwell::LevelClearPresentation::Frame& levelClearFrame() const { return run_.levelClearFrame; }
     const downwell::RunStage& runStage() const { return run_.stage; }
     const downwell::AquiferWater& aquiferWater() const { return water_; }
+    const downwell::AquiferScenery& aquiferScenery()const{return aquifer_;}
     int healthMaximum() const { return run_.combo.healthReserve.maximum; }
     const downwell::HealthReserve& healthReserve() const { return run_.combo.healthReserve; }
     const downwell::DeathResults& deathResults() const { return run_.results; }
@@ -2995,8 +3004,18 @@ public:
 private:
     downwell::AquiferWater water_;
     downwell::AquiferOxygen oxygen_;
+    downwell::AquiferScenery aquifer_;
     bool checkAquiferWater(PlayerMotion& player,bool dead);
     bool advanceAquiferOxygenAlarms();
+    bool createAquiferScenery(const downwell::DeferredCreateInstance&);
+    bool createAquiferBubble(int x,int y,bool small,bool rupture=false);
+    bool payClamReward(downwell::AquiferClam&);
+    bool stepClams(std::uint32_t newest);
+    bool stepAquiferBubbles(std::uint32_t newest,int viewY);
+    bool collideAquiferScenery();
+    bool hitCoral(int x,int y);
+    bool playerDamageSpark();
+    downwell::AquiferClam* clamAt(const downwell::ContactBounds&);
     EnemyLifecycleBinding enemyLifecycle_;
     downwell::ScriptEffectRuntimeBinding scriptEffectsBinding_;
     downwell::ScriptEffectRuntimeBinding debrisBinding_;

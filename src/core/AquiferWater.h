@@ -32,6 +32,9 @@ public:
     bool present() const { return present_; }
     int surface() const { return surface_; }
     bool point(int x, int y) const { return overlaps(x,y,x,y); }
+    bool overlaps(const ContactBounds& box)const{
+        return overlaps(box.left,box.top,box.right-1,box.bottom-1);
+    }
 
     bool playerContact(long x, long y, bool wasWet, bool& wet, int& rise) const {
         wet = false;

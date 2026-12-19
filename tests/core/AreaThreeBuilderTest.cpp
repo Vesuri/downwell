@@ -15,6 +15,7 @@ void require(bool condition, const char* message) {
 
 struct Births {
     unsigned walls = 0, boxes = 0, exits = 0, rooms = 0, shops = 0, surfaces = 0;
+    unsigned corals = 0, clams = 0, bubbles = 0;
     static bool record(void* context, const DeferredCreateInstance& command) {
         auto& self = *static_cast<Births*>(context);
         switch (command.objectId) {
@@ -31,6 +32,13 @@ struct Births {
             break;
         case 277: ++self.shops; break;
         case 306: ++self.exits; break;
+        case 288:
+            require(command.auxiliaryState>=0&&command.auxiliaryState<4,"clam's Create tank type");
+            ++self.clams; break;
+        case 298:
+            require(command.integerImageIndex>=0&&command.integerImageIndex<5,"coral's Create frame");
+            ++self.corals; break;
+        case 381: ++self.bubbles; break;
         case 82: case 93: case 109: case 285: case 293: case 376: break;
         default: require(false, "unexpected Aquifer birth"); break;
         }
@@ -171,7 +179,9 @@ void level(const BuilderPatternPack& pack, unsigned number, bool hard, unsigned 
             "complete Aquifer layout");
     require(births.rooms == builder.rightRoomsMade() && births.shops <= 1, "Aquifer side-room births");
     require(births.surfaces == unsigned(number==1),"only the splash pattern contains a WaterLine birth");
-    require(builder.deferredCreates() > 1, "Aquifer builder sees deferred actor placements");
+    require(builder.deferredCreates() > 0, "Aquifer builder sees the deferred spawner");
+    require(births.corals && births.bubbles && births.bubbles % 4 == 0,"coral and groups of four microbubbles");
+    require(hard?births.clams==0:births.clams>0,"hard T consumes no Clam birth");
 }
 }
 

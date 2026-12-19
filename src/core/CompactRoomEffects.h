@@ -51,6 +51,7 @@ public:
             case 111:count=8;return true;  // sprFxAmmoCharge (GunModule pickup)
             case 112:count=5;return true;  // sprFxImmuneSpark (bullet-immune hits)
             case 114:count=10;return true; // spPlayerDamageSpark (drowning)
+            case 548:count=4;return true;  // sprBubbleGet
             case 96:count=3;return true;   // sprFlashBall (laser hitWallFx)
             case 101:count=8;return true;  // sprFxBulletHitWall (parentPBullet hitWallFx)
             case 94:case 62094:count=4;return true; // sprJumpSmallerFx (landing/turn dust, both halves)

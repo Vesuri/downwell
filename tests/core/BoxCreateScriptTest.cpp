@@ -61,12 +61,13 @@ int main(){
         ++cases;if(!fail&&actual.haveGem==2)++gemCases;
     }
     assert(gemCases);
-    for(unsigned seed=0;seed<4096;++seed){
+    for(int area:{1,3})for(unsigned seed=0;seed<4096;++seed){
         GameMakerRandom random(seed),oracle(seed);BreakableState state;int frame=-1;
-        assert(boxCreateScript(state,1,51,11,false,random,[](int){return true;},[](int){return true;},[&](int n){frame=n;return true;}));
-        const auto prepared=GeneratedBreakableCreate::evaluate(oracle);
+        assert(boxCreateScript(state,area,area==3?72:51,11,false,random,
+            [](int){return true;},[](int){return true;},[&](int n){frame=n;return true;}));
+        const auto prepared=GeneratedBreakableCreate::evaluate(oracle,area!=3);
         assert(frame==int(prepared.frame)&&state.breakSound==prepared.sound&&state.haveGem==prepared.gems&&random.drawCount()==oracle.drawCount());
         for(unsigned i=0;i<16;++i)assert(random.stateWord(i)==oracle.stateWord(i));
     }
-    std::printf("Box Create: %u ordered/failure cases; 4096 cavern-adoption comparisons passed\n",cases);
+    std::printf("Box Create: %u ordered/failure cases; 8192 Cavern and Aquifer comparisons passed\n",cases);
 }
