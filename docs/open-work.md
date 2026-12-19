@@ -140,26 +140,28 @@ Baseline at `51e18196` (19.12.2026,
 - Both tapes carry Laser Sight (the hard tape from the Caverns, the normal
   one in world 3). Its cost counts toward parity.
 
-The savings expected below add up to about 9 ms in normal world 2 and
-20 ms in hard world 2, which is enough there. World 3 gains about
+The savings expected below add up to about 8 ms in normal world 2 and
+18 ms in hard world 2, which is enough there. World 3 gains about
 35–50 ms, against a gap of 53 ms in normal and 42 ms in hard; A3.9 covers
 the rest.
 
-1. **A3.1 Keep the dither-above black between updates (world 2).**
-   - Today, each Catacomb update draws `objDitherAbove` (61, depth −100000)
-     as one black rectangle up to the playfield width, through
-     `amigaRendererFillRect`'s byte loop with a blue-plane test per byte.
-     That costs 7.1 and 8.1 ms on normal 2-2 and 2-3 updates, and 13.3 ms
-     on hard 2-1. The rows under it are restored first, every update
-     (`AmigaGameplayRows::queue` 2.6 ms, against 1.3 in world 1).
-   - Change: keep, per back buffer, the rows the black covers across the
-     playfield. Fill only rows that enter it and restore only rows that
-     leave it. Skip the actors, effect words and terrain rows it hides
-     (everything earlier in the draw order), and clip those that cross its
-     edge. Fill what is left with longwords or the blitter.
-   - Expected saving: 7–9 ms per normal world-2 update, 13–15 ms per hard.
+1. **A3.1 Fill the Catacomb gas puffs as spans (world 2).**
+   - Today, the gas fliers (objects 122 and 123) draw each puff and their
+     own body as filled circles, twice (outline pen, then fill pen). The
+     draw list emits one `gameplayCircleMarker` per circle, and
+     `AmigaGameplayActors::draw` drains the blitter, then fills each circle
+     row by row: one `amigaRendererFillRect` call per row, through its byte
+     loop with a blue-plane test per byte. Normal 2-2 and 2-3 updates make
+     125–143 calls (7.1 and 8.1 ms), hard 2-1 makes 244 (13.3 ms). The
+     world-two tape draws 24 circles per frame where any are on screen,
+     of radius 3 pixels on average and 8 at most.
+   - Change: precompute each sixteenth-radius's row spans (the radius is
+     at most 8 pixels), and write a circle's rows into the planes with word
+     masks in one call. Drain the blitter once for all circles in a run of
+     markers, and damage their rows once.
+   - Expected saving: 6–7 ms per normal world-2 update, 11–12 ms per hard.
    - Verify: the published PF1 bytes match the current path at Catacomb
-     checkpoints (C3's method).
+     checkpoints (C3's method), with gas fliers on screen.
 2. **A3.2 Draw three-plane BOBs on the blitter (world 3).**
    - Today, with the blue plane, `drawsBluePlane` switches off the masked
      blitter in `AmigaRenderer.c` and the prepared frames of sprites with a

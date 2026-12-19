@@ -3730,9 +3730,9 @@ handoffs need `--allow-stopped`, because the CPU stops while files load.
 | Updates | Level | ms | Owners (ms per update) |
 | --- | --- | ---: | --- |
 | 7194–7196 | 1-3 | 39.8 | BOBs 14.1 (CPU words 6.9, masked blits 3.0, bordered glyphs 2.6); step 11.7; collection 3.5 |
-| 13700–13702 | 2-2 | 39.5 | Step 17.6 (jumpy skulls 2.8, the ranged bullet 2.2, fliers 1.6); BOBs 13.4, of which `amigaRendererFillRect` 7.1 for `objDitherAbove`; collection 3.0; row queue 2.6 |
-| 16744–16746 | 2-3 | 39.6 | BOBs 12.3, of which the dither-above fill 8.1; step 9.6; row queue 1.7 |
-| 11131–11132, hard | 2-1 | 57.8 | BOBs 24.6, of which the dither-above fill 13.3 and the Laser Sight line 2.0; step 14.8; collection 5.7, of which the sight's trace 2.0 |
+| 13700–13702 | 2-2 | 39.5 | Step 17.6 (jumpy skulls 2.8, the ranged bullet 2.2, fliers 1.6); BOBs 13.4, of which `amigaRendererFillRect` 7.1 in 125 row fills for the gas fliers' circles; collection 3.0; row queue 2.6 |
+| 16744–16746 | 2-3 | 39.6 | BOBs 12.3, of which the gas circles' row fills 8.1 (143 calls); step 9.6; row queue 1.7 |
+| 11131–11132, hard | 2-1 | 57.8 | BOBs 24.6, of which the gas circles' row fills 13.3 (244 calls) and the Laser Sight line 2.0; step 14.8; collection 5.7, of which the sight's trace 2.0 |
 | 11308, hard | 2-1 | 167.3 | Terrain rows 72: `drawCatacombScenery` 34.6 through `amigaRendererDrawAsset`, the batch flush 11.9 (blitter waits), the raster transfer 12.1. BOBs 21.9, step 21.6, row clear 10.7 |
 | 19570 | 3-1 | 79.8 | BOBs 23.4: generic `amigaRendererDrawAsset` 13.7 including the blue pass 6.1, asset rows 4.2, the sight 1.7. Step 15.8: bubbles 4.5, turtles 1.5. `syncGameRows` 10.6, of which blitter waits 3.2. CPU effect publish 9.9. Collection 6.1, of which the sight's trace 3.8. Smoke composition 6.0; terrain rows 4.9 |
 | 22470 | 3-2, side-room camera | 119.6 | BOBs 54.2: generic 26.5 with `setPixel` 6.1 and the blue pass 9.2, asset rows 16.9. Step 26.3; CPU effect publish 10.8; `syncGameRows` 9.0; collection 8.6 |
@@ -3747,11 +3747,17 @@ handoffs need `--allow-stopped`, because the CPU stops while files load.
 
 The mechanisms behind the differences, from the code at `51e18196`:
 
-- **`objDitherAbove` (61).** It draws at depth −100000, black above its y.
-  The draw list emits it as one `gameplayBlackRectMarker`, up to the
-  playfield width. `amigaRendererFillRect` fills the game ring byte by
-  byte, testing the blue plane per byte. The rows under it are restored
-  every update before the fill.
+- **The gas fliers' circles (objects 122 and 123).** Each puff and the
+  flier's body are filled circles, drawn twice (outline pen, then fill
+  pen). The draw list emits one `gameplayCircleMarker` per circle, and
+  `AmigaGameplayActors::draw` fills each row with its own
+  `amigaRendererFillRect` call, a byte loop with a blue-plane test per
+  byte, at about 800 cycles a call. On the world-two host tape, 21% of
+  frames draw circles, 24 on average, of radius 3 pixels on average and
+  8 at most. `objDitherAbove` (61), the black band that trails above the
+  camera, is not a cost: its black part never reaches the screen on
+  either world-two tape, and its dithered edge shows in 8% and 5% of
+  frames.
 - **The blue plane.** `drawsBluePlane` switches off five fast paths:
   - the masked blitter in the asset paths (`AmigaRenderer.c`);
   - prepared frames for sprites with a blue accent, which also draw a
