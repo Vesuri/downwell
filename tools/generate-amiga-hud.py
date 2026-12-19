@@ -155,6 +155,7 @@ SELECTIONS = {
         335: None,   # sprTurtle
         336: None,   # sprTurtleHit
         337: None,   # sprTurtleDead (also used by the ground turtle)
+        **{ident: None for ident in range(338,347)},  # Mohawk, Red Jelly and Jellofish
         173: None,   # sprFrogDamage
         175: None,   # sprEnmJellyHit
         176: None,   # sprEnmWhiteJelly
@@ -840,7 +841,7 @@ def build_records(manifest, extracted, profile, language_path=None):
                 continue
             sprite = source_sprite
             canvas = frame_canvas(sprite, frame, items, pages)
-            if profile == "game" and sprite_id in (114, 722, 725, 726):
+            if profile == "game" and (sprite_id in (114, 722, 725, 726) or 338 <= sprite_id <= 346):
                 # The first two spark frames cover the well with opaque black.
                 # Draw that backing as a rectangle instead of banking its pixels.
                 if sprite_id == 114 and frame_index < 2:
@@ -851,7 +852,7 @@ def build_records(manifest, extracted, profile, language_path=None):
                 sprite = dict(source_sprite, width=canvas.width, height=canvas.height,
                               originX=source_sprite["originX"] - left,
                               originY=source_sprite["originY"] - top)
-            if sprite_id in (72, 539, 541, 543, 545, 548, 722, 723, 725, 734):
+            if sprite_id in (72, 345, 539, 541, 543, 545, 548, 722, 723, 725, 734):
                 pixels = list(canvas.get_flattened_data())
                 blue = [int(a != 0 and (r, g, b) == (0, 126, 255)) for r, g, b, a in pixels]
                 if profile == "game" and any(blue):
@@ -881,6 +882,27 @@ def build_records(manifest, extracted, profile, language_path=None):
                 canvas = flash_palette_canvas(canvas)
             if profile == "game" and sprite_id == 704:
                 canvas = red_splash_canvas(canvas)
+            if profile == "game" and 338 <= sprite_id <= 346:
+                # Jelly uses pages 0/1 for its Y facing. Mohawk uses page 2
+                # for shaderHit, which sets RGB to white on opaque pixels.
+                variants = [(0, canvas, sprite["originY"])]
+                if sprite_id in (343, 344):
+                    variants.append((256, canvas.transpose(Image.Transpose.FLIP_TOP_BOTTOM),
+                                     canvas.height - sprite["originY"]))
+                if sprite_id <= 342:
+                    flash = canvas.copy()
+                    flash.putdata([(255, 255, 255, a) if a >= 128 else (r, g, b, a)
+                                   for r, g, b, a in canvas.get_flattened_data()])
+                    variants.append((512, flash, sprite["originY"]))
+                for page, variant, oy in variants:
+                    for flip in ((False,) if sprite_id == 345 else (False, True)):
+                        frame = variant.transpose(Image.Transpose.FLIP_LEFT_RIGHT) if flip else variant
+                        ox = canvas.width - sprite["originX"] if flip else sprite["originX"]
+                        metadata = dict(sprite,id=sprite_id+62000*flip,originX=ox,originY=oy)
+                        stride, planar = encode_planar([pixel_to_pen(p) for p in frame.get_flattened_data()],
+                                                       frame.width, frame.height)
+                        encoded.append((metadata,page+frame_index,stride,planar))
+                continue
             if profile == "game" and sprite_id == 705:
                 # The white variant's authored RGB is (254, 255, 255).
                 canvas.putdata([(255, 255, 255, a) if (r, g, b) == (254, 255, 255) else (r, g, b, a)

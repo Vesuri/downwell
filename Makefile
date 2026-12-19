@@ -2150,6 +2150,14 @@ test-area-three-builder: build/area-three-builder-test generated/downwell-area-t
 	./build/area-three-builder-test generated/downwell-area-three-patterns.dwbp
 test: test-area-three-builder
 
+build/aquifer-enemy-test: tests/core/AquiferEnemyTest.cpp $(wildcard src/core/*.h) src/core/GameMakerRandom.cpp
+	@mkdir -p $(@D)
+	$(CXX_LINK) -Isrc $(CXXFLAGS) -o $@ tests/core/AquiferEnemyTest.cpp src/core/GameMakerRandom.cpp
+.PHONY: test-aquifer-enemy
+test-aquifer-enemy: build/aquifer-enemy-test
+	./build/aquifer-enemy-test
+test: test-aquifer-enemy
+
 # C1.2: spike traps, catacombThings, cobwebs and chains (CatacombScenery.h).
 build/catacomb-scenery-test: tests/core/CatacombSceneryTest.cpp src/core/GameMakerRandom.cpp $(HOST_CHECK_HEADERS)
 	@mkdir -p build

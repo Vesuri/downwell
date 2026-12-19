@@ -82,7 +82,13 @@ private:
     // W1.11's low-health red pages (250 frames): 1,579 cavern and 1,603
     // reference frames, no new parts. C1.2's catacomb scenery (573-575,
     // 580, 581): 1,596 cavern, 1,620 catacomb and 1,670 reference frames.
-    static constexpr unsigned sprites=741,pages=10,capacity=1744,partCapacity=1024;
+    static constexpr unsigned sprites=741,pages=10,partCapacity=1024;
+#if !defined(DOWNWELL_PLATFORM_AMIGA) || defined(DOWNWELL_REPLAY_VERIFY) || defined(DOWNWELL_PLANE_BANK_VERIFY)
+    // The full reference catalogue holds 1,896 frame slots.
+    static constexpr unsigned capacity=1920;
+#else
+    static constexpr unsigned capacity=1744;
+#endif
     // W1.9's explosions (463, 470), drone (131), balloon (526, 700, 701) and jetpack flame (21-23) are drawn only on the CPU
     // effect surface, which resolves them from the pack itself
     // (tools/amiga_scene_contract.py SURFACE_ONLY_IDS): no actor frames.

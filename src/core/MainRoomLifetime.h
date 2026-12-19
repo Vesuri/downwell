@@ -47,8 +47,8 @@ bool retireMainRoomObjectsChecked(unsigned count, int roomId, int area, long vie
     for (unsigned i = 0; i < count; ++i) {
         const LifetimeInstance instance = read(i);
         const bool red = instance.objectId == 118 || instance.objectId == 173;
-        const bool shortRange = steering && (instance.objectId == 114 || instance.objectId == 129);
-        const bool steered = steering && (instance.objectId == 115 || red);
+        const bool shortRange = steering && (instance.objectId == 114 || (instance.objectId>=129&&instance.objectId<=131));
+        const bool steered = steering && (instance.objectId == 115 || instance.objectId == 128 || red);
         if (!instance.active || (!steered && !shortRange && !usesMainRoomOutOfView(instance.objectId, area))) continue;
         if((instance.objectId==289)!=(phase==MainRoomLifetimePhase::step))continue;
         const long y = instance.y * 4096L;

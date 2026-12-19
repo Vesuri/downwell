@@ -6,6 +6,8 @@
 #include "AquiferOxygen.h"
 #include "AquiferScenery.h"
 #include "AquiferTurtle.h"
+#include "AquiferJelly.h"
+#include "AquiferMohawk.h"
 #include "RunAudioBinding.h"
 #include "EncounterInput.h"
 #include "GameplayFrame.h"
@@ -273,8 +275,8 @@ public:
         int direction;
         int moveSpeed;
         unsigned imagePhase;
-        unsigned imageSpeed; // twentieths of a frame
-        unsigned char imageRemainder; // fifths of one Q8 phase unit
+        unsigned imageSpeed; // twentieths of a frame; Q16 for Aquifer jellies
+        unsigned char imageRemainder; // fifths of a Q8 phase unit, or low Q16 bits for jellies
         unsigned imageFrame;
         bool active;
         bool awake;
@@ -293,16 +295,21 @@ public:
         // The runner's animation advance. The jumpy skull's rate is in
         // fortieths (imgSp 0.175 = 7/40); the other families' in twentieths.
         void advanceImage(){
-            if(objectId==126)downwell::advanceEnemyImageFortiethsQ8(imagePhase,imageRemainder,imageSpeed);
+            if(objectId==130||objectId==131){
+                const unsigned fraction=imageRemainder+imageSpeed;
+                imagePhase+=fraction>>8;
+                imageRemainder=static_cast<unsigned char>(fraction);
+            }else if(objectId==126)downwell::advanceEnemyImageFortiethsQ8(imagePhase,imageRemainder,imageSpeed);
             else downwell::advanceEnemyImageQ8(imagePhase,imageRemainder,imageSpeed);
         }
         // Latest scrBulletImpact bdmg; takenImpact is bdmg/5 (subparentEnemy
         // Create clears it), read by scrDeadBody.
         int takenImpactDamage=0;
-        int imageScaleY() const { return objectId == 117 ? snail.verticalFlip : 1; }
+        int imageScaleY() const { return objectId == 117 ? snail.verticalFlip : objectId==130?motionState:1; }
         bool bulletImmune()const{return objectId==112||objectId==114||objectId==129;}
         bool castsShade()const{return health>0||(objectId!=122&&objectId!=123);}
         unsigned drawFrame() const {
+            if(objectId==128&&hitStun)return imageFrame+512u;
             if (objectId == 119)
                 return imageFrame + (crawler.imageDirection % 4u) * 256u;
             // Source enmSnail Step updates image_yscale only after nonzero
@@ -3340,6 +3347,8 @@ private:
         downwell::RedBallFixedStep ball;
         downwell::CatacombFlier flier;
         downwell::AquiferTurtle turtle;
+        downwell::AquiferJelly aquiferJelly;
+        downwell::AquiferMohawk mohawk;
         SteeringActor():jelly(){}
     };
     static constexpr unsigned steeringCapacity=24;
@@ -3363,8 +3372,12 @@ private:
     void releaseSteering(const EnemyState& enemy);
     bool createCompactSpawner(int y);
     bool stepCompactSpawner(long generationCameraY);
+    bool createAquiferEnemy(int object,int x,int y,unsigned slot);
     bool stepAquiferTurtle(EnemyState&,downwell::AquiferTurtle&,SteeringOps&,bool frozen);
-    bool collideAquiferTurtle(EnemyState&,downwell::SteeringFixedState&,const downwell::ContactActor&);
+    bool stepAquiferEnemy(EnemyState&,SteeringOps&,bool frozen);
+    bool collideAquiferEnemies();
+    bool collideAquiferEnemy(EnemyState&,downwell::SteeringFixedState&);
+    bool publishMohawkDraw();
     bool hitAquiferTurtleShell(EnemyState&,downwell::Fixed16 x,downwell::Fixed16 y);
     bool createSpawnedEnemy(int object,int px,int py);
     bool stepSteeringEnemy(EnemyState& enemy);

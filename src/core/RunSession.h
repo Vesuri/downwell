@@ -71,6 +71,7 @@ struct RunSession {
     // world's objects); nothing reads them back across calls.
     SoundPlayState soundCaller;
     bool inWater = false;
+    unsigned char easter=1; // scrGlobalStuff; persists between rooms.
     SoundRequestAudio audio(int category=-1,bool cut=false){
         return SoundRequestAudio(voices,soundRequests).context(category,cut);
     }
@@ -1040,6 +1041,7 @@ struct RunSession {
         return {gems.lifetime, gems.record, combo.state.record};
     }
     void reset(const RunRecords& saved = {}) {
+        easter=1;
         fallDepth={};
         oxygen=Fixed16::fromInteger(100);
         inWater=false;

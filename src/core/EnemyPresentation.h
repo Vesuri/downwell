@@ -50,6 +50,9 @@ inline unsigned enemySpriteFrameCount(int sprite) {
         case 207: return 8;
         case 244: return 5;
         case 188: case 208: return 6;
+        case 338: case 339: case 340: case 341: case 342: return 2;
+        case 343: return 7;
+        case 345: return 6;
         default: return 1;
     }
 }

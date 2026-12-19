@@ -64,10 +64,14 @@ struct SideCameraLockers {
             if (entries[i].overlaps(camera.pixelX(), camera.pixelY())) return true;
         return false;
     }
-    void collide(MainCameraMotion& camera) const {
+    bool collide(MainCameraMotion& camera) const {
+        bool hit=false;
         for (unsigned i = 0; i < count; ++i)
-            if (entries[i].overlaps(camera.pixelX(), camera.pixelY()))
+            if (entries[i].overlaps(camera.pixelX(), camera.pixelY())){
+                hit=true;
                 camera.collideSideLocker(entries[i].y);
+            }
+        return hit;
     }
     std::uint64_t digest(const MainCameraMotion& camera) const {
         StateDigest state;

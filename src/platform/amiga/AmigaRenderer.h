@@ -52,7 +52,7 @@ typedef struct AmigaRenderer {
 } AmigaRenderer;
 
 static inline int amigaAssetHasBlueAccent(UWORD sprite) {
-    return sprite == 72 || sprite == 539 || sprite == 541 || sprite == 543 || sprite == 545 ||
+    return sprite == 72 || sprite == 345 || sprite == 539 || sprite == 541 || sprite == 543 || sprite == 545 ||
            sprite == 548 || sprite == 722 || sprite == 723 || sprite == 725 || sprite == 734;
 }
 

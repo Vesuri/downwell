@@ -439,7 +439,7 @@ static int sprite_frames(Art* a, const Selection* sel)
         int ok = 1, ox = s.ox, oy = s.oy;
         if (sel->frames != 0xffffffffu && (fi >= 32 || !(sel->frames & (1u << fi)))) continue;
         TRY(frame_canvas(a, id, fi, &canvas));
-        if (a->profile == P_GAME && (id == 114 || id == 722 || id == 725 || id == 726)) {
+        if (a->profile == P_GAME && (id == 114 || id == 722 || id == 725 || id == 726 || (id >= 338 && id <= 346))) {
             Img cropped;
             int box[4];
             if (id == 114 && fi < 2) {
@@ -457,7 +457,7 @@ static int sprite_frames(Art* a, const Selection* sel)
             TRY(ok);
             canvas = cropped; ox -= box[0]; oy -= box[1];
         }
-        if (id == 72 || id == 539 || id == 541 || id == 543 || id == 545 || id == 548 ||
+        if (id == 72 || id == 345 || id == 539 || id == 541 || id == 543 || id == 545 || id == 548 ||
             id == 722 || id == 723 || id == 725 || id == 734) {
             u32 p, pixels = (u32)canvas.w * canvas.h;
             u8* blue = dw_zalloc(pixels);
@@ -475,6 +475,44 @@ static int sprite_frames(Art* a, const Selection* sel)
                 ok = add_pens(a, &mask, blue, canvas.w, canvas.h);
             }
             dw_free(blue);
+        }
+        if (a->profile == P_GAME && id >= 338 && id <= 346) {
+            unsigned page, count = id <= 344 ? 2 : 1;
+            for (page = 0; page < count && ok; ++page) {
+                const Img* source = &canvas;
+                Img variant;
+                int vy = oy;
+                if (page && id <= 342) {
+                    u32 p;
+                    if (!(ok = img_new(&variant, canvas.w, canvas.h))) break;
+                    memcpy(variant.p, canvas.p, (u32)canvas.w * canvas.h * 4);
+                    for (p = 0; p < (u32)canvas.w * canvas.h; ++p) {
+                        u8* pixel = variant.p + 4 * p;
+                        if (pixel[3] >= 128) pixel[0] = pixel[1] = pixel[2] = 255;
+                    }
+                    source = &variant;
+                } else if (page) {
+                    if (!(ok = img_transpose(&variant, &canvas, FLIP_TB))) break;
+                    vy = canvas.h - oy;
+                    source = &variant;
+                }
+                {
+                    const unsigned frame = (id <= 342 ? 512 : 256) * page + fi;
+                    ok = add_image(a, source, id, frame, ox, vy);
+                    if (ok && id != 345) {
+                        Img mirrored;
+                        ok = img_transpose(&mirrored, source, FLIP_LR);
+                        if (ok) {
+                            ok = add_image(a, &mirrored, 62000 + id, frame, canvas.w - ox, vy);
+                            img_free(&mirrored);
+                        }
+                    }
+                }
+                if (page) img_free(&variant);
+            }
+            img_free(&canvas);
+            TRY(ok);
+            continue;
         }
         if (a->profile == P_CLEAR && ANY(id, CLEAR_BORDERS)) {
             /* Nine repetitions 16 rows apart, painted in order. */

@@ -78,14 +78,6 @@ admitting each family.
 
 ### A1. Gameplay and visuals
 
-6. **A1.6 Red jellies and Mohawks.** Run `enmRedJelly` (130) and
-   `enmMohawkmon` (128) with source movement, orientation, masks, collision
-   order, shot/stomp outcomes, time-stop, effects and currency. Audit the
-   `global.easter` and side-camera writes for the conditional `enmJellofish`
-   replacement, then cover both the ordinary and reachable replacement
-   paths. Verify active gas limits and retirement, with encounters that
-   distinguish the level 3-1 table from 3-2 and 3-3 in both modes.
-
 7. **A1.7 Squid and ink.** Run `enmSquid` (132), its swim and turn alarms,
    animation-timed kicks, hit and death paths, and `emitSquidInk`'s `squidInk`
    children. Verify mask/contact effects, time-stop, out-of-view handling and

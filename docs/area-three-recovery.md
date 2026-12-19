@@ -86,9 +86,8 @@ walls covering the source wall patches. On a successful placement, the
 admitted child executes Create synchronously and waits for the player's next
 region activation to reach its mask. Bubbles on that pending list neither
 age nor animate and are excluded from the active microbubble census.
-The Red Jelly, Mohawk and Squid channels perform their scheduling and
-placement rolls while their Create and lifetime events await their gameplay
-items. Their child RNG draws therefore enter the stream with those events.
+The Squid channels perform their scheduling and placement rolls while
+their Create and lifetime events await admission.
 
 Turtle Create snaps to the 16-pixel grid through subparentEnemy, chooses one
 of six frames, draws a swim speed in [0.5, 1) and chooses its horizontal
@@ -105,6 +104,50 @@ stop holds motion and animation, with the source's conditional alarm hold
 and continued death check. End Step retires turtles more than 64 pixels
 above or 640 pixels below the view top. Turtle art uses red, white and black
 from the Aquifer palette.
+
+### Red Jelly, Jellofish and Mohawk
+
+`scrInitialize` calls `scrGlobalStuff`, which writes `easter=1` on
+controller Create and ResetPlayer. Room transitions retain it. The camera's
+Collision with sideCamLocker writes zero even when the camera is already
+locked. The only other write is Red Jelly Create. It finishes the ordinary
+animation, speed, direction and damping draws, changes 1 to 2, creates
+Jellofish (131), then destroys itself. The spawner deactivates the original
+child it got back. The Jellofish starts active at x=240 and retains the
+snapped Y. Its Step observes the ordinary phase cutoff for births. With a
+value of zero or two, the Red Jelly stays on the normal pending list.
+
+The spawner probes Red Jelly placement with serialized mask 335. Its
+Create replaces that mask with 343; Jellofish sets 345. Those masks survive
+hit art and use the current X and Y scales. A Red Jelly uses random damping,
+turns at animation frame 6 after frame 1 rearms its kick, and flips downward
+when it rises eight pixels above the view. Jellofish re-aims at the enemy
+target on the first update of animation frame 0 and decays from a two-pixel
+kick. Its hit stops the kick. The Red Jelly hit damps both velocities
+again. Each uses its own five-step hit alarm, holds motion and the
+applicable alarm under time stop, and retains death and out-of-view checks.
+Both award six gems and issue their own hit and death cues. Red Jelly
+calls typical damage after the stomp script, so the same contact can hurt
+the player and kill the jelly.
+
+Mohawk (128) uses mask 338 for both placement and its live contacts. Its
+Create counts the newborn in `instance_number(subparentGas)` and destroys
+it above eight, then completes the velocity and overwritten heading draws.
+The Create check counts active gas registrations only. Alarm 2 changes
+rotation and reschedules from a 30–180 draw, with the ordinary truncating
+alarm setter. It sets the heading to 90 below the player. Ordinary Step
+rotates below the player and steers toward the enemy target above, using
+the written wall reflection expressions and a 32-pixel vertical margin
+for integration. A hit changes heading from bullet direction and the
+player's side. Mohawks damage on player contact and deflect each other
+outside stopped time. Death emits four moving particles, a flash and ten
+gems. Its End Step uses the standard view retirement.
+
+The Mohawk's Draw sets the sprite and X scale from nine direction intervals.
+The interval from 359 degrees through the wrap retains the last pose.
+The bank includes those directional sprites and the white shaderHit
+variants. Red Jelly has both vertical facings, and Jellofish uses PF1's
+blue accent for its source blue pixels.
 
 ### Water contact
 
