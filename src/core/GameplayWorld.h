@@ -2935,10 +2935,10 @@ public:
     bool nextLevelRequested() const { return run_.nextLevelRequested; }
     // Retire the old display first. This resets only room-local runtime state;
     // the owner must rebuild terrain and rebind generation/collision callbacks.
-    // 1-1 to 2-3: 1-3 leads to 2-1 (scrNextLevel).
+    // scrNextLevel advances to the next level or area inside the slice.
     bool prepareNextLevel(const downwell::Input& input, unsigned initialRingOrigin);
-    // Result Alarm 1 / scrNextLevel at 1-3 or 2-3, stopping before rmMain
-    // loads the next area: the end of a slice (world-one tapes end at 1-3).
+    // Result Alarm 1 / scrNextLevel at an area boundary, before rmMain
+    // loads the next area. Earlier route tests stop at 1-3 or 2-3.
     bool stopBeforeNextArea();
     // rmMenu, the garden, as a ground room (W1.16). It runs in its own
     // world, constructed for it (construction birth, no entry rooms) and

@@ -78,21 +78,12 @@ admitting each family.
 
 ### A1. Gameplay and visuals
 
-9. **A1.9 Finish the Aquifer run.** Verify clears, upgrade choice and carryover
-   into 3-2 and 3-3, underwater death from combat and drowning, Results, Retry
-   and Surface, records and save/restored options in both modes. Exercise
-   upgrades carried in from both earlier worlds, including a field/time-stop
-   upgrade and a weapon or projectile upgrade under water. Release the water,
-   enemy and bank state at exit. Assert that choosing the final 3-3 upgrade
-   reaches `LIMBO-1` without loading Limbo assets, and that Retry from Results
-   starts a clean run through 1-1 in the normal build.
-
 10. **A1.10 Pin the routes.** Extend `world-two` and `world-two-hard` into
     `world-three` and `world-three-hard`, retaining the earlier evidence with
     the new 3-1 entry assertions. Produce pinned boot-to-Limbo input tapes and
-    cover a natural Aquifer death and Retry, shops, side rooms and the
-    encounter and upgrade cases above with focused tapes. Seed the hard-mode
-    unlock and option as in the Catacomb replay, then drive the run by input.
+    cover a natural Aquifer death and Retry, shops, side rooms, enemy
+    encounters and upgrades carried underwater with focused tapes. Seed the
+    hard-mode unlock and option as in the Catacomb replay, then drive the run by input.
     Compare host ownership paths for RNG, oxygen, player state, water contact,
     spawns, collisions, draws and sound requests. Replay on a `START_AREA=1`,
     `COLLISION_OWNER=0` Amiga build and use dense checks around the surface,

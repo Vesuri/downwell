@@ -409,8 +409,11 @@ bool GameplayWorld::retireGameplayRoom() {
     if(!resetCompactScenery())return false;
     resetCompactSpawning();
     water_.reset();
+    oxygen_.reset(run_.hardMode);
     aquifer_.reset();
+    player_.setWaterContact(false);
     run_.inWater=false;
+    enemyCount_=0;
     return true;
 }
 

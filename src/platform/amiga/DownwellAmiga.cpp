@@ -2288,15 +2288,18 @@ __attribute__((noinline)) static int runDownwell(void) {
     // The builder swaps area packs after the old room's terrain, which
     // borrows their bytes, has retired.
     int builderArea=0;
+    const auto releaseBuilderPatterns=[&](){
+        builders=downwell::BuilderPatternPack(nullptr,0);
+        memory.releaseBuilderPatterns();gDownwellBuilderPatternBytes=0;
+        ++gDownwellBuilderPatternReleases;
+    };
     const auto acquireBuilderPatterns=[&](){
         const int area=entryArea();
         if(builders.valid()&&builderArea==area)return memory.builderPatterns()!=nullptr;
         if(builders.valid()){
             const auto* lifetimes=port.nativeTerrainInstances();
             if(lifetimes&&lifetimes->size())return false;
-            builders=downwell::BuilderPatternPack(nullptr,0);
-            memory.releaseBuilderPatterns();gDownwellBuilderPatternBytes=0;
-            ++gDownwellBuilderPatternReleases;
+            releaseBuilderPatterns();
         }
         using Family=downwell::BuilderPatternFamily;
         struct AreaPatterns { DownwellDataFile file; Family firstFamily; };
@@ -3586,11 +3589,8 @@ __attribute__((noinline)) static int runDownwell(void) {
                     // Terrain runs borrow prepared pattern bytes. Art/DMA
                     // teardown alone is insufficient: release only after all
                     // borrowing lifetimes have retired, including Retry paths.
-                    if(builders.valid()&&(!nativeTerrain||!nativeTerrain->size())){
-                        builders=downwell::BuilderPatternPack(nullptr,0);
-                        memory.releaseBuilderPatterns();gDownwellBuilderPatternBytes=0;
-                        ++gDownwellBuilderPatternReleases;
-                    }
+                    if(builders.valid()&&(!nativeTerrain||!nativeTerrain->size()))
+                        releaseBuilderPatterns();
                     if (!frontPack && !loadFrontBank(platform)) break;
                     // The front end's sounds, only while no run bank is resident.
                     if (soundBanks.bank(downwell::AmigaPaulaAudio::resident) == downwell::AmigaSoundBanks::none)
@@ -4211,6 +4211,9 @@ __attribute__((noinline)) static int runDownwell(void) {
                         !sliceEnd.prepare(memory.game(),memory.hud(),gameBitmap,source.data,source.bytes,nullSprite,palette)) {
                         exitCode=downwellGameplayFailed(__LINE__);break;
                     }
+                    releaseBuilderPatterns();
+                    soundBanks.scene(downwell::AmigaSoundBanks::none);
+                    soundBanks.resident(downwell::AmigaSoundBanks::none);
                     // The slice ends the run here: record it as saveStats would.
                     (void)port.recordRunEnd();
                     syncRunRecords(port);

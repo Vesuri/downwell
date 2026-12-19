@@ -288,4 +288,8 @@ room border continues to use its two-plane art.
 
 The old room retires before the builder pack is replaced. Aquifer patterns,
 CPU art and DMA planes stay resident through the clears for 3-2 and 3-3.
-The 3-3 clear reuses the clear-screen storage to show `LIMBO-1`.
+Room retirement clears the water contact and oxygen HUD along with the
+terrain, spawner and enemies. The 3-3 clear releases the Aquifer CPU art and
+DMA planes on entry. After the final choice, Result Alarm 1 advances the
+stage to 4-1. The port releases the pattern and audio banks, saves the run
+records and reuses the clear-screen storage to show `LIMBO-1`.
