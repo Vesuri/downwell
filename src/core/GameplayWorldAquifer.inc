@@ -15,9 +15,10 @@ bool GameplayWorld::createAquiferScenery(const downwell::DeferredCreateInstance&
     return true;
 }
 
-bool GameplayWorld::createAquiferBubble(int x,int y,bool small,bool rupture){
+bool GameplayWorld::createAquiferBubble(int x,int y,bool small,bool rupture,bool active){
     using Q=downwell::Fixed16;
     downwell::AquiferBubble bubble;
+    bubble.active=active;
     bubble.drawMotion(enemyRandom_,small);
     if(small){
         // airBubbleS Create's retry loop runs before the image RNG. Each
@@ -106,7 +107,7 @@ bool GameplayWorld::stepAquiferBubbles(std::uint32_t newest,int viewY){
     static constexpr bool bubbleKinds[]={true,false};
     for(bool small:bubbleKinds)for(unsigned i=0;i<aquifer_.bubbleCount;++i){
         auto& b=aquifer_.bubbles[i];
-        if(!b.live||b.small!=small||b.serial>newest)continue;
+        if(!b.live||!b.active||b.small!=small||b.serial>newest)continue;
         const bool bound=timeStopBound(b.sprite(hard),b.x,b.y);
         if(!b.step(hard,bound,water_,viewY,[this](int mask,std::int32_t x,std::int32_t y,bool& hit){
             return solidMeetingQ16(mask,x,y,false,hit);
@@ -142,7 +143,7 @@ bool GameplayWorld::playerDamageSpark(){
         Q::raw(player_.frameStartYFixed()*256+176L*65536),114,fourTenths,-100000);
 }
 
-bool GameplayWorld::hitCoral(int x,int y){
+bool GameplayWorld::damageAquiferPlayer(int x,int y,bool pushSideways){
     if(dead()||health_<=0||invulnerability_||run_.playerDamaged)return true;
     --health_;
     if(!run_.contactDamageNumber(player_.frameStartXFixed(),player_.frameStartYFixed(),x-240,y-176,240,176)||
@@ -150,7 +151,8 @@ bool GameplayWorld::hitCoral(int x,int y){
     run_.setPlayerHit();
     compactDamageSlowdown();
     invulnerability_=run_.upgrades.levels[7]?240:90;
-    player_.forceJump(0,-2*256); // scrTypicalDamage(1, 0, 2)
+    if(pushSideways)player_.contactKnockback(x-240,y-176); // scrTypicalDamage(1, 3, 2)
+    else player_.forceJump(0,-2*256); // scrTypicalDamage(1, 0, 2)
     run_.startRechargeSounds(player_);
     if(!applyRechargeEffects()||!requestCameraShake(5,8)||!playerDamageSpark()||!compactTimeoutField())return false;
     run_.noDamage=false; run_.areaNoDamage=false;
@@ -176,17 +178,17 @@ bool GameplayWorld::collideAquiferScenery(){
         const auto& c=aquifer_.corals[i];
         if(c.y<player.top-8||c.y>=player.bottom+4)continue;
         if(downwell::contactBoundsOverlap(player,downwell::contactPixelBounds(c.x,c.y,1,1,547))&&
-           !hitCoral(c.x,c.y))return false;
+           !damageAquiferPlayer(c.x,c.y,false))return false;
     }
     // airBubbleS separates overlapping bubbles; the equal-x tie only
     // changes the younger one's velocity. airBubbleMicro's event is empty.
     for(unsigned i=0;i<aquifer_.bubbleCount;++i){
         auto& a=aquifer_.bubbles[i];
-        if(!a.small)continue;
+        if(!a.small||!a.active)continue;
         const auto bounds=a.bounds(run_.hardMode);
         for(unsigned j=i+1;j<aquifer_.bubbleCount;++j){
             auto& b=aquifer_.bubbles[j];
-            if(!b.small||!downwell::contactBoundsOverlap(bounds,b.bounds(run_.hardMode)))continue;
+            if(!b.small||!b.active||!downwell::contactBoundsOverlap(bounds,b.bounds(run_.hardMode)))continue;
             if(a.x!=b.x)a.vx=a.x>b.x?13107:-13107;
             b.vx=b.x>=a.x?13107:-13107;
         }

@@ -62,8 +62,49 @@ families through `builderAquifer` and the common `scrBuilder` switch.
 | `G`, `J` | No creation in the Aquifer's area or common dispatch |
 | `S`, `>` | GateSwitch and shooter branches with zero placements. Neither is authored in a room, appears in the Aquifer spawner tables or has another `instance_create` call in the export |
 
-The compact world owns WaterLine, coral, Clam and bubbles. The depth
-spawner's channels are covered by the next gameplay item.
+The compact world owns WaterLine, coral, Clam, bubbles and the depth spawner.
+
+### Depth spawner and turtles
+
+The first ordinary builder segment creates Spawner (78) at `(x−100,y)`
+before pattern selection. The legacy `objSpawner` (344) has no room
+placement or creation call in the export. The VM's other immediate 344
+references are sprite and sound IDs. The compact scheduler runs the tables
+in `spawnerSet4` and `hardSet4`, including repeated object entries,
+the 3-2 normal squid channel's zero-attempt roll, and hard's separate refill
+interval of 128 in 3-1 and 112 in 3-2 and 3-3.
+[Scheduler order and placement](spawner-source-contract.md)
+
+Turtle (129), Red Jelly (130) and Squid (132) inherit from subparentEnemy
+(83), as does Mohawk (128) through subparentGas (127). The bubble
+objects (380 and 381) have no parent. The 20-enemy cap therefore counts
+active enemies and excludes all bubbles. A mask of -1 from a child leaves
+the Spawner using its own sprite 702 for the probe. Turtle and Red Jelly
+publish 335 and Mohawk publishes 338. The scheduler tests walls, active
+enemies and the depth-100 patch layer in source order, with solid compact
+walls covering the source wall patches. On a successful placement, the
+admitted child executes Create synchronously and waits for the player's next
+region activation to reach its mask. Bubbles on that pending list neither
+age nor animate and are excluded from the active microbubble census.
+The Red Jelly, Mohawk and Squid channels perform their scheduling and
+placement rolls while their Create and lifetime events await their gameplay
+items. Their child RNG draws therefore enter the stream with those events.
+
+Turtle Create snaps to the 16-pixel grid through subparentEnemy, chooses one
+of six frames, draws a swim speed in [0.5, 1) and chooses its horizontal
+direction. Step uses persistent mask 335 and the wall collision script,
+with 0.95 horizontal and 0.9 vertical damping, wall reflection and a
+horizontal push on animation frame 3. A shell impact consumes the bullet,
+creates spark 112, chooses sound 30 or 31, and latches the hit. The following
+unstopped Step sets downward velocity to 1 and arms Alarm 0 for five
+steps. Contact compares private `yy` with frame-start `ply+2`: a stomp
+deals 100 to the 50-HP turtle, while the other contact calls typical damage
+with impulses (3, 2). Death runs in the next ordinary Step, with blood,
+smoke, flash, four gems, corpse 337 and sound 123 on `waterEnemy`. Time
+stop holds motion and animation, with the source's conditional alarm hold
+and continued death check. End Step retires turtles more than 64 pixels
+above or 640 pixels below the view top. Turtle art uses red, white and black
+from the Aquifer palette.
 
 ### Water contact
 

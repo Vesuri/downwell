@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compare shared cavern spawner initialization with pinned VM assignments."""
+"""Compare Cavern or Aquifer spawner initialization with pinned VM assignments."""
 from hashlib import sha256
 from pathlib import Path
 import json
@@ -22,10 +22,18 @@ store = re.compile(r"pushi.e (\d+)\nconv.i.v\npushi.e -1\npush.v self.chan\n"
                    r"conv.v.i\npush.v \[arraypopaf\]self.(spChannel|spEnemy)\n"
                    r"pushi.e (\d+)\npopaf.e")
 expected = []
-for hard, name, digest in (
-    (0, "spawnerSet1", "f2f87b87c3567f5840210c9f417372d1fcf55f1ac76afd0ca599b0ce1ad0d74b"),
-    (1, "hardSet1", "f908b2619535f15ab931b1b83fa05754dd5a574462d93b26c074c21d77813768"),
-):
+tables = {
+    "cavern": (
+        (0, "spawnerSet1", "f2f87b87c3567f5840210c9f417372d1fcf55f1ac76afd0ca599b0ce1ad0d74b"),
+        (1, "hardSet1", "f908b2619535f15ab931b1b83fa05754dd5a574462d93b26c074c21d77813768"),
+    ),
+    "aquifer": (
+        (0, "spawnerSet4", "9d901112a11972e6a551955849ded7539f4e7f545e706830abec289d5a7a5a42"),
+        (1, "hardSet4", "50b98c61679480d2d39354aff10140f51e35454d86e0fb877d0799e295842281"),
+    ),
+}
+area = sys.argv[2] if len(sys.argv) > 2 else "cavern"
+for hard, name, digest in tables[area]:
     payload = (export / "Assembly" / f"gml_GlobalScript_{name}.asm").read_bytes()
     assert sha256(payload).hexdigest() == digest
     text = payload.decode()
@@ -56,4 +64,16 @@ binary = Path(sys.argv[1] if len(sys.argv) > 1 else root / "build/spawner-step-t
 actual = [list(map(int, row.split())) for row in
           subprocess.check_output([binary, "--configurations"], text=True).splitlines()]
 assert actual == expected, (actual, expected)
-print(f"Spawner configuration: {len(expected)} channel rows across six normal/hard cavern levels match pinned VM stores")
+if area == "aquifer":
+    objects = manifest["resources"]["objects"]
+    for ident, sprite, parent, mask in (
+        (78, 702, -1, -1), (128, 338, 127, 338), (129, 335, 83, 335),
+        (130, 343, 83, 335), (132, 324, 83, -1), (344, 699, -1, -1),
+        (380, 722, -1, -1), (381, 723, -1, -1),
+    ):
+        obj = objects[ident]
+        assert [obj[k] for k in ("spriteId", "parentId", "textureMaskId")] == [sprite, parent, mask]
+    assert objects[127]["parentId"] == 83
+    assert all(instance["objectId"] != 344 for room in manifest["resources"]["rooms"]
+               for instance in room["instances"])
+print(f"Spawner configuration: {len(expected)} channel rows across six normal/hard {area} levels match pinned VM stores")

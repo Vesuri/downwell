@@ -992,6 +992,7 @@ build/compact-balloon-test: tests/core/CompactBalloonTest.cpp $(wildcard src/cor
 test: verify-spawner-fixed test-catacomb-fliers
 verify-spawner-fixed: build/spawner-fixed-test
 	./build/spawner-fixed-test
+	python3 tools/verify-spawner-configuration.py build/spawner-fixed-test aquifer
 build/spawner-fixed-test: tests/core/SpawnerFixedStepTest.cpp $(wildcard src/core/*.h src/verify/*.h) src/core/GameMakerRandom.cpp
 	@mkdir -p build
 	$(CXX_LINK) -std=c++17 -O2 -Wall -Wextra -ffp-contract=off -Isrc -o $@ tests/core/SpawnerFixedStepTest.cpp src/core/GameMakerRandom.cpp

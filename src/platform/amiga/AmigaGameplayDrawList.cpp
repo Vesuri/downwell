@@ -530,7 +530,7 @@ bool AmigaGameplayDrawList::collect(const GameplayWorld& port, const UBYTE* pack
         const auto& scenery=port.aquiferScenery();
         for(unsigned i=scenery.bubbleCount;i--!=0;){
             const auto& b=scenery.bubbles[i];
-            if(!append(b.sprite(port.hardMode()),b.frame(),downwellPlayfieldX+b.x-worldViewX,b.y-worldViewY,0))
+            if(b.active&&!append(b.sprite(port.hardMode()),b.frame(),downwellPlayfieldX+b.x-worldViewX,b.y-worldViewY,0))
                 return false;
         }
         for(unsigned i=scenery.clamCount;i--!=0;){

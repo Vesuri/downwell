@@ -635,8 +635,7 @@ bool AreaOneBuilder::stepLiteral(const BuilderPatternPack& patterns,
         family = aquifer ? BuilderPatternFamily::areaThreeEnd : BuilderPatternFamily::areaTwoEnd;
     } else {
         if (!spawnerMade_) {
-            if (aquifer) ++deferredCreates_; // A1.5. Spawner Create sets up its channels.
-            else if (!emitObject(78, x_ - 100, y_, random, emit, context)) return false;
+            if (!emitObject(78, x_ - 100, y_, random, emit, context)) return false;
             spawnerMade_ = true;
         }
         unsigned sideIndex = 0;

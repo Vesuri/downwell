@@ -15,11 +15,16 @@ void require(bool condition, const char* message) {
 
 struct Births {
     unsigned walls = 0, boxes = 0, exits = 0, rooms = 0, shops = 0, surfaces = 0;
-    unsigned corals = 0, clams = 0, bubbles = 0;
+    unsigned corals = 0, clams = 0, bubbles = 0, spawners = 0;
+    int firstMainY = 0;
     static bool record(void* context, const DeferredCreateInstance& command) {
         auto& self = *static_cast<Births*>(context);
         switch (command.objectId) {
         case 60: ++self.walls; break;
+        case 78:
+            require(++self.spawners == 1 && command.x == 140 && command.y == self.firstMainY,
+                    "Aquifer spawner begins with the first ordinary pattern");
+            break;
         case 62: ++self.rooms; break;
         case 92:
             require(command.integerImageIndex == 16 || command.integerImageIndex == 17,
@@ -135,6 +140,7 @@ void level(const BuilderPatternPack& pack, unsigned number, bool hard, unsigned 
         const int count = builder.generationCount();
         const unsigned rows = builder.rowsGenerated();
         const GameMakerRandom previousRandom(random);
+        if(count==0&&!births.spawners)births.firstMainY=704+int(rows)*16;
         AreaOneBuilderStep step;
         require(builder.step(pack, random, Births::record, &births, step), "Aquifer builder step");
         require(builder.rowsGenerated() == rows + step.advancedRows, "Aquifer row publication");
@@ -179,7 +185,7 @@ void level(const BuilderPatternPack& pack, unsigned number, bool hard, unsigned 
             "complete Aquifer layout");
     require(births.rooms == builder.rightRoomsMade() && births.shops <= 1, "Aquifer side-room births");
     require(births.surfaces == unsigned(number==1),"only the splash pattern contains a WaterLine birth");
-    require(builder.deferredCreates() > 0, "Aquifer builder sees the deferred spawner");
+    require(births.spawners == 1 && builder.spawnerMade(), "one Aquifer spawner");
     require(births.corals && births.bubbles && births.bubbles % 4 == 0,"coral and groups of four microbubbles");
     require(hard?births.clams==0:births.clams>0,"hard T consumes no Clam birth");
 }

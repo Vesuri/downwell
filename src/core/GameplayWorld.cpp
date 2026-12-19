@@ -1832,7 +1832,11 @@ bool GameplayWorld::advanceEnemyAlarm(EnemyState& enemy,unsigned alarm){
             return !fired || skeletonAlarm(enemy, alarm);
         }
 
-        if (enemy.objectId == 112 && alarm1Fired) {
+        if (enemy.objectId == 129 && alarm0Fired) {
+            auto* turtle=steeringActor(enemy);
+            if(!turtle)return run_.effectsSucceeded=false;
+            turtle->hitStun=false;
+        } else if (enemy.objectId == 112 && alarm1Fired) {
             enemy.auxiliaryState = -enemy.auxiliaryState;
             enemy.alarm1 = 120 + (int)enemyRandom_.irandomSmall(180);
         } else if (enemy.objectId == 113) {
@@ -1946,7 +1950,8 @@ bool GameplayWorld::stepEnemyRoomEffect(downwell::InstanceHandle key,int publish
         return true;
     // Steering families and the eyefish step whenever active; they have no
     // awake gate.
-    if (enemy.objectId == 115 || enemy.objectId == 118 || enemy.objectId == 173 || downwell::catacombFlier(enemy.objectId))
+    if (enemy.objectId == 115 || enemy.objectId == 118 || enemy.objectId == 129 ||
+        enemy.objectId == 173 || downwell::catacombFlier(enemy.objectId))
         return stepSteeringEnemy(enemy);
     if (enemy.objectId == 114)
         return stepEyefish(enemy);
@@ -2284,7 +2289,8 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     if(water_.present()){
         for(unsigned i=0;i<aquifer_.clamCount;++i)
             if(aquifer_.clams[i].live)aquifer_.clams[i].advanceAnimation();
-        for(unsigned i=0;i<aquifer_.bubbleCount;++i)aquifer_.bubbles[i].advanceAnimation();
+        for(unsigned i=0;i<aquifer_.bubbleCount;++i)
+            if(aquifer_.bubbles[i].active)aquifer_.bubbles[i].advanceAnimation();
     }
     sceneryRepaintCount_=catacombRepaintCount_=0;
     (void)advanceCompactSceneryAnimation();
@@ -2377,8 +2383,13 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
     // objPlayer_n Begin Step advances activatey once, before gravity/motion.
     // Native camera offsets map to world view bottom 318 + cameraY.
     const auto activation = downwell::advanceMainRoomActivationChecked(activationY_,
-        318L * 256L + viewCameraYQ8(), enemyCount_,
+        318L * 256L + viewCameraYQ8(), enemyCount_ + aquifer_.bubbleCount,
         [this](unsigned i) {
+            if(i>=enemyCount_){
+                const auto& b=aquifer_.bubbles[i-enemyCount_];
+                return downwell::ActivationInstance{b.objectId(),b.active?downwell::ContactBounds{}:b.bounds(run_.hardMode),
+                    b.active,b.live};
+            }
             const auto& enemy = enemies_[i];
             if (enemy.active || !enemy.activationPending)
                 return downwell::ActivationInstance{enemy.objectId, {}, enemy.active, enemy.activationPending};
@@ -2389,6 +2400,10 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
                                                enemy.active, enemy.activationPending};
         },
         [this](unsigned i) {
+            if(i>=enemyCount_){
+                aquifer_.activateBubble(aquifer_.bubbles[i-enemyCount_]);
+                return true;
+            }
             if (!publishEnemyActivation(enemies_[i],true)) return false;
             enemies_[i].active = true;
             enemies_[i].activatedTick = tick_;
@@ -2579,7 +2594,8 @@ GameplayFrame GameplayWorld::step(std::uint8_t packedInput)
             auto& clam=aquifer_.clams[i];
             if(clam.live&&downwell::AlarmBank::advanceValue(clam.stunAlarm))clam.stunned=false;
         }
-        for(unsigned i=0;i<aquifer_.bubbleCount;++i)++aquifer_.bubbles[i].age;
+        for(unsigned i=0;i<aquifer_.bubbleCount;++i)
+            if(aquifer_.bubbles[i].active)++aquifer_.bubbles[i].age;
         if(playerInstance_.lifetimeId&&!advanceAquiferOxygenAlarms())return {};
     }
     if(!reconcilePhase(PhaseBoundary::alarm))return {};
@@ -3084,7 +3100,7 @@ SteeringReal exactQ8(long q8){
     if(!value.zero())value.high-=8u<<20; // Exact division by 256.
     return value;
 }
-bool steeringObject(int object){return object==115||object==118||object==173||downwell::catacombFlier(object);}
+bool steeringObject(int object){return object==115||object==118||object==129||object==173||downwell::catacombFlier(object);}
 }
 
 struct GameplayWorld::SteeringOps {
@@ -3143,7 +3159,7 @@ struct GameplayWorld::SteeringOps {
     }
     bool enemyDeath(){ // scrEnemyDeath, gunshotStop included
         world.run_.combo.state.enemyDefeated();world.run_.stopSound(world.run_.overlapSounds[1]);
-        if(downwell::catacombFlier(enemy->objectId))world.compactMomentDelay();
+        if(downwell::catacombFlier(enemy->objectId)||enemy->objectId==129)world.compactMomentDelay();
         ++world.run_.kills;world.compactLevelBeginCue();return true;
     }
     // scrSmoke(x,y,1,0) and scrFlashballfx(x,y,1,0,0) create objects with
@@ -3155,7 +3171,9 @@ struct GameplayWorld::SteeringOps {
     }
     bool currency(int money){ // scrCurrencySpawn: atrState follows stomped.
         if(!enemy)return false;
-        if(downwell::catacombFlier(enemy->objectId)){enemy->x=actor.pixelX-240;enemy->y=actor.pixelY-176;}
+        if(downwell::catacombFlier(enemy->objectId)||enemy->objectId==129){
+            enemy->x=actor.pixelX-240;enemy->y=actor.pixelY-176;
+        }
         enemy->reward=money;world.spawnReward(*enemy,actor.stomped);
         return world.run_.effectsSucceeded;
     }
@@ -3214,6 +3232,7 @@ downwell::SteeringFixedState* GameplayWorld::steeringActor(const EnemyState& ene
     if(!steeringObject(enemy.objectId)||slot<0||unsigned(slot)>=steeringCapacity||
        !enemy.lifetimeId||steeringOwner_[slot]!=enemy.lifetimeId)return nullptr;
     if(enemy.objectId==115)return &steering_[slot].jelly;
+    if(enemy.objectId==129)return &steering_[slot].turtle;
     if(downwell::catacombFlier(enemy.objectId))return &steering_[slot].flier;
     return &steering_[slot].ball;
 }
@@ -3328,6 +3347,9 @@ struct GameplayWorld::SpawnerOps {
             case 121:value=-1;return true; // enmObake also starts with its sprite as mask.
             case 122:value=625;return true;
             case 123:case 124:value=226;return true;
+            case 128:value=338;return true;
+            case 129:case 130:value=335;return true;
+            case 132:case 380:case 381:value=-1;return true;
             default:return false;
         }
     }
@@ -3348,7 +3370,12 @@ struct GameplayWorld::SpawnerOps {
     }
     bool viewHeight(int& value){value=284;return true;}
     bool create(int object,int x,int y,unsigned& id){
-        id=1;return world.createSpawnedEnemy(object,x,y);
+        id=1;
+        if(object==380||object==381)return world.createAquiferBubble(x,y,object==380,false,false);
+        // Run every channel's scheduler and placement. A1.6 and A1.7
+        // supply the remaining Create events.
+        if(object==128||object==130||object==132)return true;
+        return world.createSpawnedEnemy(object,x,y);
     }
     bool deactivate(unsigned){return true;} // Children are created inactive.
 };
@@ -3375,6 +3402,19 @@ bool GameplayWorld::createSpawnedEnemy(int object,int px,int py){
     unsigned slot=0;
     while(slot<steeringCapacity&&steeringOwner_[slot])++slot;
     if(slot==steeringCapacity)return run_.effectsSucceeded=false;
+    if(object==129){
+        auto* turtle=new(&steering_[slot].turtle) downwell::AquiferTurtle{};
+        SteeringOps ops{*this,nullptr,*turtle};
+        if(!turtle->create(px,py,enemyRandom_,ops))return run_.effectsSucceeded=false;
+        if(!configureEnemy(enemyCount_,129,335,turtle->pixelX-240,turtle->pixelY-176,
+            0,0,turtle->health,turtle->money,0,int(slot),-1,-1,0,0,false,false,true,0,335))return false;
+        auto& enemy=enemies_[enemyCount_-1];
+        enemy.imageSpeed=4;
+        enemy.imageFrame=turtle->startingFrame;
+        enemy.imagePhase=enemy.imageFrame*256u;
+        steeringOwner_[slot]=enemy.lifetimeId;++steeringPopulation_;
+        return publishEnemyImage(enemy,enemy.imagePhase);
+    }
     if(downwell::catacombFlier(object)){
         auto* flier=new(&steering_[slot].flier) downwell::CatacombFlier{};
         SteeringOps ops{*this,nullptr,*flier};
@@ -3448,6 +3488,23 @@ bool GameplayWorld::stepEyefish(EnemyState& enemy){
     return true;
 }
 
+bool GameplayWorld::stepAquiferTurtle(EnemyState& enemy,downwell::AquiferTurtle& turtle,SteeringOps& ops,bool frozen){
+    const unsigned frames=enemy.spriteId==335?6:1;
+    if(enemy.imagePhase>=frames*256)enemy.imagePhase-=frames*256;
+    if(!frozen){
+        if(!turtle.swim(enemy.imagePhase>>8,ops))return false;
+    }else if(enemy.alarm0>0&&!timeStopBound(335,enemy.x+240,enemy.y+176)){
+        ++enemy.alarm0;
+    }
+    if(!ops.sprite(turtle.hitStun?336:335))return false;
+    if(turtle.health>0)return true;
+    using Q=downwell::Fixed16;
+    const auto x=Q::raw(turtle.x16),y=Q::raw(turtle.y16);
+    return ops.enemyDeath()&&compactBloodfx(Q::fromInteger(turtle.pixelX),Q::fromInteger(turtle.pixelY))&&
+        ops.smokeQ16(x,y)&&ops.flashQ16(x,y)&&ops.currency(turtle.money)&&ops.corpse(337)&&
+        ops.sound(123,50,0,1,"waterEnemy")&&ops.destroy();
+}
+
 bool GameplayWorld::stepSteeringEnemy(EnemyState& enemy){
     auto* actor=steeringActor(enemy);
     if(!actor)return run_.effectsSucceeded=false;
@@ -3457,7 +3514,9 @@ bool GameplayWorld::stepSteeringEnemy(EnemyState& enemy){
     enemy.frozen=frozen;
     auto& slot=steering_[enemy.auxiliaryState];
     bool stepped;
-    if(downwell::catacombFlier(enemy.objectId)){
+    if(enemy.objectId==129){
+        stepped=stepAquiferTurtle(enemy,slot.turtle,ops,frozen);
+    }else if(downwell::catacombFlier(enemy.objectId)){
         if(!frozen)enemy.imageSpeed=slot.flier.rate;
         stepped=slot.flier.step(frozen,enemyRandom_,ops);
     }else stepped=enemy.objectId==115?slot.jelly.step(frozen,enemyRandom_,ops):slot.ball.step(frozen,enemyRandom_,ops);
@@ -3471,7 +3530,8 @@ bool GameplayWorld::stepSteeringEnemy(EnemyState& enemy){
     enemy.x=px-240;enemy.y=py-176;
     enemy.preciseX=enemy.x*256L;enemy.preciseY=enemy.y*256L;
     // image_index wraps at the current sprite's frame count.
-    const unsigned frames=downwell::catacombFlier(enemy.objectId)?downwell::enemySpriteFrameCount(enemy.spriteId):
+    const unsigned frames=enemy.objectId==129?(enemy.spriteId==335?6:1):
+        downwell::catacombFlier(enemy.objectId)?downwell::enemySpriteFrameCount(enemy.spriteId):
         enemy.spriteId==175||enemy.spriteId==703?1u:4u;
     while((enemy.imagePhase>>8)>=frames)enemy.imagePhase-=frames<<8;
     if(!publishEnemyImage(enemy,enemy.imagePhase))return false;
@@ -3510,6 +3570,40 @@ bool GameplayWorld::hitSteeringEnemy(EnemyState& enemy,std::uint32_t directionTu
     return true;
 }
 
+bool GameplayWorld::hitAquiferTurtleShell(EnemyState& enemy,downwell::Fixed16 x,downwell::Fixed16 y){
+    auto* turtle=steeringActor(enemy);
+    if(!turtle)return run_.effectsSucceeded=false;
+    if(!compactImmuneSpark(x,y))return false;
+    run_.soundPlay(30+int(enemyRandom_.chooseIndexSmall(2)),50,false,true);
+    turtle->hit=true;
+    return run_.effectsSucceeded;
+}
+
+bool GameplayWorld::collideAquiferTurtle(EnemyState& enemy,downwell::SteeringFixedState& turtle,
+    const downwell::ContactActor& contact){
+    if(dead()||health_<=0)return true;
+    const downwell::ContactActor player{player_.offsetXFixed(),player_.offsetYFixed(),player_.facing(),1,31};
+    const auto result=downwell::classifyEnemyContact(player,contact,129,player_.frameStartYFixed(),
+        turtle.stompCeilQ8()-176L*256);
+    using Q=downwell::Fixed16;
+    if(result==downwell::EnemyContact::stomp){
+        if(!compactBloodfx(Q::fromInteger(turtle.pixelX),Q::fromInteger(turtle.pixelY)))return false;
+        player_.stompBounce();
+        if(!requestCameraShake(2,10))return false;
+        turtle.health-=100;enemy.health=turtle.health;
+        run_.soundPlayOL(122,50,false,true,"footsteps");
+        run_.startRechargeSounds(player_);
+        if(!applyRechargeEffects())return false;
+        turtle.hit=true;turtle.stomped=true;
+        if(run_.upgrades.levels[0]&&!compactExplodingKnees(turtle.pixelX,turtle.pixelY,
+            240+int(downwell::roundGameMakerQ8(player_.frameStartXFixed())),
+            176+int(downwell::roundGameMakerQ8(player_.frameStartYFixed())),true))return false;
+    }else if(result==downwell::EnemyContact::damage){
+        return damageAquiferPlayer(turtle.pixelX,turtle.pixelY,true);
+    }
+    return run_.effectsSucceeded;
+}
+
 bool GameplayWorld::collideSteeringEnemies(){
     // objPlayer_n contacts: typStompable (115) and typical damage (118, 173).
     for(unsigned i=0;i<enemyCount_;++i){
@@ -3520,6 +3614,10 @@ bool GameplayWorld::collideSteeringEnemies(){
         const long stompY=actor->stompCeilQ8()-176L*256;
         const downwell::ContactActor contact{enemy.x*256L,enemy.y*256L,enemy.facing,1,
             downwell::enemyContactMask(enemy.objectId,enemy.spriteId,enemy.maskId)};
+        if(enemy.objectId==129){
+            if(!collideAquiferTurtle(enemy,*actor,contact))return false;
+            continue;
+        }
         bool active=true;int health=enemy.health;decltype(run_.kills) defeated=0;
         bool succeeded=true;
         const auto damage=[&](int x,int y){
@@ -3569,7 +3667,7 @@ bool GameplayWorld::collideSteeringEnemies(){
     };
     for(unsigned i=0;i<enemyCount_;++i){
         auto& self=enemies_[i];
-        if(!steeringObject(self.objectId)||!self.active||self.destroyRequested)continue;
+        if(!steeringObject(self.objectId)||self.objectId==129||!self.active||self.destroyRequested)continue;
         const auto selfBounds=downwell::contactWorldBounds({self.x*256L,self.y*256L,self.facing,1,
             downwell::enemyContactMask(self.objectId,self.spriteId,self.maskId)});
         known[i]=false;
@@ -4586,7 +4684,8 @@ bool GameplayWorld::typicalBulletDamage(EnemyState& enemy,int damage,std::uint32
     consumed=true;
     // soundPlay(29, 90, 0, 1) after the damage (a compact death runs inside
     // the damage below, so it plays first).
-    const bool immune=enemy.objectId==112||enemy.objectId==114; // bulletImmune
+    const bool immune=enemy.bulletImmune();
+    if(enemy.objectId==129)return hitAquiferTurtleShell(enemy,x,y);
     if(!immune)run_.soundPlay(29,90,false,true);
     if(steeringObject(enemy.objectId)){
         if(!hitSteeringEnemy(enemy,direction,damage))return run_.effectsSucceeded=false;
@@ -4816,7 +4915,11 @@ bool GameplayWorld::stepLaserBullet(BulletState& bullet,long generationCameraY){
         if(!downwell::contactBoundsOverlap(mask(py),b))continue;
         downwell::Fixed16 lx,ly;
         if(!publishedQ16(shot.x,240,lx)||!publishedQ16(shot.y,176,ly))return run_.effectsSucceeded=false;
-        if(enemy.objectId==112||enemy.objectId==114){ // bulletImmune: the 112 spark, then choose(30,31).
+        if(enemy.objectId==129){
+            if(!hitAquiferTurtleShell(enemy,lx,ly))return false;
+            destroy=true;break;
+        }
+        if(enemy.bulletImmune()){ // bulletImmune: the 112 spark, then choose(30,31).
             destroy=true;if(!compactImmuneSpark(lx,ly))return false;
             run_.soundPlay(30+int(enemyRandom_.chooseIndexSmall(2)),50,false,true);break;
         }

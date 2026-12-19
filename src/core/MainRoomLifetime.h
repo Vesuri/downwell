@@ -47,14 +47,14 @@ bool retireMainRoomObjectsChecked(unsigned count, int roomId, int area, long vie
     for (unsigned i = 0; i < count; ++i) {
         const LifetimeInstance instance = read(i);
         const bool red = instance.objectId == 118 || instance.objectId == 173;
-        const bool eyefish = steering && instance.objectId == 114;
+        const bool shortRange = steering && (instance.objectId == 114 || instance.objectId == 129);
         const bool steered = steering && (instance.objectId == 115 || red);
-        if (!instance.active || (!steered && !eyefish && !usesMainRoomOutOfView(instance.objectId, area))) continue;
+        if (!instance.active || (!steered && !shortRange && !usesMainRoomOutOfView(instance.objectId, area))) continue;
         if((instance.objectId==289)!=(phase==MainRoomLifetimePhase::step))continue;
         const long y = instance.y * 4096L;
-        const long above = eyefish ? 64L : instance.objectId==121 ? 320L :
+        const long above = shortRange ? 64L : instance.objectId==121 ? 320L :
             ((red&&steered)||instance.objectId==123||instance.objectId==124) ? 124L : 160L;
-        const long below = eyefish ? 640L : 3000L;
+        const long below = shortRange ? 640L : 3000L;
         if (y < viewTopQ12 - above * 4096 || y > viewTopQ12 + below * 4096)
             if (!retire(i)) return false;
     }

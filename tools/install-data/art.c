@@ -45,7 +45,8 @@ static const u16 UNFLIPPED[] = {111, 112, 113, 95, 457, 467, 83, 84, 85, 101, 11
     655, 656, 705};
 static const u16 FOUR_TURNS[] = {278, 463, 470, 704, 705};
 static const u16 MIRRORED[] = {127, 139, 550, 551, 568, 569, 575, 580, 0, 1, 3, 12, 15, 20, 27, 31, 37, 25, 26, 28, 29, 32, 33, 34,
-    35, 38, 40, 42, 153, 154, 163, 164, 166, 168, 170, 172, 173, 177, 186, 187, 188, 206, 278, 158, 165, 179, 281, 337, 291,
+    35, 38, 40, 42, 153, 154, 163, 164, 166, 168, 170, 172, 173, 177, 186, 187, 188, 206, 278, 158, 165, 179, 281,
+    335, 336, 337, 291,
     242, 244, 245};
 static const u16 ACTORS[] = {0, 1, 3, 12, 15, 20, 27, 31, 37, 25, 26, 28, 29, 32, 33, 34, 35, 38, 40, 42, 84, 85, 96, 101,
     133, 134, 153, 154, 157, 162, 163, 164, 166, 168, 170, 173, 175, 176, 177, 178, 181, 182, 183, 184, 185, 186, 187, 188,
@@ -999,7 +1000,7 @@ static int game_banks(Art* a)
     for (i = 0, nc = 0; i < ng; ++i) if (IN(a->rs.r[game[i]].id, CATACOMB_IDS)) boot[nb + nc++] = game[i];
     if (!write_bank(a, "Downwell.catacomb", boot + nb, 0, nc, BUDGET_CATACOMB, 0)) goto done;
     for (i = 0, nc = 0; i < ng; ++i) if (IN(a->rs.r[game[i]].id, AQUIFER_IDS)) boot[nb + nc++] = game[i];
-    if (!write_bank(a, "Downwell.aquifer", boot + nb, 0, nc, BUDGET_CAVERN, 0)) goto done;
+    if (!write_bank(a, "Downwell.aquifer", boot + nb, 0, nc, BUDGET_AQUIFER, 0)) goto done;
     if (!write_bank(a, "Downwell.boot", boot, 0, nb, BUDGET_BOOT, 0)) goto done;
     for (i = 0; i < nf; ++i) {
         const Rec* r = &a->rs.r[front[i]];

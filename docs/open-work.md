@@ -78,17 +78,6 @@ admitting each family.
 
 ### A1. Gameplay and visuals
 
-5. **A1.5 Aquifer spawner and turtles.** Extend the existing depth scheduler
-   to the `Spawner` (78) path and its normal and hard Aquifer channels. Keep
-   per-level timings, repeated entries, attempt draws and caps, child mask
-   tests, the first-main-pattern birth and deferred activation. Check the
-   legacy `objSpawner` path for actual reachability. Separate bubble lifetimes
-   from enemy caps according to the serialized parent IDs. Run `enmTurtle`
-   (129), including its motion, shell and contact rules, hit and death cues,
-   rewards and retirement. Close with turtles and the scheduled microbubble
-   and hard-mode refill bubble channels on native routes. Complete the other
-   scheduled families in A1.6 and A1.7 with their channel checks.
-
 6. **A1.6 Red jellies and Mohawks.** Run `enmRedJelly` (130) and
    `enmMohawkmon` (128) with source movement, orientation, masks, collision
    order, shot/stomp outcomes, time-stop, effects and currency. Audit the

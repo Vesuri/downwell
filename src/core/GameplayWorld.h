@@ -5,6 +5,7 @@
 #include "AquiferWater.h"
 #include "AquiferOxygen.h"
 #include "AquiferScenery.h"
+#include "AquiferTurtle.h"
 #include "RunAudioBinding.h"
 #include "EncounterInput.h"
 #include "GameplayFrame.h"
@@ -299,6 +300,7 @@ public:
         // Create clears it), read by scrDeadBody.
         int takenImpactDamage=0;
         int imageScaleY() const { return objectId == 117 ? snail.verticalFlip : 1; }
+        bool bulletImmune()const{return objectId==112||objectId==114||objectId==129;}
         bool castsShade()const{return health>0||(objectId!=122&&objectId!=123);}
         unsigned drawFrame() const {
             if (objectId == 119)
@@ -2442,6 +2444,10 @@ public:
                 (run_.effectsSucceeded=false);
         }
         if(command.objectId==78){
+            if(run_.stage.area==3){
+                unsigned id=0;
+                return (allocate(78,id)&&createCompactSpawner(command.y))||(run_.effectsSucceeded=false);
+            }
             // The current run frontend admits normal cavern mode only.
             if(!spawners_||run_.stage.area!=1||run_.stage.level<1||run_.stage.level>3)
                 return run_.effectsSucceeded=false;
@@ -3008,12 +3014,12 @@ private:
     bool checkAquiferWater(PlayerMotion& player,bool dead);
     bool advanceAquiferOxygenAlarms();
     bool createAquiferScenery(const downwell::DeferredCreateInstance&);
-    bool createAquiferBubble(int x,int y,bool small,bool rupture=false);
+    bool createAquiferBubble(int x,int y,bool small,bool rupture=false,bool active=true);
     bool payClamReward(downwell::AquiferClam&);
     bool stepClams(std::uint32_t newest);
     bool stepAquiferBubbles(std::uint32_t newest,int viewY);
     bool collideAquiferScenery();
-    bool hitCoral(int x,int y);
+    bool damageAquiferPlayer(int x,int y,bool pushSideways);
     bool playerDamageSpark();
     downwell::AquiferClam* clamAt(const downwell::ContactBounds&);
     EnemyLifecycleBinding enemyLifecycle_;
@@ -3333,6 +3339,7 @@ private:
         downwell::WhiteJellyFixedStep jelly;
         downwell::RedBallFixedStep ball;
         downwell::CatacombFlier flier;
+        downwell::AquiferTurtle turtle;
         SteeringActor():jelly(){}
     };
     static constexpr unsigned steeringCapacity=24;
@@ -3356,6 +3363,9 @@ private:
     void releaseSteering(const EnemyState& enemy);
     bool createCompactSpawner(int y);
     bool stepCompactSpawner(long generationCameraY);
+    bool stepAquiferTurtle(EnemyState&,downwell::AquiferTurtle&,SteeringOps&,bool frozen);
+    bool collideAquiferTurtle(EnemyState&,downwell::SteeringFixedState&,const downwell::ContactActor&);
+    bool hitAquiferTurtleShell(EnemyState&,downwell::Fixed16 x,downwell::Fixed16 y);
     bool createSpawnedEnemy(int object,int px,int py);
     bool stepSteeringEnemy(EnemyState& enemy);
     bool createEyefish(int x,int y);

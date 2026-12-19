@@ -28,7 +28,7 @@ struct SpawnerFixedStep {
     bool scriptActive=false;
 
     bool create(int area,int level,bool hard){
-        if((area!=1&&area!=2)||level<1||level>3)return false;
+        if(area<1||area>3||level<1||level>3)return false;
         *this={};enemyMaxCount=20;
         auto channel=[&](int start,int interval,int amplitude,int minimum,int maximum,bool above,
             unsigned count,int a,int b=0,int c=0,int d=0,int e=0,int f=0){
@@ -38,7 +38,29 @@ struct SpawnerFixedStep {
             const int enemies[]={a,b,c,d,e,f};
             for(unsigned j=0;j<count;++j)out.enemies[j]=enemies[j];
         };
-        if(area==2){
+        if(area==3){
+            // spawnerSet4 / hardSet4. Channels run in source index order.
+            if(hard){
+                channel(1200,1000,16,1,1,false,1,129);
+                channel(100,600,120,1,2,false,2,132,132);
+                channel(0,48,16,1,3,false,1,381);
+                if(level==1)channel(1000,210,32,1,2,false,3,130,130,132);
+                else channel(1000,level==2?210:200,32,1,2,false,3,130,128,132);
+                channel(0,level==1?128:112,16,1,1,false,1,380);
+            }else if(level==1){
+                channel(1200,200,16,1,1,false,1,129);
+                channel(2500,160,32,1,1,false,2,132,132);
+                channel(0,48,16,1,3,false,1,381);
+                channel(1000,240,32,1,1,false,3,130,130,130);
+            }else{
+                channel(800,180,16,1,1,false,2,129,129);
+                if(level==2)channel(800,250,32,1,2,false,4,128,132,130,130);
+                else channel(800,200,32,1,1,false,4,128,132,128,130);
+                channel(0,48,16,1,3,false,1,381);
+                if(level==2)channel(1000,480,80,0,1,false,1,132);
+                else channel(1500,600,80,2,4,false,1,132);
+            }
+        }else if(area==2){
             // spawnerSet2 and hardSet2, including the 0–1 spawn channel in 2-1
             // and duplicate targets, which both participate in the RNG stream.
             if(!hard){

@@ -16,7 +16,9 @@ struct AquiferBubble {
     unsigned phase=0, imageSpeed=0, age=0; // Q16 animation, four frames
     std::uint32_t serial=0;
     int x=0, y=0;
-    bool small=false, live=true, animate=true;
+    bool small=false, live=true, active=true, animate=true;
+
+    int objectId()const{return small?380:381;}
 
     int sprite(bool hard)const{return small?722:hard?724:723;}
     unsigned frame()const{return (phase>>16)&3u;}
@@ -132,13 +134,17 @@ struct AquiferScenery {
         if(bubbleCount==sizeof bubbles/sizeof *bubbles)return false;
         bubble.serial=++serial;
         bubbles[bubbleCount++]=bubble;
-        if(!bubble.small)++microCount;
+        if(bubble.active&&!bubble.small)++microCount;
         return true;
+    }
+    void activateBubble(AquiferBubble& b){
+        b.active=true;
+        if(!b.small)++microCount;
     }
     void retireBubble(AquiferBubble& b){
         if(!b.live)return;
         b.live=false;
-        if(!b.small)--microCount;
+        if(b.active&&!b.small)--microCount;
     }
     void compactBubbles(){
         unsigned kept=0;

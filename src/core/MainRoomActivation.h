@@ -21,7 +21,7 @@ struct ActivationInstance {
 struct MainRoomActivationResult { bool succeeded; unsigned activated; };
 // Failure retains the advanced frontier and completed activations. The caller
 // must latch it and stop the frame, not retry a partially published region.
-// steering admits the compact owner's 114/115/118/173 records (GameplayWorld).
+// The compact world's spawner also owns the steering families and bubbles.
 template<class Read, class Activate>
 MainRoomActivationResult advanceMainRoomActivationChecked(int& activationY, long viewBottomQ8,
                                    unsigned count, Read read, Activate activate, bool steering = false) {
@@ -30,13 +30,14 @@ MainRoomActivationResult advanceMainRoomActivationChecked(int& activationY, long
     unsigned activated = 0;
     for (unsigned i = 0; i < count; ++i) {
         const ActivationInstance instance = read(i);
-        const bool enemy = instance.objectId == 111 || instance.objectId == 112 ||
+        const bool eligible = instance.objectId == 111 || instance.objectId == 112 ||
             instance.objectId == 113 || instance.objectId == 116 ||
             instance.objectId == 117 || instance.objectId == 119 || instance.objectId == 120 || instance.objectId == 126 ||
             (instance.objectId>=121&&instance.objectId<=124) ||
             (steering && (instance.objectId == 114 || instance.objectId == 115 ||
-                          instance.objectId == 118 || instance.objectId == 173));
-        if (enemy && !instance.active && instance.pending &&
+                          instance.objectId == 118 || instance.objectId == 129 || instance.objectId == 173 ||
+                          instance.objectId == 380 || instance.objectId == 381));
+        if (eligible && !instance.active && instance.pending &&
             instance.bounds.left < instance.bounds.right && instance.bounds.top < instance.bounds.bottom &&
             instance.bounds.left <= 480 && instance.bounds.right > 0 &&
             instance.bounds.top <= activationY && instance.bounds.bottom > 0) {

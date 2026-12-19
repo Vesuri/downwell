@@ -152,7 +152,9 @@ SELECTIONS = {
         165: None,   # sprSnakeDead
         179: None,   # sprSnailDead
         281: None,   # sprCrawlerDead
-        337: None,   # sprGroundedTurtleDead
+        335: None,   # sprTurtle
+        336: None,   # sprTurtleHit
+        337: None,   # sprTurtleDead (also used by the ground turtle)
         173: None,   # sprFrogDamage
         175: None,   # sprEnmJellyHit
         176: None,   # sprEnmWhiteJelly
@@ -994,7 +996,7 @@ def build_records(manifest, extracted, profile, language_path=None):
             if (profile == "hud" and sprite_id == 408) or (profile == "game" and sprite_id in (127, 139, 550, 551, 568, 569, 575, 580,
                     0, 1, 3, 12, 15, 20, 27, 31, 37, 25, 26, 28, 29, 32, 33, 34, 35, 38, 40, 42,
                     153, 154, 163, 164, 166, 168, 170, 172, 173, 177, 186, 187, 188, 206, 278,
-                    158, 165, 179, 281, 337, 291, 242, 244, 245)):
+                    158, 165, 179, 281, 335, 336, 337, 291, 242, 244, 245)):
                 mirrored = canvas.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
                 pixels = [pixel_to_pen(pixel) for pixel in mirrored.get_flattened_data()]
                 stride, data = encode_planar(pixels, mirrored.width, mirrored.height)

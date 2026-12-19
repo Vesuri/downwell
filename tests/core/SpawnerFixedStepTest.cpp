@@ -3,6 +3,7 @@
 #include "core/GameMakerRandom.h"
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 // The compact world's Q8 spawner against SpawnerStep, its VM form: the same
 // player path, fall depths, view, walls and enemies give the same RNG draws,
 // masks and creations, in both difficulties and all three levels.
@@ -81,7 +82,21 @@ struct FixedOps {
     bool deactivate(unsigned){return true;}
 };
 }
-int main(){
+int main(int argc,char** argv){
+    if(argc==2&&std::strcmp(argv[1],"--configurations")==0){
+        for(bool hard:{false,true})for(int level=1;level<=3;++level){
+            downwell::SpawnerFixedStep spawner;
+            check(spawner.create(3,level,hard)&&spawner.enemyMaxCount==20);
+            for(unsigned i=0;i<spawner.channelCount;++i){
+                const auto& c=spawner.channels[i];
+                std::printf("%d %d %u %d %d %d %d %d %d",hard,level,i,c.countdownQ8/256,
+                    c.interval,c.amplitude,c.minimum,c.maximum,c.above);
+                for(unsigned j=0;j<c.enemyCount;++j)std::printf(" %d",c.enemies[j]);
+                std::puts("");
+            }
+        }
+        return 0;
+    }
     // The view grid on every Q8 offset of a few 16-pixel cells, both ways.
     for(std::int32_t y=-70000;y<=70000;y+=37)for(bool above:{false,true}){
         N reference;int fixed;
