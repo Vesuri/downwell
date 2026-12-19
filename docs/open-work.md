@@ -140,29 +140,15 @@ Baseline at `51e18196` (19.12.2026,
 - Both tapes carry Laser Sight (the hard tape from the Caverns, the normal
   one in world 3). Its cost counts toward parity.
 
-The savings expected below add up to about 8 ms in normal world 2 and
-18 ms in hard world 2, which is enough there. World 3 gains about
+A3.1 took 2.4 ms off the normal world-2 mean and 3.6 ms off the hard one
+([evidence](amiga-frame-cost.md#a31-the-gas-circles-in-one-call)). World 2
+still trails world 1's mean by 1.3 ms in normal and 19.6 ms in hard mode.
+A3.4 and A3.7 cover 4–7 ms of the hard gap. The rest is for A3.9; the hard
+BOB stage still averages 12.4 ms against 4.9. World 3 gains about
 35–50 ms, against a gap of 53 ms in normal and 42 ms in hard; A3.9 covers
 the rest.
 
-1. **A3.1 Fill the Catacomb gas puffs as spans (world 2).**
-   - Today, the gas fliers (objects 122 and 123) draw each puff and their
-     own body as filled circles, twice (outline pen, then fill pen). The
-     draw list emits one `gameplayCircleMarker` per circle, and
-     `AmigaGameplayActors::draw` drains the blitter, then fills each circle
-     row by row: one `amigaRendererFillRect` call per row, through its byte
-     loop with a blue-plane test per byte. Normal 2-2 and 2-3 updates make
-     125–143 calls (7.1 and 8.1 ms), hard 2-1 makes 244 (13.3 ms). The
-     world-two tape draws 24 circles per frame where any are on screen,
-     of radius 3 pixels on average and 8 at most.
-   - Change: precompute each sixteenth-radius's row spans (the radius is
-     at most 8 pixels), and write a circle's rows into the planes with word
-     masks in one call. Drain the blitter once for all circles in a run of
-     markers, and damage their rows once.
-   - Expected saving: 6–7 ms per normal world-2 update, 11–12 ms per hard.
-   - Verify: the published PF1 bytes match the current path at Catacomb
-     checkpoints (C3's method), with gas fliers on screen.
-2. **A3.2 Draw three-plane BOBs on the blitter (world 3).**
+1. **A3.2 Draw three-plane BOBs on the blitter (world 3).**
    - Today, with the blue plane, `drawsBluePlane` switches off the masked
      blitter in `AmigaRenderer.c` and the prepared frames of sprites with a
      blue accent, so the CPU composes every Aquifer BOB. The BOB stage
@@ -180,7 +166,7 @@ the rest.
    - Expected saving: 20–28 ms per update.
    - Verify: the Aquifer DMA banks against the converter, Chip and Fast fit
      at the 3-1 overlap, and the BOB pixel oracle on Aquifer frames.
-3. **A3.3 Use the blitter for the third plane in effects, fields and fills
+2. **A3.3 Use the blitter for the third plane in effects, fields and fills
    (world 3).**
    - Today, `AmigaEffectSurface::publish` only blits two-plane displays,
      so the Aquifer publishes effect words on the CPU (`publishWord`). The
@@ -196,7 +182,7 @@ the rest.
      rectangles by blitter in every plane.
    - Expected saving: about 3 ms per update, and about 65 ms off each spark
      update.
-4. **A3.4 Let the row restore overlap composition with Laser Sight shown
+3. **A3.4 Let the row restore overlap composition with Laser Sight shown
    (worlds 2 and 3).**
    - Today, while a ray or field is visible, the row restore is not queued
      before composition, so `syncGameRows` restores and drains afterwards.
@@ -211,7 +197,7 @@ the rest.
      test actors every update. This takes over W3.14's Laser Sight part.
    - Expected saving: 6–9 ms per world-3 update and 3–4 ms per hard
      world-2 update.
-5. **A3.5 Extend the terrain batch to three planes (world 3).**
+4. **A3.5 Extend the terrain batch to three planes (world 3).**
    - Today, `AmigaTerrainPainter::paint` switches the terrain batch off with
      the blue plane, so new rows paint tile by tile through
      `amigaRendererDrawAsset`. Scroll averages 1.64 ms, against 0.76 (2.15
@@ -219,7 +205,7 @@ the rest.
      `drawMainWorldSpan`.
    - Change: extend the batch and its blitter flush to the third plane.
    - Expected saving: about 1 ms per update, plus the row-painting spikes.
-6. **A3.6 Prepare the Catacomb and Aquifer initial terrain (handoffs).**
+5. **A3.6 Prepare the Catacomb and Aquifer initial terrain (handoffs).**
    - Today, world 1 starts every level from the host-composed initial
      raster (`AmigaInitialTerrain`, the `TINI` table: area 1's room 11).
      Worlds 2 and 3 paint theirs during the handoff: 347 ms of world 2's
@@ -233,7 +219,7 @@ the rest.
      500 ms off each world-3 handoff.
    - Verify: the converter generates and audits the tables like the other
      banks. Account for their Fast residency per area.
-7. **A3.7 Draw Catacomb scenery through the batch (world 2).**
+6. **A3.7 Draw Catacomb scenery through the batch (world 2).**
    - Today, `drawCatacombScenery` draws each decoration through
      `amigaRendererDrawAsset`: 34.6 ms of hard update 11308 (167 ms traced,
      its scroll stage saturated), beside the batch flush waiting for the
@@ -244,7 +230,7 @@ the rest.
    - Change: emit scenery into the terrain batch or as prepared rows.
    - Expected saving: 25–30 ms at 11308, and 1–3 ms of the hard scroll
      mean.
-8. **A3.8 Speed up the Aquifer's simulation (world 3).**
+7. **A3.8 Speed up the Aquifer's simulation (world 3).**
    - Today, the step averages 21.9 ms, against 15.2 (23.0 against 14.0 in
      hard mode):
      - `stepAquiferBubbles`: 4.5–6.0 ms on typical updates and 12.2 ms at
@@ -259,8 +245,8 @@ the rest.
    - Expected saving: 4–8 ms per update.
    - Verify: the Aquifer witnesses, whose focus windows include bubbles,
      ink and turtles.
-9. **A3.9 Take the remaining gameplay owners.**
-   - Re-census after A3.1–A3.8, then take the remaining owners in census
+8. **A3.9 Take the remaining gameplay owners.**
+   - Re-census after A3.2–A3.8, then take the remaining owners in census
      order until the gameplay checks pass. Trace any update still above
      world 1's worst.
    - Known now:
@@ -270,8 +256,11 @@ the rest.
      - the side-room camera updates (101 ms mean against 45);
      - smoke composition (6.0 ms at 19570);
      - the world-2 step (jumpy-skull meetings 2.2 ms, fliers 1.6 ms), if
-       world 2 still misses.
-10. **A3.10 Shorten the remaining handoff work.**
+       world 2 still misses;
+     - the hard world-2 BOB stage (12.4 ms against 4.9 after A3.1): trace
+       a hard 2-1 update to split the remaining circle fills from the
+       other BOBs.
+9. **A3.10 Shorten the remaining handoff work.**
     - Trace the handoffs again after A3.5 and A3.6.
     - Known now: the 2-3 to 3-1 entry prepares a cold actor-frame table
       (233 ms) and validates the plane bank (70 ms). 1-3 to 2-1 does the
@@ -279,7 +268,7 @@ the rest.
     - Each re-entry also reloads a bank (68 ms), as world 1's does.
     - Change: remove the work that world 1's 1-1 entry does not do, until
       the handoff checks pass.
-11. **A3.11 Run the parity census, then measure memory.**
+10. **A3.11 Run the parity census, then measure memory.**
     - Re-run both census replays. Every parity check must pass, world 1
       must stay within section 5's tolerances of the baseline, and the
       quiet fall must stay at 164 fields.

@@ -188,6 +188,42 @@ void requireRuntimeSprite(const std::vector<UBYTE>& pack,
 
 int main(int argc, char** argv) {
     {
+        // Gas circles: one call against one rectangle per row, over every
+        // sixteenth radius, pen, clip edge and ring wrap, in two and three
+        // planes, on pseudo-random backgrounds.
+        static UBYTE fast[downwellAquiferRingBytes],slow[downwellAquiferRingBytes],hud[downwellLayerBytes];
+        unsigned seed=1,circles=0;
+        for(auto& byte:fast){seed=seed*1103515245u+12345u;byte=UBYTE(seed>>16);}
+        std::copy(std::begin(fast),std::end(fast),slow);
+        for(int blue=0;blue<2;++blue)for(unsigned origin:{0u,7u,300u,319u}){
+            AmigaRenderer a,b;
+            amigaRendererInit(&a,fast,hud);amigaRendererInit(&b,slow,hud);
+            a.gameHasBluePlane=b.gameHasBluePlane=blue;
+            amigaRendererSetGameOrigin(&a,origin);amigaRendererSetGameOrigin(&b,origin);
+            amigaRendererSetClipRect(&a,downwellPlayfieldX,0,downwellPlayfieldWidth,downwellDisplayHeight);
+            amigaRendererSetClipRect(&b,downwellPlayfieldX,0,downwellPlayfieldWidth,downwellDisplayHeight);
+            const int xs[]={downwellPlayfieldX-9,downwellPlayfieldX-3,downwellPlayfieldX+5,downwellPlayfieldX+77,
+                downwellPlayfieldX+downwellPlayfieldWidth-4,downwellPlayfieldX+downwellPlayfieldWidth+6};
+            const int ys[]={-9,-2,3,140,downwellDisplayHeight-3,downwellDisplayHeight+8};
+            for(unsigned radius16=0;radius16<=128;++radius16)for(unsigned pen=0;pen<(blue?8u:4u);++pen)
+              for(int x:xs)for(int y:ys){
+                amigaRendererFillCircle(&a,x,y,radius16,pen);
+                const int radius=int(radius16>>4),limit=int(radius16*radius16);
+                int span=radius;
+                amigaRendererFillRect(&b,x-span,y,2*span+1,1,pen);
+                for(int dy=1;dy<=radius;++dy){
+                    while(256*(span*span+dy*dy)>limit)--span;
+                    amigaRendererFillRect(&b,x-span,y-dy,2*span+1,1,pen);
+                    amigaRendererFillRect(&b,x-span,y+dy,2*span+1,1,pen);
+                }
+                require(std::equal(std::begin(fast),std::end(fast),slow),
+                    "gas circle fill matches one rectangle per row");
+                ++circles;
+            }
+        }
+        std::cout<<circles<<" gas circle fills match their row rectangles\n";
+    }
+    {
         unsigned lines=0;
         for(int x0=-8;x0<=8;++x0)for(int y0=-8;y0<=8;++y0)
           for(int x1=-8;x1<=8;++x1)for(int y1=-8;y1<=8;++y1){

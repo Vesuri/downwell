@@ -3775,6 +3775,35 @@ The mechanisms behind the differences, from the code at `51e18196`:
 - **The prepared initial terrain.** `AmigaInitialTerrain` covers only area
   1's room 11 with wall tile 51 and no fragments or decorations.
 
+### A3.1: the gas circles in one call
+
+`amigaRendererFillCircle` writes a gas circle's rows into the planes with
+word masks in one call, instead of one `amigaRendererFillRect` per row. A
+run of circle markers drains the blitter once. The host renderer test
+compares it with the row rectangles over every sixteenth radius 0–128,
+every pen, both clip edges, four ring origins and two and three planes:
+222,912 circles, byte-identical. The `SCENE_VERIFY` oracle keeps the row
+rectangles.
+
+Census replays against the `51e18196` baseline, same build flags:
+
+| Measure | Normal before | Normal after | Hard before | Hard after |
+| --- | ---: | ---: | ---: | ---: |
+| World 2 gameplay mean / median ms | 39.5 / 38.1 | 37.1 / 36.6 | 57.0 / 54.9 | 53.4 / 50.7 |
+| World 2 BOB stage mean / worst ms | 9.87 / 38.4 | 7.58 / 26.6 | 15.90 / 50.3 | 12.44 / 37.5 |
+| World 2 worst ms | 131.3 (16353) | 122.4 (16353) | 217.2 (11308) | 211.2 (11308) |
+| World 2 side-room camera mean ms | 44.9 | 42.3 | 76.5 | 73.0 |
+| World 1 gameplay mean ms | 35.7 | 35.8 | 33.7 | 33.8 |
+| World 1 worst ms | 130.8 (8742) | 135.1 (3652) | 141.5 (5271) | 129.4 (5271) |
+
+World 2's worst update and side-room camera mean now pass the parity
+checks in normal mode. Worlds 1 and 3 draw no circles. World 1's normal
+worst moved to update 3652, a shop entry: its shop stage saturates the
+census at 65.4 ms in both runs, every other stage is within 0.2 ms, and
+the whole update rose from 125.8 to 135.1 ms. World 1's hard 1-2 to 1-3
+handoff took 751 ms against 644; its other handoffs moved by −30 to
++20 ms. Both are outside the code this change touches.
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.

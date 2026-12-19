@@ -68,6 +68,10 @@ void amigaRendererClearClipRect(AmigaRenderer* renderer);
 void amigaRendererFillRect(AmigaRenderer* renderer,
                            int x, int y, int width, int height,
                            unsigned pen);
+/* Gas Draw's filled circle: centre x/y, radius in sixteenths of a pixel.
+   The same rows as one amigaRendererFillRect per span, written in one call. */
+void amigaRendererFillCircle(AmigaRenderer* renderer, int x, int y,
+                             unsigned radius16, unsigned pen);
 /* CPU-only binary coverage, MSB first. Preserves unmasked pixels and padding. */
 void amigaRendererDrawCoverageWord(AmigaRenderer*,int x,int y,UWORD bits,unsigned pen);
 /* Final planar colours under alpha, MSB first; one placement for both planes. */

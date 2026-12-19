@@ -80,20 +80,23 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
             continue;
         }
         if(bob.sprite==gameplayCircleMarker){
-            AmigaHardware::blitterDrain();
-            const int radius=bob.frame>>4, limit=int(bob.frame)*bob.frame;
-            int span=radius;
-            const auto row=[&](int y){
-                amigaRendererFillRect(&renderer,bob.x-span,y,2*span+1,1,bob.flip);
+            // Circles start no blits, so a run of them drains once.
+            if(!i||bobs[i-1].sprite!=gameplayCircleMarker)AmigaHardware::blitterDrain();
+            const int radius=bob.frame>>4;
+            amigaRendererFillCircle(&renderer,bob.x,bob.y,bob.frame,bob.flip);
 #ifdef DOWNWELL_SCENE_VERIFY
-                amigaRendererFillRect(&oracle,bob.x-span,y,2*span+1,1,bob.flip);
-#endif
-            };
-            row(bob.y);
-            for(int dy=1;dy<=radius;++dy){
-                while(256*(span*span+dy*dy)>limit)--span;
-                row(bob.y-dy);row(bob.y+dy);
+            // The oracle keeps one rectangle per row.
+            {
+                const int limit=int(bob.frame)*bob.frame;
+                int span=radius;
+                amigaRendererFillRect(&oracle,bob.x-span,bob.y,2*span+1,1,bob.flip);
+                for(int dy=1;dy<=radius;++dy){
+                    while(256*(span*span+dy*dy)>limit)--span;
+                    amigaRendererFillRect(&oracle,bob.x-span,bob.y-dy,2*span+1,1,bob.flip);
+                    amigaRendererFillRect(&oracle,bob.x-span,bob.y+dy,2*span+1,1,bob.flip);
+                }
             }
+#endif
             const int top=bob.y-radius<0?0:bob.y-radius;
             const int bottom=bob.y+radius>=downwellDisplayHeight?downwellDisplayHeight:bob.y+radius+1;
             if(bottom>top)rows.damage(origin,top,bottom-top,(UBYTE)(1u<<buffer));

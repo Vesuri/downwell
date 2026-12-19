@@ -746,6 +746,78 @@ void amigaRendererFillRect(AmigaRenderer* renderer,
     }
 }
 
+typedef struct CircleSpans {
+    UBYTE* game;
+    unsigned origin;
+    int clipLeft, clipRight, clipTop, clipBottom, blue;
+    UWORD low, high, third;
+} CircleSpans;
+
+static void fillCircleSpan(const CircleSpans* c, int y, int left, int right) {
+    UBYTE* row;
+    int word, lastWord;
+    UWORD firstMask, lastMask;
+    if (y < c->clipTop || y >= c->clipBottom) return;
+    if (left < c->clipLeft) left = c->clipLeft;
+    if (right > c->clipRight) right = c->clipRight;
+    if (left >= right) return;
+    row = c->game + (ULONG)((UWORD)(c->origin + (unsigned)y) % downwellGameRingHeight) *
+        downwellBytesPerPlaneLine;
+    word = left >> 4;
+    lastWord = (right - 1) >> 4;
+    firstMask = (UWORD)(0xffffu >> (left & 15));
+    lastMask = (UWORD)(0xffffu << (15 - ((right - 1) & 15)));
+    for (; word <= lastWord; firstMask = 0xffff, ++word) {
+        UBYTE* target = row + word * 2;
+        const UWORD mask = word == lastWord ? (UWORD)(firstMask & lastMask) : firstMask;
+        writeWord(target, (UWORD)((readWord(target) & (UWORD)~mask) | (c->low & mask)));
+        target += downwellGameRingPlaneBytes;
+        writeWord(target, (UWORD)((readWord(target) & (UWORD)~mask) | (c->high & mask)));
+        if (c->blue) {
+            target += downwellGameRingPlaneBytes;
+            writeWord(target, (UWORD)((readWord(target) & (UWORD)~mask) | (c->third & mask)));
+        }
+    }
+}
+
+void amigaRendererFillCircle(AmigaRenderer* renderer, int x, int y,
+                             unsigned radius16, unsigned pen) {
+    const int radius = (int)(radius16 >> 4);
+    const int limit = (int)(radius16 * radius16);
+    int span = radius, dy;
+    CircleSpans c;
+    if (renderer->target != renderer->game) {
+        /* Reference shape: one rectangle per row. */
+        amigaRendererFillRect(renderer, x - span, y, 2 * span + 1, 1, pen);
+        for (dy = 1; dy <= radius; ++dy) {
+            while (256 * (span * span + dy * dy) > limit) --span;
+            amigaRendererFillRect(renderer, x - span, y - dy, 2 * span + 1, 1, pen);
+            amigaRendererFillRect(renderer, x - span, y + dy, 2 * span + 1, 1, pen);
+        }
+        return;
+    }
+    c.game = renderer->game;
+    c.origin = renderer->gameOrigin;
+    c.clipLeft = renderer->clipX < 0 ? 0 : renderer->clipX;
+    c.clipRight = renderer->clipX + renderer->clipWidth;
+    if (c.clipRight > downwellVisibleWidth) c.clipRight = downwellVisibleWidth;
+    c.clipTop = renderer->clipY < 0 ? 0 : renderer->clipY;
+    c.clipBottom = renderer->clipY + renderer->clipHeight;
+    if (c.clipBottom > downwellDisplayHeight) c.clipBottom = downwellDisplayHeight;
+    if (c.clipLeft >= c.clipRight || c.clipTop >= c.clipBottom ||
+        y + radius < c.clipTop || y - radius >= c.clipBottom) return;
+    c.blue = drawsBluePlane(renderer);
+    c.low = (pen & 1) ? 0xffff : 0;
+    c.high = (pen & 2) ? 0xffff : 0;
+    c.third = (pen & 4) ? 0xffff : 0;
+    fillCircleSpan(&c, y, x - span, x + span + 1);
+    for (dy = 1; dy <= radius; ++dy) {
+        while (256 * (span * span + dy * dy) > limit) --span;
+        fillCircleSpan(&c, y - dy, x - span, x + span + 1);
+        fillCircleSpan(&c, y + dy, x - span, x + span + 1);
+    }
+}
+
 void amigaRendererCacheHudColumns(UWORD* cache, const UBYTE* source, unsigned firstWord, unsigned words) {
     unsigned y, plane, word;
     for (y = 0; y < downwellDisplayHeight; ++y)
