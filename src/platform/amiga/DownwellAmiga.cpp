@@ -130,7 +130,7 @@ extern "C" int amigaBlitterComposeFieldBands(const UBYTE*,UBYTE*,const downwell:
 extern "C" int amigaBlitterCaptureField(UBYTE*,const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD);
 extern "C" int amigaBlitterRestoreField(const UBYTE*,const UBYTE*,UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD);
 extern "C" int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,
-    UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int);
+    UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int,UWORD);
 #ifdef DOWNWELL_PREPARED_FIELDS_VERIFY
 #define DOWNWELL_VERIFY_PART 1
 #include "DownwellAmigaPreparedFieldsVerify.inc"
@@ -208,7 +208,7 @@ struct PreparedFieldOps {
         amigaFieldVerifyMask(source,mask,target,x,y,sx,sy,w,h);
 #endif
         const bool ok=amigaBlitterDrawPlanarMasked(source,mask,64,56,64,target,
-            downwellGameRingHeight,x,y,sx,sy,w,h,-1)!=0;
+            downwellGameRingHeight,x,y,sx,sy,w,h,-1,2)!=0;
 #ifdef DOWNWELL_PREPARED_FIELDS_VERIFY
         amigaFieldVerifyFinish(target);
 #endif
@@ -2025,7 +2025,7 @@ __attribute__((noinline)) static int runDownwell(void) {
     // W1.44: the HUD values the upgrade scene last showed.
     struct ClearHud { int health, maximum, pieces, ammo, capacity; };
     ClearHud clearHud{};
-#ifdef DOWNWELL_SCENE_VERIFY
+#if defined(DOWNWELL_SCENE_VERIFY) || defined(DOWNWELL_ROUTE_BOB_VERIFY)
     AmigaVerificationScratch::Storage verificationStorage;
     if (!verificationStorage.valid()) return 20;
 #endif

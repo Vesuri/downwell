@@ -212,6 +212,16 @@ void amigaRendererDrawAssetRows(AmigaRenderer* renderer, const UBYTE* data,
 /* W1.41: count rows of one source word per plane, (low, high) pairs in
    ordinary memory, at (left, top): drawAssetNormal's two-plane word path
    without its pack reads. */
+/* A3.2: one coverage word per row (a blue frame's mask), MSB first at
+   left, painted in pen (0-7) on every plane the target has. */
+void amigaRendererDrawMaskWordRows(AmigaRenderer* renderer, const UWORD* masks,
+                                   int left, int top, int count, unsigned pen);
+/* A3.2: frame+downwellBlueFrameOffset of sprite as coverage words, one per
+   row from (left, top) relative to the anchor. Returns 1 with count 0 when
+   the frame has no blue record or no pixel, 0 when it needs more than one
+   word or capacity rows (draw it with amigaRendererDrawAssetPen). */
+int amigaRendererBlueMaskRows(const UBYTE* pack, const UBYTE* packEnd, UWORD sprite, UWORD frame,
+                              UWORD* masks, int capacity, int* left, int* top, int* count);
 void amigaRendererDrawWordRows(AmigaRenderer* renderer, const UWORD* rows,
                                int left, int top, int count);
 const UBYTE* amigaRendererAssetPixels(const UBYTE* pack, const UBYTE* packEnd,

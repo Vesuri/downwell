@@ -12,7 +12,7 @@ static void require(bool ok, const char* message) {
 // Hardware Bitmap mask shifting itself remains an emulator verification task.
 int amigaBlitterDrawPlanarMasked(const UBYTE*, const UBYTE* mask, UWORD, UWORD,
     UWORD stride, UBYTE* target, UWORD targetHeight, UWORD dx, UWORD dy,
-    UWORD sx, UWORD sy, UWORD width, UWORD height, int pen) {
+    UWORD sx, UWORD sy, UWORD width, UWORD height, int pen,UWORD) {
     ++attempts;
     if (!emulateBlitter) return 0;
     require(pen >= 0 && pen < 4 && dy + height <= targetHeight, "valid recolor blit and ring split");

@@ -3804,6 +3804,44 @@ the whole update rose from 125.8 to 135.1 ms. World 1's hard 1-2 to 1-3
 handoff took 751 ms against 644; its other handoffs moved by −30 to
 +20 ms. Both are outside the code this change touches.
 
+### A3.2: three-plane BOBs
+
+The masked blit takes a plane count: with three planes it also clears or
+sets the blue plane under the mask (pen 4's bit), so large Aquifer BOBs
+blit like world 1's. Blue-accent sprites take the prepared frame path; a
+one-word blue frame draws as coverage word rows, cached per prepared
+frame. Flipped frames without a pre-flipped `62000+` record mirror once
+into a small buffer and take the word path instead of `setPixel`; adding
+pre-flipped records would not fit the Aquifer plane bank's Chip budget.
+Small draws (at most 32 pixels wide and 24 rows, or one plane byte wide)
+stay on the CPU word path: lowering that threshold for three planes made
+world 3 slower (BOB stage 32.9 → 34.5 ms normal, 21.1 → 22.4 hard).
+
+Checks: the host renderer test compares 6,608 mirrored flipped draws with
+a per-pixel flip and 840 blue word-row draws with the pen-6 frame. A new
+`ROUTE_BOB_VERIFY=1` build runs the gameplay BOB oracle (a CPU reference
+of every BOB, three planes included) on a live route; the aquifer-reward
+replay passed it on a1200-fast.
+
+Census replays against A3.1 (`343a6343`), same build flags:
+
+| Measure | Normal before | Normal after | Hard before | Hard after |
+| --- | ---: | ---: | ---: | ---: |
+| World 3 gameplay mean / median ms | 87.3 / 86.1 | 80.0 / 77.5 | 75.2 / 73.0 | 75.3 / 73.0 |
+| World 3 BOB stage mean ms | 36.26 | 29.33 | 21.02 | 20.86 |
+| World 3 worst ms | 289.4 (25332) | 284.0 (25332) | 208.8 (21331) | 216.1 (21331) |
+| World 3 side-room camera mean ms | 100.2 | 91.7 | 102.4 | 101.9 |
+| World 1 gameplay mean ms | 35.8 | 35.7 | 33.8 | 33.7 |
+| World 1 worst ms | 135.1 (3652) | 130.1 (8742) | 129.4 (5271) | 132.8 (5271) |
+
+The plan expected 20–28 ms; the premise was wrong. Traces of update 19570
+show the Aquifer BOB stage as about 58 draws a frame in normal mode and 44
+in hard (15–20 in world 1), mostly small frames whose three-plane Chip
+read-modify-write costs the same by CPU or blitter. Hard mode's BOBs were
+mostly unflipped and without blue accents already, so it gains nothing.
+World 3's hard worst update rose 7 ms at 21331, the damage spark's opaque
+fill that A3.3 replaces; its BOB stage did not rise.
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.

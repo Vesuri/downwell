@@ -12,7 +12,7 @@ static unsigned drains, copiedRows;
 static bool copied[320];
 void AmigaHardware::setBlitterNasty(bool) {}
 void AmigaHardware::blitterDrain() { ++drains; }
-int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int){std::abort();}
+int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int,UWORD){std::abort();}
 int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD){std::abort();}
 int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD){std::abort();}
 Bitmap::Bitmap(void* p,uint16_t w,uint16_t h,uint16_t planes,bool inter,bool own,uint16_t dma)

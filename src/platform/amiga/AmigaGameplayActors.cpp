@@ -6,7 +6,11 @@
 #include "core/DamageNumberText.h"
 #include "framework/Bitmap.h"
 #include "framework/AmigaHardware.h"
-#ifdef DOWNWELL_SCENE_VERIFY
+// The CPU pixel oracle: scene builds, or ROUTE_BOB_VERIFY=1 on a live route.
+#if defined(DOWNWELL_SCENE_VERIFY) || defined(DOWNWELL_ROUTE_BOB_VERIFY)
+#define DOWNWELL_GAMEPLAY_ORACLE 1
+#endif
+#ifdef DOWNWELL_GAMEPLAY_ORACLE
 #include "AmigaVerificationScratch.h"
 extern "C" { extern volatile ULONG gDownwellGameplayBobChecks, gDownwellGameplayBobFailures; }
 #ifdef DOWNWELL_BOB_VERIFY
@@ -40,6 +44,33 @@ bool AmigaGameplayActors::prepareDamageText(const UBYTE* pack, const UBYTE* end)
     return damageGlyphsReady;
 }
 
+// A3.2: a blue-accent sprite's blue frame (frame+downwellBlueFrameOffset,
+// one coverage plane) as one mask word per opaque row, prepared at its first
+// draw. Keyed by the prepared Frame and its table generation; a blue frame
+// wider than one word, or taller than the rows kept, draws by lookup.
+namespace {
+struct BlueRows {
+    const AmigaActorFrames::Frame* frame=nullptr;
+    unsigned generation=0;
+    WORD left=0, top=0;
+    UBYTE count=0;
+    bool words=false;
+    UWORD masks[48];
+};
+BlueRows blueRows[32];
+const BlueRows& blueFor(const AmigaActorFrames::Frame* frame, const UBYTE* pack, const UBYTE* packEnd,
+                        UWORD sprite, UWORD index) {
+    BlueRows& e = blueRows[(sprite * 7u + index) & 31u];
+    if (e.frame == frame && e.generation == AmigaActorFrames::Frame::generation()) return e;
+    e.frame = frame; e.generation = AmigaActorFrames::Frame::generation();
+    int left = 0, top = 0, count = 0;
+    e.words = amigaRendererBlueMaskRows(pack, packEnd, sprite, index, e.masks,
+        int(sizeof e.masks / sizeof e.masks[0]), &left, &top, &count) != 0;
+    e.left = WORD(left); e.top = WORD(top); e.count = UBYTE(count);
+    return e;
+}
+}
+
 // Overflow actors are ordinary masked planar blits into the inactive display,
 // never into the pristine terrain backing. Only their touched rows are restored
 // before this display buffer is reused.
@@ -48,7 +79,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
                              unsigned count, const UBYTE* pack, const UBYTE* packEnd,
                              AmigaGameplayRows& rows, AmigaLaserSight& laser,
                              const downwell::LaserSightLine* ray) {
-#ifndef DOWNWELL_SCENE_VERIFY
+#ifndef DOWNWELL_GAMEPLAY_ORACLE
     (void)ray; // Only the independent scalar oracle needs the source line.
 #endif
     renderer.game = (UBYTE*)display.data;
@@ -57,15 +88,16 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
     amigaRendererSetGameOrigin(&renderer, origin);
     amigaRendererSetClipRect(&renderer, downwellPlayfieldX, 0,
                              downwellPlayfieldWidth, downwellDisplayHeight);
-#ifdef DOWNWELL_SCENE_VERIFY
+#ifdef DOWNWELL_GAMEPLAY_ORACLE
     AmigaVerificationScratch scratch;
-    UBYTE* expected=scratch.data<downwellGameRingBytes>();
-    for (unsigned byte = 0; byte < downwellGameRingBytes; ++byte)
+    // A3.2: with the Aquifer's third plane the CPU oracle covers it too.
+    const unsigned ringBytes = renderer.gameHasBluePlane ? downwellAquiferRingBytes : downwellGameRingBytes;
+    UBYTE* expected=scratch.data<downwellAquiferRingBytes>();
+    for (unsigned byte = 0; byte < ringBytes; ++byte)
         expected[byte] = renderer.game[byte];
     AmigaRenderer oracle = renderer;
     oracle.game = oracle.target = expected;
     oracle.blitterEnabled = 0;
-    oracle.gameHasBluePlane = 0;
 #endif
     for (unsigned i = 0; i < count; ++i) {
         const GameplayBob& bob = bobs[i];
@@ -73,7 +105,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
             const int pen=bob.sprite==gameplayBlackRectMarker?3:1;
             AmigaHardware::blitterDrain();
             amigaRendererFillRect(&renderer,bob.x,bob.y,bob.frame,bob.flip,pen);
-#ifdef DOWNWELL_SCENE_VERIFY
+#ifdef DOWNWELL_GAMEPLAY_ORACLE
             amigaRendererFillRect(&oracle,bob.x,bob.y,bob.frame,bob.flip,pen);
 #endif
             rows.damage(origin,bob.y,bob.flip,(UBYTE)(1u<<buffer));
@@ -84,7 +116,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
             if(!i||bobs[i-1].sprite!=gameplayCircleMarker)AmigaHardware::blitterDrain();
             const int radius=bob.frame>>4;
             amigaRendererFillCircle(&renderer,bob.x,bob.y,bob.frame,bob.flip);
-#ifdef DOWNWELL_SCENE_VERIFY
+#ifdef DOWNWELL_GAMEPLAY_ORACLE
             // The oracle keeps one rectangle per row.
             {
                 const int limit=int(bob.frame)*bob.frame;
@@ -112,7 +144,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
             else for(unsigned pass=0;pass<5;++pass)
                 amigaRendererDrawAssetPen(&textRenderer,pack,packEnd,bob.frame,0,bob.x+dx[pass],bob.y+dy[pass],0,
                     pass==4?unsigned(bob.flip):0u);
-#ifdef DOWNWELL_SCENE_VERIFY
+#ifdef DOWNWELL_GAMEPLAY_ORACLE
             for(unsigned pass=0;pass<5;++pass)
                 amigaRendererDrawAssetPen(&oracle,pack,packEnd,bob.frame,0,bob.x+dx[pass],bob.y+dy[pass],0,
                     pass==4?unsigned(bob.flip):0u);
@@ -128,7 +160,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
             AmigaHardware::blitterDrain();
             AmigaRenderer textRenderer=renderer;textRenderer.blitterEnabled=0;
             downwell::DamageNumberText label;
-#if defined(DOWNWELL_SCENE_VERIFY)
+#ifdef DOWNWELL_GAMEPLAY_ORACLE
             label.formatInteger(bob.flip);
 #else
             if(!damageGlyphsReady)label.formatInteger(bob.flip);
@@ -139,7 +171,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
             if (!damageGlyphsReady) label.draw(bob.x,bob.y,[&](unsigned glyph,int x,int y,unsigned pen){
                 amigaRendererDrawAssetPen(&textRenderer,pack,packEnd,glyph,0,x,y,0,pen);
             });
-#ifdef DOWNWELL_SCENE_VERIFY
+#ifdef DOWNWELL_GAMEPLAY_ORACLE
             label.draw(bob.x,bob.y,[&](unsigned glyph,int x,int y,unsigned pen){
                 amigaRendererDrawAssetPen(&oracle,pack,packEnd,glyph,0,x,y,0,pen);
             });
@@ -154,7 +186,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
             DW_PROFILE_SCOPE(profileLaserDraw);
             { DW_PROFILE_SCOPE(profileLaserDrawDrain); AmigaHardware::blitterDrain(); }
             laser.draw();
-#ifdef DOWNWELL_SCENE_VERIFY
+#ifdef DOWNWELL_GAMEPLAY_ORACLE
             if (ray) ray->draw([&](int x, int y) { amigaRendererFillRect(&oracle, x, y, 1, 1, 2); });
 #endif
             continue;
@@ -165,22 +197,36 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
         // only its opaque rows are composed (the shards' 24x24 canvases
         // hold a few).
         const AmigaActorFrames::Frame* frame = bob.prepared;
-        if (frame && !bob.flip && frame->data && frame->pack == pack &&
-            !(renderer.gameHasBluePlane && amigaAssetHasBlueAccent(bob.sprite))) {
+        if (frame && !bob.flip && frame->data && frame->pack == pack) {
+            // A3.2: a blue-accent sprite composes its prepared frame, then
+            // its blue frame in pen 6, as amigaRendererDrawAsset does.
+            const bool accent = renderer.gameHasBluePlane && amigaAssetHasBlueAccent(bob.sprite);
             if (!frame->opaque[1]) frame->findOpaque();
-            if (frame->opaque[0] == 255) continue;
+            if (frame->opaque[0] == 255 && !accent) continue;
             frame->bounds(bob.x, bob.y, 0, x, y, width, height);
-            const int top = y + frame->opaque[0];
+            int top = y + frame->opaque[0];
             int bottom = y + frame->opaque[1];
+            if (accent) { top = y; bottom = y + height; }
             if (x >= downwellPlayfieldX + downwellPlayfieldWidth ||
                 x + width <= downwellPlayfieldX || top >= downwellDisplayHeight ||
                 bottom <= 0) continue;
-            if (frame->wordRows)
-                amigaRendererDrawWordRows(&renderer, frame->wordRows, x + 16 * frame->wordX, top,
-                    frame->opaque[1] - frame->opaque[0]);
-            else amigaRendererDrawAssetRows(&renderer, frame->data, frame->originX, frame->originY,
+            if (frame->opaque[0] == 255) {
+            } else if (frame->wordRows)
+                amigaRendererDrawWordRows(&renderer, frame->wordRows, x + 16 * frame->wordX,
+                    y + frame->opaque[0], frame->opaque[1] - frame->opaque[0]);
+            else
+                amigaRendererDrawAssetRows(&renderer, frame->data, frame->originX, frame->originY,
                 width, frame->height, bob.x, bob.y, frame->opaque[0], frame->opaque[1]);
-#ifdef DOWNWELL_SCENE_VERIFY
+            if (accent) {
+                const BlueRows& blue = blueFor(frame, pack, packEnd, bob.sprite, bob.frame);
+                if (!blue.words)
+                    amigaRendererDrawAssetPen(&renderer, pack, packEnd, bob.sprite,
+                        bob.frame + downwellBlueFrameOffset, bob.x, bob.y, 0, 6);
+                else if (blue.count)
+                    amigaRendererDrawMaskWordRows(&renderer, blue.masks, bob.x + blue.left,
+                        bob.y + blue.top, blue.count, 6);
+            }
+#ifdef DOWNWELL_GAMEPLAY_ORACLE
             amigaRendererDrawAsset(&oracle, pack, packEnd,
                                    bob.sprite, bob.frame, bob.x, bob.y, bob.flip);
             ++gDownwellGameplayBobChecks;
@@ -198,7 +244,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
             y + height <= 0) continue;
         amigaRendererDrawAsset(&renderer, pack, packEnd,
                                bob.sprite, bob.frame, bob.x, bob.y, bob.flip);
-#ifdef DOWNWELL_SCENE_VERIFY
+#ifdef DOWNWELL_GAMEPLAY_ORACLE
         amigaRendererDrawAsset(&oracle, pack, packEnd,
                                bob.sprite, bob.frame, bob.x, bob.y, bob.flip);
         ++gDownwellGameplayBobChecks;
@@ -211,7 +257,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
         rows.damage(origin, y, bottom - y, (UBYTE)(1u << buffer));
     }
     AmigaHardware::blitterDrain();
-#ifdef DOWNWELL_SCENE_VERIFY
+#ifdef DOWNWELL_GAMEPLAY_ORACLE
 #ifdef DOWNWELL_BOB_VERIFY
     // The short overflow tape need not cause combat damage. Exercise the
     // prepared text path explicitly without changing simulation or RNG.
@@ -232,7 +278,7 @@ void AmigaGameplayActors::draw(AmigaRenderer renderer, Bitmap& display,
         ++gDownwellDamageTextChecks;
     }
 #endif
-    for (unsigned byte = 0; byte < downwellGameRingBytes; ++byte)
+    for (unsigned byte = 0; byte < ringBytes; ++byte)
         if (expected[byte] != renderer.game[byte]) ++gDownwellGameplayBobFailures;
 #ifdef DOWNWELL_BOB_VERIFY
     if (gDownwellGameplayBobChecks >= 100 && gDownwellDamageTextChecks>=32) downwellGameplayBobsReady();

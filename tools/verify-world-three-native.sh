@@ -18,7 +18,11 @@ done
 
 out=$(cd "${DOWNWELL_AMIGA_OUT:-$root/amiga/out}" && pwd)
 defines="$out/Downwell.defines"
-if [[ ! -f $defines ]] || grep -Eq -- '^-DDOWNWELL_(COLLISION_OWNER|SCENE_COLLISION_BACKEND|SKIP_|.*_VERIFY)' "$defines"; then
+# DOWNWELL_ROUTE_BOB_ORACLE=1 replays a ROUTE_BOB_VERIFY=1 build.
+admitted='^$'
+[[ ${DOWNWELL_ROUTE_BOB_ORACLE:-0} == 1 ]] && admitted='^-DDOWNWELL_ROUTE_BOB_VERIFY$'
+if [[ ! -f $defines ]] || grep -Ev -- "$admitted" "$defines" |
+    grep -Eq -- '^-DDOWNWELL_(COLLISION_OWNER|SCENE_COLLISION_BACKEND|SKIP_|.*_VERIFY)'; then
   echo "Build the ordinary game with COLLISION_OWNER=0 before replaying." >&2
   exit 1
 fi

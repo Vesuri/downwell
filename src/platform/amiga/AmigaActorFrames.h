@@ -67,6 +67,9 @@ public:
         static constexpr unsigned poolWords=2048;
         static UWORD* pool(){static UWORD words[poolWords];return words;}
         static unsigned& poolUsed(){static unsigned used=0;return used;}
+        // A3.2: bumped whenever the draw-time caches restart (prepare,
+        // rebind), so caches keyed by Frame address start empty too.
+        static unsigned& generation(){static unsigned value=0;return value;}
         bool part(unsigned index,int flip,AmigaResolvedSpritePart& out)const {
             const unsigned side=flip?1:0;
             if(index>=partCount[side])return false;
@@ -127,7 +130,7 @@ public:
             // The draw-time caches start empty, as after prepare: the word
             // pool kept full of the last level's frames leaves none for
             // the next level's (0.3 ms an update in the actors part).
-            Frame::poolUsed()=0;
+            Frame::poolUsed()=0;++Frame::generation();
             for(auto& f:frames_){
                 if(!f.pack)continue;
                 f.pack=pack;f.end=end;
@@ -142,7 +145,7 @@ public:
     }
     bool prepare(const UBYTE* pack,const UBYTE* end){
         ready_=false;keptPack_=nullptr;keptSource_=nullptr;
-        Frame::poolUsed()=0;
+        Frame::poolUsed()=0;++Frame::generation();
         // Count each sprite page's span into base_[k+1], then accumulate.
         for(auto& n:base_)n=0;
         for(auto& f:frames_)f.pack=nullptr;

@@ -420,6 +420,10 @@ class Replay:
         for first, last in self.route['focus']:
             require(all(tick in self.checked for tick in range(first, last + 1)),
                     f'incomplete focused sample window {first}–{last}')
+        if os.environ.get('DOWNWELL_ROUTE_BOB_ORACLE') == '1':
+            checks, failures = self.read('gDownwellGameplayBobChecks', 'gDownwellGameplayBobFailures')
+            print(f'BOB ORACLE {checks} checks, {failures} mismatched bytes', flush=True)
+            require(checks > 0 and failures == 0, 'BOB pixel oracle mismatch')
         print(f'MATCHED {self.prefix_count} prefix and {len(self.checked)} Aquifer witnesses '
               f'({len(self.checked & self.focus)} dense)', flush=True)
 

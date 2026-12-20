@@ -760,6 +760,13 @@ surface, independently of the earlier actor commands. Hardware counts include
 partial frames; the separate partial count identifies those that also retain
 a raster prefix. Raster-only frames exclude that partial count.
 
+`ROUTE_BOB_VERIFY=1` (with `MACHINE=a1200-fast`, `COLLISION_OWNER=0`,
+`STRIP=0`) builds the gameplay BOB oracle into a live-input game, so a
+route replay can run it: `DOWNWELL_ROUTE_BOB_ORACLE=1
+tools/verify-world-three-native.sh aquifer-reward` on a `START_AREA=3`
+build. The replay fails unless the oracle counted checks and no
+mismatched bytes; the counts are in the replay's `gdb-startup.log`.
+
 Currency admission inspects the source-topmost end first. A wholly unshaded
 pass uses the actor compositor, with BOBs for hardware-channel overflow. When
 shade interrupts admission, only the channel-fitting topmost suffix escapes;

@@ -6,12 +6,12 @@
 #include <vector>
 
 int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBYTE*,UWORD,
-    UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int);
+    UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int,UWORD);
 static unsigned blits;
 // Independent pixel model of transfer coordinates, not the Bitmap blitter.
 int amigaBlitterDrawPlanarMasked(const UBYTE* source,const UBYTE* mask,UWORD sw,UWORD sh,
     UWORD stride,UBYTE* dest,UWORD dh,UWORD dx,UWORD dy,UWORD sx,UWORD sy,
-    UWORD width,UWORD height,int pen){
+    UWORD width,UWORD height,int pen,UWORD){
     if(pen!=-1 || sx+width>sw || sy+height>sh || dx+width>380 || dy+height>dh)
         std::abort();
     ++blits;

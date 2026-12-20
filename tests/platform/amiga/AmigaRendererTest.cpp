@@ -24,10 +24,11 @@ volatile unsigned amigaAmmoFactoredMode=DOWNWELL_AMMO_FACTORED;
 #include <iostream>
 #include <iterator>
 #include <vector>
+#include <set>
 
 int amigaBlitterDrawPlanarMasked(const UBYTE*, const UBYTE*, UWORD, UWORD,
                                  UWORD, UBYTE*, UWORD, UWORD, UWORD, UWORD,
-                                 UWORD, UWORD, UWORD, int) {
+                                 UWORD, UWORD, UWORD, int,UWORD) {
     return 0;
 }
 
@@ -812,6 +813,74 @@ int main(int argc, char** argv) {
         std::istreambuf_iterator<char>(input),
         std::istreambuf_iterator<char>()};
     require(!gamePack.empty(), "Amiga game pack can be read");
+    {
+        // A3.2: blue frames as mask word rows against the pen-6 asset draw.
+        static UBYTE fast[downwellAquiferRingBytes],slow[downwellAquiferRingBytes],hud[downwellLayerBytes];
+        unsigned seed=7,frames=0,words=0,draws=0;
+        for(auto& byte:fast){seed=seed*1103515245u+12345u;byte=UBYTE(seed>>16);}
+        std::copy(std::begin(fast),std::end(fast),slow);
+        const auto* data=gamePack.data();const auto* end=data+gamePack.size();
+        const unsigned count=(unsigned(data[8])<<24)|(unsigned(data[9])<<16)|(unsigned(data[10])<<8)|data[11];
+        for(unsigned i=0;i<count;++i){
+            const UBYTE* r=data+20+i*24;
+            const unsigned sprite=unsigned(r[0])<<8|r[1],frame=unsigned(r[2])<<8|r[3];
+            if(sprite>=62000||frame<downwellBlueFrameOffset||!amigaAssetHasBlueAccent(UWORD(sprite)))continue;
+            ++frames;
+            UWORD masks[48];int left,top,rows;
+            if(!amigaRendererBlueMaskRows(data,end,UWORD(sprite),UWORD(frame-downwellBlueFrameOffset),masks,48,&left,&top,&rows))continue;
+            ++words;
+            for(unsigned origin:{0u,301u})for(int x:{downwellPlayfieldX-7,downwellPlayfieldX+3,downwellPlayfieldX+70,downwellPlayfieldX+downwellPlayfieldWidth-5})
+              for(int y:{-6,40,downwellDisplayHeight-4}){
+                AmigaRenderer a,b;
+                amigaRendererInit(&a,fast,hud);amigaRendererInit(&b,slow,hud);
+                a.gameHasBluePlane=b.gameHasBluePlane=1;
+                amigaRendererSetGameOrigin(&a,origin);amigaRendererSetGameOrigin(&b,origin);
+                amigaRendererSetClipRect(&a,downwellPlayfieldX,0,downwellPlayfieldWidth,downwellDisplayHeight);
+                amigaRendererSetClipRect(&b,downwellPlayfieldX,0,downwellPlayfieldWidth,downwellDisplayHeight);
+                if(rows)amigaRendererDrawMaskWordRows(&a,masks,x+left,y+top,rows,6);
+                amigaRendererDrawAssetPen(&b,data,end,UWORD(sprite),UWORD(frame),x,y,0,6);
+                require(std::equal(std::begin(fast),std::end(fast),slow),"blue mask rows match the pen-6 asset draw");
+                ++draws;
+            }
+        }
+        require(words>0,"some blue frames fit one word");
+        // A3.2: flipped frames without a pre-flipped record, through the
+        // mirrored copy, against one 1x1 rectangle per opaque source pixel.
+        std::set<unsigned> preflipped;
+        for(unsigned j=0;j<count;++j){const UBYTE* q=data+20+j*24;const unsigned id=unsigned(q[0])<<8|q[1];if(id>=62000&&id<63000)preflipped.insert(id-62000);}
+        unsigned flips=0;
+        for(unsigned j=0;j<count;++j){
+            const UBYTE* q=data+20+j*24;
+            const unsigned id=unsigned(q[0])<<8|q[1],fr=unsigned(q[2])<<8|q[3];
+            if(id>=62000||fr>=downwellBlueFrameOffset||preflipped.count(id)||(unsigned(q[14])<<8|q[15])!=3)continue;
+            int ox,oy,w,h,pb;
+            const UBYTE* px=amigaRendererAssetPixels(data,end,UWORD(id),UWORD(fr),&ox,&oy,&w,&h,&pb);
+            if(!px||!w||!h)continue;
+            const ULONG plane=ULONG(pb)*ULONG(h);
+            for(int blue=0;blue<2;++blue)for(int x:{downwellPlayfieldX+4,downwellPlayfieldX+downwellPlayfieldWidth-6})for(unsigned pen:{0u,5u}){
+                AmigaRenderer a,b;
+                amigaRendererInit(&a,fast,hud);amigaRendererInit(&b,slow,hud);
+                a.gameHasBluePlane=b.gameHasBluePlane=blue;
+                amigaRendererSetGameOrigin(&a,310);amigaRendererSetGameOrigin(&b,310);
+                amigaRendererSetClipRect(&a,downwellPlayfieldX,0,downwellPlayfieldWidth,downwellDisplayHeight);
+                amigaRendererSetClipRect(&b,downwellPlayfieldX,0,downwellPlayfieldWidth,downwellDisplayHeight);
+                const int y=-3+int(j%7)*40;
+                if(pen)amigaRendererDrawAssetPen(&a,data,end,UWORD(id),UWORD(fr),x,y,1,pen);
+                else amigaRendererDrawAsset(&a,data,end,UWORD(id),UWORD(fr),x,y,1);
+                for(int sy=0;sy<h;++sy)for(int sx=0;sx<w;++sx){
+                    const UBYTE m=UBYTE(0x80u>>(sx&7));
+                    const unsigned lo=(px[sy*pb+sx/8]&m)?1:0,hi=(px[plane+sy*pb+sx/8]&m)?2:0;
+                    if(lo|hi)amigaRendererFillRect(&b,x+ox-1-sx,y-oy+sy,1,1,pen?pen:(lo|hi));
+                }
+                if(!pen&&blue&&amigaAssetHasBlueAccent(UWORD(id)))
+                    amigaRendererDrawAssetPen(&b,data,end,UWORD(id),UWORD(fr+downwellBlueFrameOffset),x,y,1,6);
+                require(std::equal(std::begin(fast),std::end(fast),slow),"mirrored frame matches the per-pixel flip");
+                ++flips;
+            }
+        }
+        std::cout<<flips<<" mirrored flipped draws match the per-pixel flip\n";
+        std::cout<<draws<<" blue mask-row draws match ("<<words<<" of "<<frames<<" blue frames one word wide)\n";
+    }
     {
         UBYTE world[downwellAquiferRingBytes] = {}, hud[downwellLayerBytes] = {};
         AmigaRenderer aquifer;

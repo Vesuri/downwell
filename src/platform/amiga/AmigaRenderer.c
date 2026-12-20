@@ -7,7 +7,8 @@ extern int amigaBlitterDrawPlanarMasked(
     UWORD sourceWidth, UWORD sourceHeight, UWORD sourceDataWidth,
     UBYTE* destination, UWORD destinationHeight,
     UWORD destinationX, UWORD destinationY,
-    UWORD sourceX, UWORD sourceY, UWORD width, UWORD height, int outputPen);
+    UWORD sourceX, UWORD sourceY, UWORD width, UWORD height, int outputPen,
+    UWORD planes);
 extern int amigaBlitterClearPlanar(UBYTE* destination,
                                    UWORD height, UWORD planes);
 extern int amigaBlitterSolidRect(UBYTE*, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD);
@@ -241,6 +242,7 @@ static void drawAssetNormal(AmigaRenderer* renderer,
     int y;
     ULONG destinationPlaneBytes;
     const int blue = drawsBluePlane(renderer);
+    int small, refused = 0;
 
     if (clipLeft < 0) clipLeft = 0;
     if (clipTop < 0) clipTop = 0;
@@ -297,8 +299,41 @@ static void drawAssetNormal(AmigaRenderer* renderer,
        W3.12: without the blitter (the Fast RAM scratch layers) wide assets
        take its word loop too, not the byte loop below: the open shop
        menu's whole-box redraws cost about 120 ms an update that way. */
-    if (((width <= 32 && (lastY-firstY <= 24 || planeBytes == 2)) || !renderer->blitterEnabled || blue) &&
-        !(planeBytes & 1)) {
+    small = width <= 32 && (lastY-firstY <= 24 || planeBytes == 2);
+    /* Wide art blits; art outside the Chip plane banks (the blue frames)
+       is refused before any row is written and takes the word loop. */
+    if (renderer->blitterEnabled && !small) {
+        const ULONG sourcePlaneBytes = (ULONG)(UWORD)planeBytes * (UWORD)height;
+        int remaining = lastY - firstY;
+        int sourceY = firstY - top;
+        unsigned targetY = (unsigned)firstY;
+        const unsigned targetHeight = renderer->target == renderer->game
+                                          ? downwellGameRingHeight
+                                          : downwellDisplayHeight;
+        if (renderer->target == renderer->game)
+            targetY = (UWORD)(renderer->gameOrigin + targetY) % downwellGameRingHeight;
+        while (remaining > 0) {
+            int rows = remaining;
+            if (rows > (int)(targetHeight - targetY))
+                rows = (int)(targetHeight - targetY);
+            if (!amigaBlitterDrawPlanarMasked(
+                    data, data + sourcePlaneBytes * 2,
+                    (UWORD)width, (UWORD)height, (UWORD)(planeBytes * 8),
+                    renderer->target, (UWORD)targetHeight,
+                    (UWORD)clipLeft, (UWORD)targetY,
+                    (UWORD)(clipLeft - left), (UWORD)sourceY,
+                    (UWORD)(clipRight - clipLeft), (UWORD)rows, outputPen,
+                    (UWORD)(blue ? 3 : 2)))
+                break;
+            remaining -= rows;
+            sourceY += rows;
+            targetY = 0;
+        }
+        if (remaining == 0)
+            return;
+        refused = remaining == lastY - firstY;
+    }
+    if ((small || !renderer->blitterEnabled || refused) && !(planeBytes & 1)) {
         const int firstWord = clipLeft >> 4, lastWord = (clipRight-1) >> 4;
         const UWORD firstMask = (UWORD)(0xffffu >> (clipLeft & 15));
         const UWORD lastMask = (UWORD)(0xffffu << (15 - ((clipRight-1) & 15)));
@@ -426,35 +461,6 @@ static void drawAssetNormal(AmigaRenderer* renderer,
             }
         }
         return;
-    }
-    if (renderer->blitterEnabled && !blue) {
-        const ULONG sourcePlaneBytes = (ULONG)(UWORD)planeBytes * (UWORD)height;
-        int remaining = lastY - firstY;
-        int sourceY = firstY - top;
-        unsigned targetY = (unsigned)firstY;
-        const unsigned targetHeight = renderer->target == renderer->game
-                                          ? downwellGameRingHeight
-                                          : downwellDisplayHeight;
-        if (renderer->target == renderer->game)
-            targetY = (UWORD)(renderer->gameOrigin + targetY) % downwellGameRingHeight;
-        while (remaining > 0) {
-            int rows = remaining;
-            if (rows > (int)(targetHeight - targetY))
-                rows = (int)(targetHeight - targetY);
-            if (!amigaBlitterDrawPlanarMasked(
-                    data, data + sourcePlaneBytes * 2,
-                    (UWORD)width, (UWORD)height, (UWORD)(planeBytes * 8),
-                    renderer->target, (UWORD)targetHeight,
-                    (UWORD)clipLeft, (UWORD)targetY,
-                    (UWORD)(clipLeft - left), (UWORD)sourceY,
-                    (UWORD)(clipRight - clipLeft), (UWORD)rows, outputPen))
-                break;
-            remaining -= rows;
-            sourceY += rows;
-            targetY = 0;
-        }
-        if (remaining == 0)
-            return;
     }
     for (y = firstY; y < lastY; ++y) {
         const ULONG sourcePlaneBytes = (ULONG)(UWORD)planeBytes * (UWORD)height;
@@ -1190,7 +1196,7 @@ void amigaRendererFlushTerrainBatch(AmigaTerrainBatch* batch) {
         if(!r->blitterEnabled || !amigaBlitterDrawPlanarMasked(batch->scratch,
             batch->scratch+2*downwellTerrainBatchPlane,416,downwellDisplayHeight,416,
             r->target,targetHeight,batch->left,physical,
-            batch->left+16-batch->phaseX,y,batch->right-batch->left,height,-1)) {
+            batch->left+16-batch->phaseX,y,batch->right-batch->left,height,-1,2)) {
             int row,column;
             const int first=(batch->left+16-batch->phaseX)/16;
             const int last=(batch->right+15-batch->phaseX)/16;
@@ -1792,6 +1798,128 @@ void amigaRendererDrawWordRows(AmigaRenderer* renderer, const UWORD* rows,
     }
 }
 
+int amigaRendererBlueMaskRows(const UBYTE* pack, const UBYTE* packEnd, UWORD sprite, UWORD frame,
+                              UWORD* masks, int capacity, int* left, int* top, int* count) {
+    int originX, originY, width, height, planeBytes, row, i;
+    unsigned first = 255, last = 0, used = 0, word = 0;
+    ULONG plane;
+    const UBYTE* data = amigaRendererAssetPixels(pack, packEnd, sprite,
+        (UWORD)(frame + downwellBlueFrameOffset), &originX, &originY, &width, &height, &planeBytes);
+    *left = *top = *count = 0;
+    if (!data) return 1; /* no blue pixel in this frame */
+    if (planeBytes <= 0 || (planeBytes & 1) || height <= 0) return 0;
+    plane = (ULONG)(UWORD)planeBytes * (UWORD)height;
+    for (row = 0; row < height; ++row)
+        for (i = 0; i < planeBytes; ++i)
+            if (data[row * planeBytes + i] | data[plane + row * planeBytes + i]) {
+                if (first == 255) first = (unsigned)row;
+                last = (unsigned)row + 1; used |= 1u << (i / 2);
+            }
+    if (first == 255) return 1;
+    if ((used & (used - 1)) || (int)(last - first) > capacity) return 0;
+    while (!(used & (1u << word))) ++word;
+    for (row = (int)first; row < (int)last; ++row) {
+        const UBYTE* p = data + row * planeBytes + word * 2;
+        masks[row - (int)first] = (UWORD)((p[0] | p[plane]) << 8 | (p[1] | p[plane + 1]));
+    }
+    *left = 16 * (int)word - originX;
+    *top = (int)first - originY;
+    *count = (int)(last - first);
+    return 1;
+}
+
+void amigaRendererDrawMaskWordRows(AmigaRenderer* renderer, const UWORD* masks,
+                                   int left, int top, int count, unsigned pen) {
+    int clipLeft = renderer->clipX, clipTop = renderer->clipY;
+    int clipRight = renderer->clipX + renderer->clipWidth;
+    int clipBottom = renderer->clipY + renderer->clipHeight;
+    const int game = renderer->target == renderer->game;
+    const int blue = drawsBluePlane(renderer);
+    const ULONG planeBytes = game ? downwellGameRingPlaneBytes : downwellPlaneBytes;
+    const unsigned targetHeight = game ? downwellGameRingHeight : downwellDisplayHeight;
+    const ULONG paint0 = pen & 1 ? 0xffffffffUL : 0, paint1 = pen & 2 ? 0xffffffffUL : 0,
+        paint2 = pen & 4 ? 0xffffffffUL : 0;
+    int y, shift, baseWord, from, to;
+    unsigned targetY;
+    ULONG clip;
+    UBYTE* targetRow;
+    if (clipLeft < 0) clipLeft = 0;
+    if (clipTop < 0) clipTop = 0;
+    if (clipRight > downwellVisibleWidth) clipRight = downwellVisibleWidth;
+    if (clipBottom > downwellDisplayHeight) clipBottom = downwellDisplayHeight;
+    if (clipLeft < left) clipLeft = left;
+    if (clipRight > left + 16) clipRight = left + 16;
+    if (clipTop < top) clipTop = top;
+    if (clipBottom > top + count) clipBottom = top + count;
+    if (clipLeft >= clipRight || clipTop >= clipBottom) return;
+    shift = left & 15;
+    baseWord = (left - shift) / 16;
+    from = clipLeft - baseWord * 16; to = clipRight - baseWord * 16;
+    clip = (from > 0 ? 0xffffffffUL >> from : 0xffffffffUL) &
+           (to < 32 ? ~(0xffffffffUL >> to) : 0xffffffffUL);
+    targetY = (unsigned)clipTop;
+    if (game) targetY = (UWORD)(renderer->gameOrigin + targetY) % downwellGameRingHeight;
+    targetRow = renderer->target + targetY * downwellBytesPerPlaneLine + baseWord * 2;
+    masks += clipTop - top;
+    for (y = clipTop; y < clipBottom; ++y, ++masks) {
+        const ULONG mask = (((ULONG)*masks << 16) >> shift) & clip;
+        if (mask >> 16) {
+            const UWORD m = (UWORD)(mask >> 16);
+            mergePlaneWord(targetRow, m, (UWORD)(paint0 >> 16));
+            mergePlaneWord(targetRow + planeBytes, m, (UWORD)(paint1 >> 16));
+            if (blue) mergePlaneWord(targetRow + 2 * planeBytes, m, (UWORD)(paint2 >> 16));
+        }
+        if (mask & 0xffffu) {
+            const UWORD m = (UWORD)mask;
+            mergePlaneWord(targetRow + 2, m, (UWORD)paint0);
+            mergePlaneWord(targetRow + 2 + planeBytes, m, (UWORD)paint1);
+            if (blue) mergePlaneWord(targetRow + 2 + 2 * planeBytes, m, (UWORD)paint2);
+        }
+        targetRow += downwellBytesPerPlaneLine;
+        if (++targetY == targetHeight) {
+            targetY = 0;
+            targetRow = renderer->target + baseWord * 2;
+        }
+    }
+}
+
+/* A3.2: a mirrored copy of a two-plane frame (planes 0 and 1, then their
+   union as the mask) for the word compositor, instead of composing a flipped
+   frame pixel by pixel. Returns 0 when it does not fit the buffer. */
+static const UBYTE* mirroredFrame(const UBYTE* data, int width, int height, int planeBytes) {
+    static UBYTE reversed[256];
+    static int reversedReady;
+    static UBYTE mirrored[3 * 8 * 96];
+    UBYTE row[8];
+    const ULONG plane = (ULONG)(UWORD)planeBytes * (UWORD)height;
+    const int pad = planeBytes * 8 - width, q = pad >> 3, r = pad & 7;
+    int y, p, i;
+    if (planeBytes <= 0 || planeBytes > 8 || height <= 0 || 3 * plane > sizeof mirrored ||
+        width <= 0 || pad < 0)
+        return 0;
+    if (!reversedReady) {
+        for (i = 0; i < 256; ++i) {
+            unsigned v = 0, b;
+            for (b = 0; b < 8; ++b) if (i & (1 << b)) v |= 0x80u >> b;
+            reversed[i] = (UBYTE)v;
+        }
+        reversedReady = 1;
+    }
+    for (p = 0; p < 2; ++p)
+        for (y = 0; y < height; ++y) {
+            const UBYTE* source = data + p * plane + (ULONG)(UWORD)y * (UWORD)planeBytes;
+            UBYTE* target = mirrored + p * plane + (ULONG)(UWORD)y * (UWORD)planeBytes;
+            for (i = 0; i < planeBytes; ++i) row[i] = reversed[source[planeBytes - 1 - i]];
+            for (i = 0; i < planeBytes; ++i) {
+                const unsigned hi = i + q < planeBytes ? row[i + q] : 0;
+                const unsigned lo = i + q + 1 < planeBytes ? row[i + q + 1] : 0;
+                target[i] = (UBYTE)(r ? (hi << r) | (lo >> (8 - r)) : hi);
+            }
+        }
+    for (i = 0; i < (int)plane; ++i) mirrored[2 * plane + i] = mirrored[i] | mirrored[plane + i];
+    return mirrored;
+}
+
 void amigaRendererDrawAsset(AmigaRenderer* renderer,
                             const UBYTE* pack, const UBYTE* packEnd,
                             UWORD sprite, UWORD frame,
@@ -1800,6 +1928,7 @@ void amigaRendererDrawAsset(AmigaRenderer* renderer,
     if (record) flipX = 0;
     else record = findAsset(pack, packEnd, sprite, frame);
     const UBYTE* data;
+    const UBYTE* mirrored;
     int originX;
     int originY;
     int width;
@@ -1822,6 +1951,12 @@ void amigaRendererDrawAsset(AmigaRenderer* renderer,
 
     if (!flipX) {
         drawAssetNormal(renderer, data, originX, originY,
+                        width, height, planeBytes, anchorX, anchorY, -1);
+    } else if ((mirrored = mirroredFrame(data, width, height, planeBytes)) != 0) {
+        /* The buffer is reused: never let the blitter cache it as art. */
+        AmigaRenderer cpu = *renderer;
+        cpu.blitterEnabled = 0;
+        drawAssetNormal(&cpu, mirrored, width - originX, originY,
                         width, height, planeBytes, anchorX, anchorY, -1);
     } else for (y = 0; y < height; ++y) {
         const ULONG sourcePlaneBytes = (ULONG)planeBytes * (ULONG)height;
@@ -1960,6 +2095,16 @@ void amigaRendererDrawAssetPen(AmigaRenderer* renderer,
         drawAssetNormal(renderer, data, originX, originY,
                         width, height, planeBytes, anchorX, anchorY, (int)(outputPen & 7));
         return;
+    }
+    {
+        const UBYTE* mirrored = mirroredFrame(data, width, height, planeBytes);
+        if (mirrored) {
+            AmigaRenderer cpu = *renderer;
+            cpu.blitterEnabled = 0;
+            drawAssetNormal(&cpu, mirrored, width - originX, originY,
+                            width, height, planeBytes, anchorX, anchorY, (int)(outputPen & 7));
+            return;
+        }
     }
     for (y = 0; y < height; ++y) {
         const ULONG sourcePlaneBytes = (ULONG)planeBytes * (ULONG)height;

@@ -206,7 +206,8 @@ extern "C" int amigaBlitterDrawPlanarMasked(
     UWORD sourceWidth, UWORD sourceHeight, UWORD sourceDataWidth,
     UBYTE* destination, UWORD destinationHeight,
     UWORD destinationX, UWORD destinationY,
-    UWORD sourceX, UWORD sourceY, UWORD width, UWORD height, int outputPen)
+    UWORD sourceX, UWORD sourceY, UWORD width, UWORD height, int outputPen,
+    UWORD planes)
 {
     if ((ULONG)destination >= 0x200000UL)
         return 0;
@@ -227,6 +228,13 @@ extern "C" int amigaBlitterDrawPlanarMasked(
     }
     Bitmap destinationBitmap(destination, 380, destinationHeight, 2,
                              false, false, 384);
+    // A third (blue) plane takes the pen's bit 2, or clears under the mask.
+    if (planes == 3) {
+        Bitmap target(destination + 2 * destinationBitmap.bitplaneSizeInBytes,
+            380, destinationHeight, 1, false, false, 384);
+        target.patternWithMask(art->mask, destinationX, destinationY,
+            sourceX, sourceY, width, height, outputPen >= 0 && (outputPen & 4) ? 0xffff : 0);
+    }
     if (outputPen >= 0) {
         for (unsigned plane = 0; plane < 2; ++plane) {
             Bitmap target(destination + plane * destinationBitmap.bitplaneSizeInBytes,
@@ -288,7 +296,7 @@ int amigaBlitterVerifyGamePlanes(const UBYTE* pack,UBYTE* target){
                 expected[1][dest]=(expected[1][dest]&~selected)|(high?selected:0);
             }
             if(!amigaBlitterDrawPlanarMasked(source,source+2*plane,width,height,stride*8,
-                target,320,x,0,sx,sy,w,h,-1)){++gDownwellPlaneBlitFailures;return 0;}
+                target,320,x,0,sx,sy,w,h,-1,2)){++gDownwellPlaneBlitFailures;return 0;}
             for(unsigned p=0;p<2;++p)for(unsigned b=0;b<8*48;++b)
                 if(target[p*15360+b]!=expected[p][b]){++gDownwellPlaneBlitFailures;return 0;}
             ++gDownwellPlaneBlitChecks;
