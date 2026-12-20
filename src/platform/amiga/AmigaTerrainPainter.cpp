@@ -6,8 +6,8 @@
 #include "core/ShopFixtures.h"
 #include "core/WallPresentation.h"
 #include "core/WallFootprint.h"
-#ifdef DOWNWELL_TERRAIN_BATCH_VERIFY
 #include "framework/AmigaHardware.h"
+#ifdef DOWNWELL_TERRAIN_BATCH_VERIFY
 #include "AmigaBufferCompare.h"
 #include <cstring>
 extern "C" {
@@ -508,10 +508,27 @@ bool AmigaTerrainPainter::paint(AmigaRenderer* renderer,
     }
     // C1.2 catacomb scenery: live records, so rows painted later show the
     // art their first Step chose.
-    if (runtime && runtime->catacombSceneryLive())
+    // A3.7: scenery follows every wall, so flush the batch and drain once,
+    // then draw it on the CPU word path instead of a waited blit each.
+    if (runtime && runtime->catacombSceneryLive()) {
+        bool drained = false;
+        AmigaRenderer cpu = *renderer;
+        cpu.blitterEnabled = 0;
         runtime->drawCatacombScenery(firstWorldY, finalWorldY, [&](int sprite, int frame, int x, int y, bool flip) {
-            drawGameAsset(renderer, UWORD(sprite), UWORD(frame), downwellPlayfieldX + x - viewX, y - viewY, flip ? 1 : 0);
+            if (directSurface) {
+                drawGameAsset(renderer, UWORD(sprite), UWORD(frame), downwellPlayfieldX + x - viewX, y - viewY, flip ? 1 : 0);
+                return;
+            }
+            if (!drained) {
+#ifdef DOWNWELL_TERRAIN_BATCH
+                if (batchEnabled) amigaRendererFlushTerrainBatch(&terrainBatch);
+#endif
+                AmigaHardware::blitterDrain();
+                drained = true;
+            }
+            drawGameAsset(&cpu, UWORD(sprite), UWORD(frame), downwellPlayfieldX + x - viewX, y - viewY, flip ? 1 : 0);
         });
+    }
     if (runtime) downwell::drawShopFixtures(runtime->shops(), [&](int sprite, int frame, int x, int y) {
         if (y + 24 >= firstWorldY && y - 24 < finalWorldY)
             drawGameAsset(renderer, sprite, frame, downwellPlayfieldX + x - viewX, y - viewY, 0);

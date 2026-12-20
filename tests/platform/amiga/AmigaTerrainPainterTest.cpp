@@ -8,6 +8,9 @@
 #include <iostream>
 #include <iterator>
 #include <vector>
+#include "platform/amiga/framework/AmigaHardware.h"
+// A3.7: the painter drains once before CPU scenery; nothing blits on the host.
+void AmigaHardware::blitterDrain() {}
 int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBYTE*,UWORD,
     UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int,UWORD){return 0;}
 int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD){return 0;}

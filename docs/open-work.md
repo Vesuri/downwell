@@ -188,8 +188,14 @@ starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
      1.42 ms against 0.76 (3.95 against 0.67 in hard mode).
    - Constraint: the sparse repaint is closed after C3's two rejections.
      Keep the bounding-span repair and cut the cost per decoration instead.
-   - Change: emit scenery into the terrain batch or as prepared rows.
-   - Expected saving: 25–30 ms at 11308, and 1–3 ms of the hard scroll
+   - Done (first attempt): scenery follows every wall, so the painter
+     flushes the batch and drains once, then draws it on the CPU word path
+     instead of a waited blit each. Hard world 2's worst update 203.4 →
+     198.8 ms, its mean 52.1 → 51.8; the scroll stage at 11308 still
+     saturates the census.
+   - Remaining change: emit scenery into the terrain batch or as prepared
+     rows.
+   - Expected saving: 20–25 ms at 11308, and 1–3 ms of the hard scroll
      mean.
 3. **A3.8 Speed up the Aquifer's simulation (world 3).**
    - Today, the step averages 21.9 ms, against 15.2 (23.0 against 14.0 in

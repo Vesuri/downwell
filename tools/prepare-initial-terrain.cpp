@@ -8,12 +8,14 @@
 #include <iterator>
 #include <vector>
 #include <cstdlib>
+#include "platform/amiga/framework/AmigaHardware.h"
 
 // Host scalar renderer: hardware hooks deliberately decline all DMA paths.
 int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBYTE*,UWORD,
     UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int,UWORD){return 0;}
 int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD){return 0;}
 int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD){return 0;}
+void AmigaHardware::blitterDrain(){}
 static void require(bool ok,const char* message){if(!ok){std::cerr<<message<<'\n';std::exit(1);}}
 static std::vector<UBYTE> read(const char* path){
     std::ifstream input(path,std::ios::binary);require(bool(input),"missing terrain input");
