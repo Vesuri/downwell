@@ -7,7 +7,7 @@ extern "C" { volatile unsigned long gDownwellProfileCounters[profileCounterCount
 int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBYTE*,UWORD,
     UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int,UWORD){return 0;}
 int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD){return 0;}
-int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD){return 0;}
+int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD){return 0;}
 static void require(bool okay,const char* message){
     if(!okay){std::fprintf(stderr,"sprite residency: %s\n",message);std::exit(1);}
 }

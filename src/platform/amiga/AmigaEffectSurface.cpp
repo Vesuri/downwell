@@ -307,6 +307,7 @@ bool AmigaEffectSurface::publish(const Surface& surface,Bitmap& display,
         constexpr unsigned surfaceRow=rowBytes*3,targetRow=downwellDmaWidth/8,shift=downwellPlayfieldX%16;
         constexpr uint16_t con0=BC0F_SRCA|BC0F_SRCB|BC0F_SRCC|BC0F_DEST|0xca|(shift<<12),con1=shift<<12;
         auto* target=static_cast<UBYTE*>(display.data);
+        const bool blue=display.bitplanes==3;
         surface.visitRectangles([&](unsigned x,unsigned y,unsigned width,unsigned height){
             rows.damage(origin,y,height,static_cast<UBYTE>(1u<<buffer));
             const unsigned words=width/16+1;
@@ -323,6 +324,13 @@ bool AmigaEffectSurface::publish(const Surface& surface,Bitmap& display,
                 blit.pixels=reinterpret_cast<uint16_t*>(alpha+rowBytes*2);
                 blit.destination=reinterpret_cast<uint16_t*>(plane+downwellGameRingPlaneBytes);
                 AmigaHardware::blitterMasked(blit);
+                if(blue){
+                    // A3.3: effect pens have no blue bit; clear the Aquifer's
+                    // third plane under the alpha (D = C and not A).
+                    blit.con0=uint16_t(BC0F_SRCA|BC0F_SRCC|BC0F_DEST|0x0a|(shift<<12));
+                    blit.destination=reinterpret_cast<uint16_t*>(plane+downwellGameRingBytes);
+                    AmigaHardware::blitterMasked(blit);
+                }
                 height-=count;y+=count;destination=0;
             }
         });

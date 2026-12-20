@@ -406,10 +406,10 @@ extern "C" void amigaFieldVerifyCompositeTransfer(const UBYTE* terrain,const UBY
 #endif
 
 extern "C" int amigaBlitterSolidRect(UBYTE* destination, UWORD targetHeight,
-    UWORD x, UWORD y, UWORD width, UWORD height, UWORD pen)
+    UWORD x, UWORD y, UWORD width, UWORD height, UWORD pen, UWORD planes)
 {
     if ((ULONG)destination >= 0x200000UL) return 0;
-    Bitmap bitmap(destination, 380, targetHeight, 2, false, false, 384);
+    Bitmap bitmap(destination, 380, targetHeight, planes, false, false, 384);
     bitmap.solidRect(x, y, width, height, pen);
     AmigaHardware::blitterDrain();
     return 1;

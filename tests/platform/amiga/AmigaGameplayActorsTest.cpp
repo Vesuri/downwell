@@ -11,7 +11,7 @@ void AmigaHardware::setBlitterNasty(bool) {}
 void Bitmap::copy(const Bitmap&,uint16_t,uint16_t,uint16_t,uint16_t,uint16_t,uint16_t,uint16_t) { assert(false); }
 int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int,UWORD) { return 0; }
 int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD) { return 0; }
-int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD) { return 0; }
+int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD) { return 0; }
 int main() {
     std::vector<UBYTE> pack(152);
     auto word=[&](unsigned at,unsigned v) { pack[at]=v>>8; pack[at+1]=v; };

@@ -13,7 +13,7 @@
 int amigaBlitterDrawPlanarMasked(const UBYTE*, const UBYTE*, UWORD, UWORD,
     UWORD, UBYTE*, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD, int,UWORD) { return 0; }
 int amigaBlitterClearPlanar(UBYTE*, UWORD, UWORD) { return 0; }
-int amigaBlitterSolidRect(UBYTE*, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD) { return 0; }
+int amigaBlitterSolidRect(UBYTE*, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD) { return 0; }
 static void check(bool value, const char* why) {
     if (!value) { std::fprintf(stderr,"FAILED: %s\n",why); std::exit(1); }
 }

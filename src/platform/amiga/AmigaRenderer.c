@@ -11,7 +11,7 @@ extern int amigaBlitterDrawPlanarMasked(
     UWORD planes);
 extern int amigaBlitterClearPlanar(UBYTE* destination,
                                    UWORD height, UWORD planes);
-extern int amigaBlitterSolidRect(UBYTE*, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD);
+extern int amigaBlitterSolidRect(UBYTE*, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD);
 
 static UWORD readWord(const UBYTE* data) {
 #ifdef DOWNWELL_PLATFORM_AMIGA
@@ -710,7 +710,24 @@ void amigaRendererFillRect(AmigaRenderer* renderer,
     }
     if (renderer->blitterEnabled && renderer->target == renderer->hud &&
         amigaBlitterSolidRect(renderer->hud, downwellDisplayHeight,
-                             left, top, right - left, bottom - top, pen)) return;
+                             left, top, right - left, bottom - top, pen, 2)) return;
+    /* A3.3: large game-ring fills (the damage spark's and the dither band's
+       black backing) by blitter in every plane, split at the ring wrap. */
+    if (renderer->blitterEnabled && renderer->target == renderer->game &&
+        right - left >= 32 && bottom - top >= 16) {
+        const UWORD planes = (UWORD)(drawsBluePlane(renderer) ? 3 : 2);
+        unsigned ringY = (UWORD)(renderer->gameOrigin + top) % downwellGameRingHeight;
+        int remaining = bottom - top, done = 1;
+        while (remaining > 0 && done) {
+            const int room = (int)(downwellGameRingHeight - ringY);
+            const int count = remaining < room ? remaining : room;
+            done = amigaBlitterSolidRect(renderer->game, downwellGameRingHeight, (UWORD)left,
+                (UWORD)ringY, (UWORD)(right - left), (UWORD)count, (UWORD)pen, planes);
+            remaining -= count;
+            ringY = 0;
+        }
+        if (done) return;
+    }
     destinationPlaneBytes = renderer->target == renderer->game
                                 ? downwellGameRingPlaneBytes
                                 : downwellPlaneBytes;

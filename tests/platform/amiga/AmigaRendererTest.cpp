@@ -35,7 +35,7 @@ int amigaBlitterDrawPlanarMasked(const UBYTE*, const UBYTE*, UWORD, UWORD,
 int amigaBlitterClearPlanar(UBYTE*, UWORD, UWORD) {
     return 0;
 }
-int amigaBlitterSolidRect(UBYTE*, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD) { return 0; }
+int amigaBlitterSolidRect(UBYTE*, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD) { return 0; }
 
 namespace {
 

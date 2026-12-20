@@ -27,7 +27,7 @@ int amigaBlitterDrawPlanarMasked(const UBYTE* source,const UBYTE* mask,UWORD sw,
     return 1;
 }
 int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD){return 0;}
-int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD){return 0;}
+int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD){return 0;}
 static void require(bool ok,const char* message){if(!ok){std::cerr<<message<<'\n';std::exit(1);}}
 int main(int argc,char** argv){
     require(argc==2,"usage: terrain-batch-test game.dwap");

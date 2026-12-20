@@ -99,7 +99,8 @@ void AmigaGameplayEffects::draw(AmigaRenderer renderer,Bitmap& display,unsigned 
             publishWord(row,x,alpha,low,high);
         });
 #endif
-    if(display.bitplanes==2 && AmigaEffectSurface::publish(surface,display,buffer,origin,rows)){
+    if((display.bitplanes==2||(display.bitplanes==3&&AmigaEffectSurface::interleaved))&&
+       AmigaEffectSurface::publish(surface,display,buffer,origin,rows)){
 #ifdef DOWNWELL_BOB_VERIFY
         AmigaHardware::blitterDrain();++gDownwellEffectPublishChecks;
         const auto* actual=static_cast<const UWORD*>(display.data);

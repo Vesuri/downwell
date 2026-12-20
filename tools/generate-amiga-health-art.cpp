@@ -8,7 +8,7 @@
 #include <vector>
 int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int,UWORD){return 0;}
 int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD){return 0;}
-int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD){return 0;}
+int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD){return 0;}
 static unsigned word(const UBYTE* p){return unsigned(p[0])*256+p[1];}
 static void emit(const char* name,const std::vector<UBYTE>& pixels){
     std::printf("static const AmigaHealthPair %s[28][7]={\n",name);

@@ -3842,6 +3842,38 @@ mostly unflipped and without blue accents already, so it gains nothing.
 World 3's hard worst update rose 7 ms at 21331, the damage spark's opaque
 fill that A3.3 replaces; its BOB stage did not rise.
 
+### A3.3: the third plane on the blitter
+
+- Game-ring rectangles of at least 32 × 16 pixels (the damage spark's and
+  the dither band's black backing) fill by blitter in every plane, split
+  at the ring wrap; `amigaBlitterSolidRect` takes a plane count.
+- The effect publish blits the Aquifer too: a third masked blit clears the
+  blue plane under the alpha (effect pens have no blue bit).
+- The Aquifer's time-stop field writes its words directly, one ring row
+  lookup per row, instead of through `amigaRendererDrawPlanarWord`. The
+  retained field overlay stays two-plane: a blue `under` word would add
+  about 19 KB of Fast RAM over its three banks.
+
+Checks: the `ROUTE_BOB_VERIFY=1` aquifer-reward replay compares every BOB
+(the blitter fills included) and every blue field draw with CPU
+references: 143,180 checks, no mismatched bytes. Census replays against
+A3.2 (`f40befbe`), same build flags:
+
+| Measure | Normal before | Normal after | Hard before | Hard after |
+| --- | ---: | ---: | ---: | ---: |
+| World 3 gameplay mean / median ms | 80.0 / 77.5 | 75.6 / 74.0 | 75.3 / 73.0 | 69.6 / 67.4 |
+| World 3 effect stage mean ms | 3.56 | 0.64 | 5.66 | 1.02 |
+| World 3 overlay stage mean ms | 11.48 | 10.31 | 10.61 | 9.67 |
+| World 3 worst ms | 284.0 (25332) | 218.0 (25332) | 216.1 (21331) | 178.4 (22512) |
+| World 3 side-room camera mean ms | 91.7 | 87.5 | 101.9 | 94.7 |
+| World 2 gameplay mean ms | 37.4 | 37.2 | 53.8 | 53.2 |
+| World 1 gameplay mean ms | 35.7 | 35.6 | 33.7 | 33.6 |
+| World 1 worst ms | 130.1 (8742) | 129.9 (8742) | 132.8 (5271) | 139.8 (5271) |
+
+World 1's hard worst update 5271 is a shop entry: its shop stage
+saturates the census at 65.4 ms in both runs, and every other stage is
+within 0.5 ms.
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.

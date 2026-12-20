@@ -5245,17 +5245,53 @@ __attribute__((noinline)) static int runDownwell(void) {
                 DW_PROFILE_SCOPE(profileGoalFieldDraw);
                 AmigaHardware::blitterDrain();
                 if (renderer.gameHasBluePlane) {
-                    AmigaRenderer field = renderer;
-                    field.game = field.target = static_cast<UBYTE*>(gameDisplay[back].data);
-                    amigaRendererSetGameOrigin(&field,port.ringOrigin());
-                    amigaRendererSetClipRect(&field,downwellPlayfieldX,0,downwellPlayfieldWidth,downwellDisplayHeight);
+                    // A3.3: the field words are word aligned and already
+                    // clipped to the playfield; resolve each ring row once
+                    // and merge all three planes (field pens have no blue).
+                    UBYTE* ring = static_cast<UBYTE*>(gameDisplay[back].data);
+                    const unsigned ringOrigin = port.ringOrigin();
+#ifdef DOWNWELL_ROUTE_BOB_VERIFY
+                    // The route oracle: the per-word renderer path on a copy.
+                    AmigaVerificationScratch fieldScratch;
+                    UBYTE* fieldExpected = fieldScratch.data<downwellAquiferRingBytes>();
+                    for (unsigned byte = 0; byte < downwellAquiferRingBytes; ++byte) fieldExpected[byte] = ring[byte];
+                    {
+                        AmigaRenderer field = renderer;
+                        field.game = field.target = fieldExpected;
+                        field.blitterEnabled = 0;
+                        amigaRendererSetGameOrigin(&field,ringOrigin);
+                        amigaRendererSetClipRect(&field,downwellPlayfieldX,0,downwellPlayfieldWidth,downwellDisplayHeight);
+                        amigaFieldWords(fieldShape,downwellPlayfieldX,0,downwellPlayfieldX+downwellPlayfieldWidth,
+                            downwellDisplayHeight,[&](int x,int y,unsigned mask,unsigned low,unsigned high){
+                                amigaRendererDrawPlanarWord(&field,x,y,UWORD(mask),UWORD(low),UWORD(high));
+                            });
+                    }
+#endif
                     unsigned first=downwellDisplayHeight,end=0;
+                    int cachedY = -1;
+                    UWORD* row = nullptr;
                     amigaFieldWords(fieldShape,downwellPlayfieldX,0,downwellPlayfieldX+downwellPlayfieldWidth,
                         downwellDisplayHeight,[&](int x,int y,unsigned mask,unsigned low,unsigned high){
-                            amigaRendererDrawPlanarWord(&field,x,y,UWORD(mask),UWORD(low),UWORD(high));
-                            if(unsigned(y)<first)first=unsigned(y);
-                            if(unsigned(y)+1>end)end=unsigned(y)+1;
+                            if (y != cachedY) {
+                                cachedY = y;
+                                unsigned physical = ringOrigin + unsigned(y);
+                                if (physical >= downwellGameRingHeight) physical -= downwellGameRingHeight;
+                                row = reinterpret_cast<UWORD*>(ring + physical * downwellBytesPerPlaneLine);
+                                if(unsigned(y)<first)first=unsigned(y);
+                                if(unsigned(y)+1>end)end=unsigned(y)+1;
+                            }
+                            constexpr unsigned plane = downwellGameRingPlaneBytes / 2;
+                            UWORD* word = row + (x >> 4);
+                            const UWORD keep = UWORD(~mask);
+                            word[0] = UWORD((word[0] & keep) | low);
+                            word[plane] = UWORD((word[plane] & keep) | high);
+                            word[2 * plane] &= keep;
                         });
+#ifdef DOWNWELL_ROUTE_BOB_VERIFY
+                    ++gDownwellGameplayBobChecks;
+                    for (unsigned byte = 0; byte < downwellAquiferRingBytes; ++byte)
+                        if (fieldExpected[byte] != ring[byte]) ++gDownwellGameplayBobFailures;
+#endif
                     if(first<end)dirtyGameRows(port.ringOrigin(),first,end-first,UBYTE(1u<<back));
                 } else {
 #ifdef DOWNWELL_PREPARED_FIELDS

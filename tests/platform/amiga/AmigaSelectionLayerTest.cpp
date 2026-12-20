@@ -11,7 +11,7 @@
 extern unsigned selectionBitmapMaskedCalls;
 int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int,UWORD) { return 0; }
 int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD) { return 0; }
-int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD) { return 0; }
+int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD) { return 0; }
 int main(int argc,char** argv) {
     assert(argc==2);
     std::ifstream f(argv[1],std::ios::binary);

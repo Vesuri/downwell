@@ -28,7 +28,7 @@ int amigaBlitterDrawPlanarMasked(const UBYTE*, const UBYTE* mask, UWORD, UWORD,
     return 1;
 }
 int amigaBlitterClearPlanar(UBYTE*, UWORD, UWORD) { return 0; }
-int amigaBlitterSolidRect(UBYTE*, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD) { return 0; }
+int amigaBlitterSolidRect(UBYTE*, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD) { return 0; }
 int main() {
     unsigned cases = 0;
     for (unsigned height : {9u, 24u, 25u, 33u}) {

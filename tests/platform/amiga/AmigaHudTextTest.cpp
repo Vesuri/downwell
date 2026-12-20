@@ -7,7 +7,7 @@
 #include <vector>
 int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int,UWORD) { return 0; }
 int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD) { return 0; }
-int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD) { return 0; }
+int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD) { return 0; }
 static std::vector<UBYTE> load(const char* path) {
     std::ifstream input(path,std::ios::binary);
     std::vector<UBYTE> pack((std::istreambuf_iterator<char>(input)),{});

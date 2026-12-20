@@ -14,7 +14,7 @@ void AmigaHardware::setBlitterNasty(bool) {}
 void AmigaHardware::blitterDrain() { ++drains; }
 int amigaBlitterDrawPlanarMasked(const UBYTE*,const UBYTE*,UWORD,UWORD,UWORD,UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,int,UWORD){std::abort();}
 int amigaBlitterClearPlanar(UBYTE*,UWORD,UWORD){std::abort();}
-int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD){std::abort();}
+int amigaBlitterSolidRect(UBYTE*,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD,UWORD){std::abort();}
 Bitmap::Bitmap(void* p,uint16_t w,uint16_t h,uint16_t planes,bool inter,bool own,uint16_t dma)
     : data(p),width(w),height(h),bitplanes(planes),dataWidth(dma),widthInBytes(dma/8),
       rowSizeInBytes(dma/8),bitplaneSizeInBytes(dma/8*h),interleaved(inter),owner(own),blittable(false) {}
