@@ -3,7 +3,9 @@
 
 The siblings' tools/check_release.py rule: every aligned 64-byte block of
 an original file with more than 8 distinct byte values, forward or
-reversed, must not occur at any offset of any checked file. An aligned
+reversed, must not occur at any offset of any checked file. Blocks that are
+only a constant-step run of 16- or 32-bit numbers are skipped too: a
+counting table is no copy, and our generated index tables count the same way. An aligned
 block lies whole inside any copied run of 127 bytes or more, so sliding
 over the checked file by one byte finds every such copy.
 
@@ -20,13 +22,29 @@ ORIGINALS = ['data.win', 'Downwell.exe', 'language.ini', 'sfxfalling.ogg', 'amb1
 SIZE = 64
 
 
+def progression(block):
+    """True when the block is only a constant-step run of 16- or 32-bit numbers.
+
+    Such a block (a counting table, either byte order) carries nothing of the
+    original: our own generated index tables count the same way.
+    """
+    for width in (2, 4):
+        for order in ('little', 'big'):
+            values = [int.from_bytes(block[i:i + width], order) for i in range(0, SIZE, width)]
+            modulus = 1 << (8 * width)
+            step = (values[1] - values[0]) % modulus
+            if all((values[i + 1] - values[i]) % modulus == step for i in range(len(values) - 1)):
+                return True
+    return False
+
+
 def original_blocks(data_dir):
     blocks = {}
     for name in ORIGINALS:
         data = (data_dir / name).read_bytes()
         for offset in range(0, len(data) - SIZE + 1, SIZE):
             block = data[offset:offset + SIZE]
-            if len(set(block)) > 8:
+            if len(set(block)) > 8 and not progression(block):
                 blocks.setdefault(block, (name, offset, False))
                 blocks.setdefault(block[::-1], (name, offset, True))
     return blocks

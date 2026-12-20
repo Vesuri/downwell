@@ -10,23 +10,23 @@
  This install applies to "Downwell", an unofficial native Amiga port of the
  2015 game by Moppin (Ojiro Fumoto), published by Devolver Digital.
 
- This work-in-progress release covers the Caverns and the Catacombs. The
- game runs from Workbench or from a Shell.
+ This work-in-progress release covers the Caverns, the Catacombs and the
+ Aquifer. The game runs from Workbench or from a Shell.
 
 
  What to expect:
  ---------------
- Play from the garden through the Caverns and Catacombs (levels 1-1 to 2-3)
- in normal or hard mode. After the final Catacombs upgrade, the run ends at
- the Aquifer end-of-slice screen. The port follows the Windows Steam
- release's program and data and is tested against them.
+ Play from the garden through the Caverns, Catacombs and Aquifer (levels
+ 1-1 to 3-3) in normal or hard mode. After the final Aquifer upgrade, the
+ run ends at the Limbo end-of-slice screen. The port follows the Windows
+ Steam release's program and data and is tested against them.
 
- - Sound effects play on Paula. Music, worlds 3 onward and the PC version's
-   Display, Language, Quick Start and key binding screens are outside this
-   slice.
+ - Sound effects play on Paula, except the Aquifer's own sounds, which are
+   still missing. Music, worlds 4 onward and the PC version's Display,
+   Language, Quick Start and key binding screens are outside this slice.
  - Full speed on a PAL Amiga is 50 updates per second. Busy scenes and side
-   rooms, especially in the Catacombs, can slow down on the target A1200.
-   A faster processor helps.
+   rooms, especially in the Catacombs and the Aquifer, slow down on the
+   target A1200. A faster processor helps.
 
  Please report problems at https://github.com/Vesuri/downwell/issues
 
@@ -41,7 +41,7 @@
  It refuses to start, and says why, when the memory is not there.
 
  Installing needs Installer 43 or newer, a 68020 or better (the installer's
- converter is a 68020 program), and about 6 MB free on the hard disk.
+ converter is a 68020 program), and about 8 MB free on the hard disk.
 
  The install does not include any part of the original game. You need your
  own copy of Downwell for Windows from Steam (app 360740), version 1.0.5.
@@ -67,8 +67,8 @@
  an A1200's 14 MHz 68020. If conversion fails, the installer shows why and
  leaves the existing installation intact.
 
- To update from 0.4, select the same parent drawer and choose Keep. The
- installer detects the missing Catacombs files and asks for your Steam
+ To update from 0.4 or 0.5, select the same parent drawer and choose Keep.
+ The installer detects the missing Aquifer files and asks for your Steam
  drawer to regenerate the data. If a complete data drawer offers Use
  existing or Replace, choose Replace to regenerate it. Remove deletes
  everything in the drawer except the saved game (save.ini), which is kept
@@ -103,6 +103,15 @@
 
  History:
  --------
+ version 0.6 (20.12.2026):
+ - Added the Aquifer (levels 3-1 to 3-3) in normal and hard mode, with
+   its water, oxygen, enemies, bubbles and side rooms. The run ends at
+   the Limbo screen after the final upgrade in 3-3.
+ - The Aquifer has no sound effects of its own yet.
+ - The Catacombs and the Aquifer run faster: gas clouds, sprites, Laser
+   Sight and the Aquifer's blue details take less time.
+ - Updating from 0.5 regenerates the converted data and keeps save.ini.
+
  version 0.5 (16.12.2026):
  - Added the Catacombs (levels 2-1 to 2-3) in normal and hard mode, with
    their enemies, traps, side rooms and sound effects. The run ends at
