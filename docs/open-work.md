@@ -153,27 +153,18 @@ hard, against 15–20 in world 1), and the blitter is not faster for them.
 A3.3 took another 4.4 ms off the normal world-3 mean and 5.7 ms off the
 hard one, and 40–66 ms off world 3's worst updates
 ([evidence](amiga-frame-cost.md#a33-the-third-plane-on-the-blitter)).
-World 3 still trails world 1's mean by 40 ms in normal and 36 ms in hard
-mode. A3.4–A3.8 cover an estimated 15–25 ms of that; A3.9 takes the rest,
+A3.4 took the Laser Sight trace's shop walls out of its step loop: the
+collect stage fell 1.1 ms in world 3 and 0.8 ms in hard world 2, about
+0.4 ms net of layout
+([evidence](amiga-frame-cost.md#a34-laser-sight-shop-walls-once-per-ray)).
+Queuing the row restore before composition with the sight shown saved
+nothing and was rejected. World 3 still trails world 1's mean by 39 ms
+in normal and 35 ms in hard mode. A3.5–A3.8 cover an estimated 10–20 ms
+of that; A3.9 takes the rest,
 starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
 5.0).
 
-1. **A3.4 Let the row restore overlap composition with Laser Sight shown
-   (worlds 2 and 3).**
-   - Today, while a ray or field is visible, the row restore is not queued
-     before composition, so `syncGameRows` restores and drains afterwards.
-     That costs 7.4–10.6 ms in world 3 (3–5 ms of it waiting for the
-     blitter) and 2.6–2.9 ms in hard world 2, against an overlapped 1.3 ms
-     in world 1.
-   - The sight's trace costs 3.6–3.8 ms of collection per update and its
-     line 1.6–2.4 ms.
-   - Change: queue the restore with a ray as without one, holding back
-     only the rows the ray prepare reads. Reuse the trace's terrain walk
-     while its origin and the cells it crosses are unchanged, and still
-     test actors every update. This takes over W3.14's Laser Sight part.
-   - Expected saving: 6–9 ms per world-3 update and 3–4 ms per hard
-     world-2 update.
-2. **A3.5 Extend the terrain batch to three planes (world 3).**
+1. **A3.5 Extend the terrain batch to three planes (world 3).**
    - Today, `AmigaTerrainPainter::paint` switches the terrain batch off with
      the blue plane, so new rows paint tile by tile through
      `amigaRendererDrawAsset`. Scroll averages 1.64 ms, against 0.76 (2.15
@@ -181,7 +172,7 @@ starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
      `drawMainWorldSpan`.
    - Change: extend the batch and its blitter flush to the third plane.
    - Expected saving: about 1 ms per update, plus the row-painting spikes.
-3. **A3.6 Prepare the Catacomb and Aquifer initial terrain (handoffs).**
+2. **A3.6 Prepare the Catacomb and Aquifer initial terrain (handoffs).**
    - Today, world 1 starts every level from the host-composed initial
      raster (`AmigaInitialTerrain`, the `TINI` table: area 1's room 11).
      Worlds 2 and 3 paint theirs during the handoff: 347 ms of world 2's
@@ -195,7 +186,7 @@ starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
      500 ms off each world-3 handoff.
    - Verify: the converter generates and audits the tables like the other
      banks. Account for their Fast residency per area.
-4. **A3.7 Draw Catacomb scenery through the batch (world 2).**
+3. **A3.7 Draw Catacomb scenery through the batch (world 2).**
    - Today, `drawCatacombScenery` draws each decoration through
      `amigaRendererDrawAsset`: 34.6 ms of hard update 11308 (167 ms traced,
      its scroll stage saturated), beside the batch flush waiting for the
@@ -206,7 +197,7 @@ starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
    - Change: emit scenery into the terrain batch or as prepared rows.
    - Expected saving: 25–30 ms at 11308, and 1–3 ms of the hard scroll
      mean.
-5. **A3.8 Speed up the Aquifer's simulation (world 3).**
+4. **A3.8 Speed up the Aquifer's simulation (world 3).**
    - Today, the step averages 21.9 ms, against 15.2 (23.0 against 14.0 in
      hard mode):
      - `stepAquiferBubbles`: 4.5–6.0 ms on typical updates and 12.2 ms at
@@ -221,8 +212,8 @@ starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
    - Expected saving: 4–8 ms per update.
    - Verify: the Aquifer witnesses, whose focus windows include bubbles,
      ink and turtles.
-6. **A3.9 Take the remaining gameplay owners.**
-   - Re-census after A3.4–A3.8, then take the remaining owners in census
+5. **A3.9 Take the remaining gameplay owners.**
+   - Re-census after A3.5–A3.8, then take the remaining owners in census
      order until the gameplay checks pass. Trace any update still above
      world 1's worst.
    - Known now:
@@ -236,7 +227,7 @@ starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
      - the hard world-2 BOB stage (12.4 ms against 4.9 after A3.1): trace
        a hard 2-1 update to split the remaining circle fills from the
        other BOBs.
-7. **A3.10 Shorten the remaining handoff work.**
+6. **A3.10 Shorten the remaining handoff work.**
     - Trace the handoffs again after A3.5 and A3.6.
     - Known now: the 2-3 to 3-1 entry prepares a cold actor-frame table
       (233 ms) and validates the plane bank (70 ms). 1-3 to 2-1 does the
@@ -244,7 +235,7 @@ starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
     - Each re-entry also reloads a bank (68 ms), as world 1's does.
     - Change: remove the work that world 1's 1-1 entry does not do, until
       the handoff checks pass.
-8. **A3.11 Run the parity census, then measure memory.**
+7. **A3.11 Run the parity census, then measure memory.**
     - Re-run both census replays. Every parity check must pass, world 1
       must stay within section 5's tolerances of the baseline, and the
       quiet fall must stay at 164 fields.
@@ -517,7 +508,7 @@ census shows them, after the algorithmic work there):
       no pinned sound summary yet. After its candidate filter (4.12.2026,
       [evidence](amiga-frame-cost.md#laser-sight-candidates-w314)) the
       sight still costs about 3.3 ms of collect and 1.8 ms of line draw
-      an update (worlds 2 and 3 carry it: A3.4);
+      an update (worlds 2 and 3 carry it);
     - side rooms: the spray route reaches the first side room's time-stop
       field (875–1009); still to cover are a torch room and gem high with a
       `gemChunk`'s gems on screen. Room speed 30 makes 25 updates per second

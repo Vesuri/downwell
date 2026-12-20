@@ -1,0 +1,111 @@
+diff --git a/src/platform/amiga/DownwellAmiga.cpp b/src/platform/amiga/DownwellAmiga.cpp
+index 1c777e85..7a36a43a 100644
+--- a/src/platform/amiga/DownwellAmiga.cpp
++++ b/src/platform/amiga/DownwellAmiga.cpp
+@@ -5151,9 +5151,58 @@ __attribute__((noinline)) static int runDownwell(void) {
+             // let the row restore run on the blitter during the composition's
+             // CPU work. A laser or goal field retires its pixels before sync.
+             DW_CENSUS_PART(censusPartRows);
+-            if(!actorList.rayVisible&&!gameplayRays[back].present()&&
+-                    !fieldShape.visible&&!gameplayFields[back].present())
++            // A3.4: with no retained goal field (never in the Aquifer, whose
++            // field keeps no pixels), prepare the Laser Sight first against
++            // the whole actor list, assignment only removes BOBs, so the
++            // row restore still runs on the blitter during composition.
++            bool rayPrepared = false;
++            // A3.4: restore the Laser Sight's retained pixels against an actor
++            // list (any superset of the BOBs drawn), before the row restore.
++            const auto prepareRay = [&](const GameplayBob* list, unsigned listCount) {
++                DW_PROFILE_SCOPE(profileLaserPrepare);
++                bool changed = fieldChanged && (fieldShape.visible || gameplayFields[back].present());
++                if (actorList.rayVisible && gameplayRays[back].matches(
++                        (UBYTE*)gameDisplay[back].data, port.ringOrigin(), actorList.rayLine)) {
++                    actorList.rayLine.draw([&](int x, int y) {
++                        if (x >= downwellPlayfieldX && x < downwellPlayfieldX + downwellPlayfieldWidth &&
++                            y >= 0 && y < downwellDisplayHeight &&
++                            gameplayRows.dirty(AmigaLaserSight::physicalRow(port.ringOrigin(), y), back))
++                            changed = true;
++                    });
++                    const int left = actorList.rayLine.x0 < actorList.rayLine.x1 ? actorList.rayLine.x0 : actorList.rayLine.x1;
++                    const int right = actorList.rayLine.x0 > actorList.rayLine.x1 ? actorList.rayLine.x0 : actorList.rayLine.x1;
++                    const int top = actorList.rayLine.y0 < actorList.rayLine.y1 ? actorList.rayLine.y0 : actorList.rayLine.y1;
++                    const int bottom = actorList.rayLine.y0 > actorList.rayLine.y1 ? actorList.rayLine.y0 : actorList.rayLine.y1;
++                    for (unsigned i = 0; !changed && i < listCount; ++i) {
++                        const auto& actor = list[i];
++                        if (actor.sprite == gameplayRayMarker) continue;
++                        int x, y, w, h;
++                        bool bounded;
++                        if(actor.sprite==gameplayBlackRectMarker||actor.sprite==gameplayWhiteRectMarker){
++                            x=actor.x;y=actor.y;w=actor.frame;h=actor.flip;bounded=true;
++                        }else if(actor.sprite==gameplayCircleMarker){
++                            const int r=actor.frame>>4;
++                            x=actor.x-r;y=actor.y-r;w=h=2*r+1;bounded=true;
++                        }else bounded=amigaRendererAssetBounds(activeGamePack, activeGamePackEnd,
++                            actor.sprite, actor.frame, actor.x, actor.y, actor.flip, &x,&y,&w,&h);
++                        if (bounded &&
++                            x <= right && x+w > left && y <= bottom && y+h > top) changed = true;
++                    }
++                }
++                { DW_PROFILE_SCOPE(profileLaserPrepareDrain); AmigaHardware::blitterDrain(); }
++                {
++                    DW_PROFILE_SCOPE(profileLaserRestore);
++                    gameplayRays[back].prepare((UBYTE*)gameDisplay[back].data, port.ringOrigin(),
++                        actorList.rayVisible ? &actorList.rayLine : nullptr, changed, renderer.gameHasBluePlane);
++                }
++            };
++            if (renderer.gameHasBluePlane || (!fieldShape.visible && !gameplayFields[back].present())) {
++                if (actorList.rayVisible || gameplayRays[back].present()) {
++                    prepareRay(actorList.actors, actorList.count);
++                    rayPrepared = true;
++                }
+                 gameplayRows.queue(gameDisplay[back], gameBitmap, back);
++            }
+             DW_CENSUS_PART(censusPartComposition);
+             WorldEffects worldEffects;
+             if(!prepareWorldEffects(port,worldViewX,worldViewY,compositeCurrency,worldEffects)){exitCode=downwellGameplayFailed(__LINE__);break;}
+@@ -5187,44 +5236,7 @@ __attribute__((noinline)) static int runDownwell(void) {
+             }
+             DW_PROFILE_PHASE(profileCopper);
+             DW_CENSUS_PART(censusPartOverlays);
+-            if (rayVisible || gameplayRays[back].present()) {
+-                DW_PROFILE_SCOPE(profileLaserPrepare);
+-                bool changed = fieldChanged && (fieldShape.visible || gameplayFields[back].present());
+-                if (rayVisible && gameplayRays[back].matches(
+-                        (UBYTE*)gameDisplay[back].data, port.ringOrigin(), rayLine)) {
+-                    rayLine.draw([&](int x, int y) {
+-                        if (x >= downwellPlayfieldX && x < downwellPlayfieldX + downwellPlayfieldWidth &&
+-                            y >= 0 && y < downwellDisplayHeight &&
+-                            gameplayRows.dirty(AmigaLaserSight::physicalRow(port.ringOrigin(), y), back))
+-                            changed = true;
+-                    });
+-                    const int left = rayLine.x0 < rayLine.x1 ? rayLine.x0 : rayLine.x1;
+-                    const int right = rayLine.x0 > rayLine.x1 ? rayLine.x0 : rayLine.x1;
+-                    const int top = rayLine.y0 < rayLine.y1 ? rayLine.y0 : rayLine.y1;
+-                    const int bottom = rayLine.y0 > rayLine.y1 ? rayLine.y0 : rayLine.y1;
+-                    for (unsigned i = 0; !changed && i < bobCount; ++i) {
+-                        const auto& actor = actors[i];
+-                        if (actor.sprite == gameplayRayMarker) continue;
+-                        int x, y, w, h;
+-                        bool bounded;
+-                        if(actor.sprite==gameplayBlackRectMarker||actor.sprite==gameplayWhiteRectMarker){
+-                            x=actor.x;y=actor.y;w=actor.frame;h=actor.flip;bounded=true;
+-                        }else if(actor.sprite==gameplayCircleMarker){
+-                            const int r=actor.frame>>4;
+-                            x=actor.x-r;y=actor.y-r;w=h=2*r+1;bounded=true;
+-                        }else bounded=amigaRendererAssetBounds(activeGamePack, activeGamePackEnd,
+-                            actor.sprite, actor.frame, actor.x, actor.y, actor.flip, &x,&y,&w,&h);
+-                        if (bounded &&
+-                            x <= right && x+w > left && y <= bottom && y+h > top) changed = true;
+-                    }
+-                }
+-                { DW_PROFILE_SCOPE(profileLaserPrepareDrain); AmigaHardware::blitterDrain(); }
+-                {
+-                    DW_PROFILE_SCOPE(profileLaserRestore);
+-                    gameplayRays[back].prepare((UBYTE*)gameDisplay[back].data, port.ringOrigin(),
+-                        rayVisible ? &rayLine : nullptr, changed, renderer.gameHasBluePlane);
+-                }
+-            }
++            if (!rayPrepared && (rayVisible || gameplayRays[back].present())) prepareRay(actors, bobCount);
+             if (!renderer.gameHasBluePlane && (fieldShape.visible || gameplayFields[back].present())) {
+                 DW_PROFILE_SCOPE(profileGoalFieldPrepare);
+                 AmigaHardware::blitterDrain();

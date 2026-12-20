@@ -3874,6 +3874,32 @@ World 1's hard worst update 5271 is a shop entry: its shop stage
 saturates the census at 65.4 ms in both runs, and every other stage is
 within 0.5 ms.
 
+### A3.4: Laser Sight shop walls once per ray
+
+`traceLaserSight` tested every shop's solids at each of its ray's
+segments (`ShopWorld::rayWallIntersects`, 1.26 ms of the 3.7 ms trace at
+19570). It now keeps the solids inside the ray's tested box once, as it
+already did for breakables and enemies, and falls back to the reference
+scan beyond 32. The `upgrade-12-v32` slice route compares every beam with
+`traceLaserSightReference` (72 beams end on a shop wall): all equal.
+
+Census replays against A3.3 (`7855c7b1`), same build flags:
+
+| Measure | Normal before | Normal after | Hard before | Hard after |
+| --- | ---: | ---: | ---: | ---: |
+| World 3 collect stage mean ms | 7.37 | 6.24 | 6.86 | 5.73 |
+| World 2 collect stage mean ms | 2.84 | 2.82 | 5.93 | 5.17 |
+| World 3 gameplay mean ms | 75.6 | 75.3 | 69.6 | 69.2 |
+| World 2 gameplay mean ms | 37.2 | 37.5 | 53.2 | 52.8 |
+| World 1 gameplay mean ms | 35.6 | 35.9 | 33.6 | 33.9 |
+| World 1 worst ms | 129.9 (8742) | 130.8 (8742) | 139.8 (5271) | 154.6 (5271) |
+
+The step and BOB stages rose 0.1–0.4 ms in every world, world 1
+included; neither runs the trace, and the step stage has moved by up to
+0.3 ms between earlier runs that did not touch it (15.28 at A3.1, 14.99
+at A3.3). World 1's hard worst update is the shop entry whose shop stage
+saturates the census at 65.4 ms; its other stages are within 0.5 ms.
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.
@@ -3882,6 +3908,7 @@ named holds the numbers. Do not retry a row without removing the reason in its l
 
 | Area | Approach | Result | Why it lost | Commit, patch |
 | --- | --- | --- | --- | --- |
+| Laser Sight row restore (A3.4) | With no retained goal field, prepare the Laser Sight before the row-restore queue against the whole actor list (assignment only removes BOBs), so the restore overlaps composition as without the sight | Census against A3.3: world-3 gameplay mean **75.6 → 75.8 ms** normal, **69.6 → 69.6** hard; hard world 2 **53.2 → 53.0**. The overlay stage fell (world 3 10.3 → 2.8 ms) but rows rose 0.03 → 3.7 and composition 2.3 → 5.8. Oracle replay: no mismatched bytes. | The restore blits still contend with the composition's Chip accesses and its later drains, so the waiting moves instead of overlapping. | This row's commit, [patch](rejected/laser-early-prepare-rejected.patch) |
 | Catacomb scenery repaint | Feed offscreen and overflow scenery changes into the sparse terrain repair queue before the camera selects retained rows | Hard-mode gameplay mean **53.90 → 52.85 ms**, worst **205.0 → 161.2 ms** at 11308. Six published terrain-plane checkpoints match the bounding-span path byte for byte. | On world one, the worst gameplay update at the shop opening rose from **131.9 to 139.0 ms**. The ordinary catacomb gameplay mean also rose from **37.50 to 37.56 ms**. | C3 commit and [patch](rejected/catacomb-sparse-repaint.patch) |
 | Catacomb scenery repaint | Keep the same sparse repairs with a callback table occupying the original gameplay object layout | Hard-mode gameplay mean **53.90 → 52.97 ms**, worst **205.0 → 161.8 ms**. World-one gameplay mean **31.82 → 31.84 ms** and worst **130.6 → 149.7 ms** against the repeated baseline. Update 5059 also rose from **20.8 to 36.3 ms**. | The worst-update regression persisted with the original object layout. The shipping build retains the bounding-span repair. | C3 commit and [patch](rejected/catacomb-sparse-repaint-binding.patch) |
 | Encounter empty terrain queries | Monotone envelope of all non-terrain insertions; resource-proven terrain-only queries outside it skip traversal after normal journal catch-up | Against `629c1424`, full update 136 **840.8 → 831.4 ms**, independently **5,907,360 / 5,907,310 cycles**. Traversal **69.50 → 43.29 ms**, but journal service **351.61 → 359.34 ms**, plus **6.04 ms** in the envelope check. Early mean/worst **92.2/155.2 → 91.4/153.1 ms**; late **75.3/85.5 → 75.6/85.6 ms**. Fall **927 → 917 fields**, first update **202 → 195 fields**. All 165 states, default/reference owner transcripts, source-span ordering, 18,000-update replay and dither/wind tests pass; boundary, reuse, clear, binary-fallback, materialization-failure and sanitizer checks pass. | The net **9.4-ms** measured burst saving misses the structural target; ordinary late updates do not improve. Added envelope maintenance/checking consumes most of the eliminated traversal. First-update field counts are not a complete instruction measurement and do not establish a separate acceptance gate. Reverted the whole attempt; do not tune global-envelope or check-layout variants. | This row's introducing commit; `tmp/query-envelope-rejected.patch`; reports `tmp/query-envelope-{burst,recheck,cost,late}/report.txt`; ELF `41a895ab7ee645dbdb70e4d3b65303c7937b06f7ceeb6ee15720e3f621ed10f0` |

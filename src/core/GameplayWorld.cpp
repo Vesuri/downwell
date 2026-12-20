@@ -1020,10 +1020,19 @@ downwell::LaserSightRay GameplayWorld::traceLaserSight(
     using Ray = downwell::LaserSightRay;
     struct Box { int left, right, top, bottom; };
     constexpr unsigned candidateCapacity = 32;
-    Box blocks[candidateCapacity], foes[candidateCapacity];
-    unsigned blockCount = 0, foeCount = 0;
-    // Local coordinates, as the queries below use.
+    Box blocks[candidateCapacity], foes[candidateCapacity], shopWalls[candidateCapacity];
+    unsigned blockCount = 0, foeCount = 0, shopWallCount = 0;
     auto box = Ray::testedBounds(x, y, bottom, speedTurns, aimTurns);
+    // A3.4: shop solids are in room coordinates; keep those inside the box
+    // once, instead of visiting every shop's solids at each step.
+    bool shopOverflow = false;
+    run_.shops.visitPlayerSolids([&](const downwell::ShopWorld::Rectangle& r) {
+        if (r.left > box.right || r.right + 1 <= box.left || r.top > box.bottom || r.bottom + 1 <= box.top) return;
+        if (shopWallCount == candidateCapacity) { shopOverflow = true; return; }
+        shopWalls[shopWallCount++] = {r.left, r.right + 1, r.top, r.bottom + 1};
+    });
+    if (shopOverflow) return traceLaserSightReference(x, y, bottom, speedTurns, aimTurns);
+    // Local coordinates, as the queries below use.
     box.left -= 240; box.right -= 240; box.top -= 176; box.bottom -= 176;
     const auto near = [&](int left, int right, int top, int bottom) {
         return left <= box.right && right > box.left && top <= box.bottom && bottom > box.top;
@@ -1052,7 +1061,9 @@ downwell::LaserSightRay GameplayWorld::traceLaserSight(
     };
     return Ray::trace(x, y, bottom, speedTurns,
         [&](const ProjectileSegment& roomPath) {
-            if (run_.shops.rayWallIntersects(roomPath)) return true;
+            for (unsigned i = 0; i < shopWallCount; ++i)
+                if (roomPath.intersects(shopWalls[i].left, shopWalls[i].right, shopWalls[i].top, shopWalls[i].bottom))
+                    return true;
             const auto path = local(roomPath);
             for (unsigned i = 0; i < blockCount; ++i)
                 if (path.intersects(blocks[i].left, blocks[i].right, blocks[i].top, blocks[i].bottom)) return true;
