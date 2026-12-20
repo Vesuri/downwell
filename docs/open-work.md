@@ -158,21 +158,15 @@ collect stage fell 1.1 ms in world 3 and 0.8 ms in hard world 2, about
 0.4 ms net of layout
 ([evidence](amiga-frame-cost.md#a34-laser-sight-shop-walls-once-per-ray)).
 Queuing the row restore before composition with the sight shown saved
-nothing and was rejected. World 3 still trails world 1's mean by 39 ms
-in normal and 35 ms in hard mode. A3.5–A3.8 cover an estimated 10–20 ms
-of that; A3.9 takes the rest,
+nothing and was rejected. A3.5 and the first part of A3.8 took another 1.2 ms off world 3's mean
+and 0.7–0.9 ms off world 2's
+([evidence](amiga-frame-cost.md#a35-and-a38-blue-overlays-side-room-walls-and-ink)).
+World 3 still trails world 1's mean by 38 ms in normal and 34 ms in hard
+mode. A3.6–A3.8 cover an estimated 5–10 ms of that; A3.9 takes the rest,
 starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
 5.0).
 
-1. **A3.5 Extend the terrain batch to three planes (world 3).**
-   - Today, `AmigaTerrainPainter::paint` switches the terrain batch off with
-     the blue plane, so new rows paint tile by tile through
-     `amigaRendererDrawAsset`. Scroll averages 1.64 ms, against 0.76 (2.15
-     against 0.67 in hard mode). Row-painting updates spend 4.9–12.9 ms in
-     `drawMainWorldSpan`.
-   - Change: extend the batch and its blitter flush to the third plane.
-   - Expected saving: about 1 ms per update, plus the row-painting spikes.
-2. **A3.6 Prepare the Catacomb and Aquifer initial terrain (handoffs).**
+1. **A3.6 Prepare the Catacomb and Aquifer initial terrain (handoffs).**
    - Today, world 1 starts every level from the host-composed initial
      raster (`AmigaInitialTerrain`, the `TINI` table: area 1's room 11).
      Worlds 2 and 3 paint theirs during the handoff: 347 ms of world 2's
@@ -186,7 +180,7 @@ starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
      500 ms off each world-3 handoff.
    - Verify: the converter generates and audits the tables like the other
      banks. Account for their Fast residency per area.
-3. **A3.7 Draw Catacomb scenery through the batch (world 2).**
+2. **A3.7 Draw Catacomb scenery through the batch (world 2).**
    - Today, `drawCatacombScenery` draws each decoration through
      `amigaRendererDrawAsset`: 34.6 ms of hard update 11308 (167 ms traced,
      its scroll stage saturated), beside the batch flush waiting for the
@@ -197,7 +191,7 @@ starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
    - Change: emit scenery into the terrain batch or as prepared rows.
    - Expected saving: 25–30 ms at 11308, and 1–3 ms of the hard scroll
      mean.
-4. **A3.8 Speed up the Aquifer's simulation (world 3).**
+3. **A3.8 Speed up the Aquifer's simulation (world 3).**
    - Today, the step averages 21.9 ms, against 15.2 (23.0 against 14.0 in
      hard mode):
      - `stepAquiferBubbles`: 4.5–6.0 ms on typical updates and 12.2 ms at
@@ -205,15 +199,16 @@ starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
      - `AquiferInk::step`: 2.6–9.4 ms, mostly `FixedTrig::lengthdir`;
      - the turtles' swim: 1.2–2.4 ms;
      - the ink animation: 1.3–4.2 ms.
-   - Change: answer a bubble's meeting from the solid grid for the cells
-     its box enters. Take the ink's direction vector from its setters where
-     the VM keeps the direction between them. Keep RNG draws and event
-     order.
-   - Expected saving: 4–8 ms per update.
+   - Done: the side-room walls' union box (step 1.4–1.7 ms in world 3,
+     0.7–0.9 ms in world 2) and the ink's cached trig.
+   - Remaining: a bubble's shop-wall test (`visitWallContacts`, 0.66 ms at
+     19570), its mask bounds (0.46 ms), and the turtles' swim meetings.
+     Keep RNG draws and event order.
+   - Expected saving: 1–3 ms per update.
    - Verify: the Aquifer witnesses, whose focus windows include bubbles,
      ink and turtles.
-5. **A3.9 Take the remaining gameplay owners.**
-   - Re-census after A3.5–A3.8, then take the remaining owners in census
+4. **A3.9 Take the remaining gameplay owners.**
+   - Re-census after A3.6–A3.8, then take the remaining owners in census
      order until the gameplay checks pass. Trace any update still above
      world 1's worst.
    - Known now:
@@ -227,15 +222,15 @@ starting with the BOB stage (29.1 ms normal, 20.6 hard, against 6.0 and
      - the hard world-2 BOB stage (12.4 ms against 4.9 after A3.1): trace
        a hard 2-1 update to split the remaining circle fills from the
        other BOBs.
-6. **A3.10 Shorten the remaining handoff work.**
-    - Trace the handoffs again after A3.5 and A3.6.
+5. **A3.10 Shorten the remaining handoff work.**
+    - Trace the handoffs again after A3.6.
     - Known now: the 2-3 to 3-1 entry prepares a cold actor-frame table
       (233 ms) and validates the plane bank (70 ms). 1-3 to 2-1 does the
       same kinds of work after C3's saving.
     - Each re-entry also reloads a bank (68 ms), as world 1's does.
     - Change: remove the work that world 1's 1-1 entry does not do, until
       the handoff checks pass.
-7. **A3.11 Run the parity census, then measure memory.**
+6. **A3.11 Run the parity census, then measure memory.**
     - Re-run both census replays. Every parity check must pass, world 1
       must stay within section 5's tolerances of the baseline, and the
       quiet fall must stay at 164 fields.

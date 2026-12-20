@@ -184,6 +184,9 @@ struct AmigaTerrainIndex {
     downwell::TerrainWallContacts<256> extraContacts;
     SideRoomWall sideRoomWalls[8]; // two walls per side room, four rooms with membership
     unsigned sideRoomWallCount = 0;
+    // A3.8: the union of sideRoomWalls' bounds, valid while the count is
+    // nonzero; contact queries outside it skip the wall loop.
+    downwell::ContactBounds sideRoomWallBounds{};
     bool wallContactsComplete = false;
     // Subtraction is safe only when occupancy came from actual Create events.
     bool mutableWallOccupancy = false;

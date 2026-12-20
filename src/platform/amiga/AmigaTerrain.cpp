@@ -498,8 +498,9 @@ bool amigaResolveTerrainWallContacts(void* opaque,const downwell::ContactBounds&
             if(count>=limit)return true;
         }
     }
-    for(unsigned i=0;i<index.sideRoomWallCount;++i)
-        if(downwell::contactBoundsOverlap(query,index.sideRoomWalls[i].bounds())&&++count>=limit)return true;
+    if(index.sideRoomWallCount&&downwell::contactBoundsOverlap(query,index.sideRoomWallBounds))
+        for(unsigned i=0;i<index.sideRoomWallCount;++i)
+            if(downwell::contactBoundsOverlap(query,index.sideRoomWalls[i].bounds())&&++count>=limit)return true;
     if(!index.extraContacts.size())return true;
     bool full=false;
     return index.extraContacts.visit(query,active,[&](){full=++count>=limit;return !full;})||full;
@@ -577,8 +578,9 @@ bool amigaResolveTerrainSolidContact(void* opaque,const downwell::ContactBounds&
                active(92,AmigaTerrainIndex::minX+column*16,row*16)){hit=true;return true;}
         }
     }
-    for(unsigned i=0;i<index.sideRoomWallCount;++i)
-        if(downwell::contactBoundsOverlap(query,index.sideRoomWalls[i].bounds())){hit=true;return true;}
+    if(index.sideRoomWallCount&&downwell::contactBoundsOverlap(query,index.sideRoomWallBounds))
+        for(unsigned i=0;i<index.sideRoomWallCount;++i)
+            if(downwell::contactBoundsOverlap(query,index.sideRoomWalls[i].bounds())){hit=true;return true;}
     if(!index.extraContacts.size())return true;
     return index.extraContacts.visit(query,active,[&](){hit=true;return false;})||hit;
 }
@@ -629,6 +631,14 @@ bool amigaAddSideRoomWall(AmigaTerrainIndex& index,int x,int y,int mask){
             index.cells[row*AmigaTerrainIndex::columns+c]|=solidCell|landingCell;
             index.nextLanding.insert(c,row);
         }
+    if(!index.sideRoomWallCount)index.sideRoomWallBounds=box;
+    else{
+        auto& all=index.sideRoomWallBounds;
+        if(box.left<all.left)all.left=box.left;
+        if(box.right>all.right)all.right=box.right;
+        if(box.top<all.top)all.top=box.top;
+        if(box.bottom>all.bottom)all.bottom=box.bottom;
+    }
     index.sideRoomWalls[index.sideRoomWallCount++]=wall;
     return true;
 }

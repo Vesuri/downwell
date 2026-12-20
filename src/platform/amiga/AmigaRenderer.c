@@ -1937,6 +1937,51 @@ static const UBYTE* mirroredFrame(const UBYTE* data, int width, int height, int 
     return mirrored;
 }
 
+/* A3.5: an unflipped one-word blue frame (the Aquifer's wall tile 72 and
+   most accent sprites) paints its pen-6 coverage as cached word rows,
+   equal to amigaRendererDrawAssetPen(..., 6) (renderer test). Entries are
+   keyed by pack, sprite and frame; a frame too wide or tall is remembered
+   and takes the general pen draw. */
+typedef struct BlueOverlayEntry {
+    const UBYTE* pack; UWORD sprite, frame;
+    signed char state; /* 0 empty, 1 word rows, 2 general */
+    signed char left, top, count;
+    UWORD masks[24];
+} BlueOverlayEntry;
+static BlueOverlayEntry blueOverlays[32];
+#ifndef DOWNWELL_PLATFORM_AMIGA
+int amigaRendererBlueOverlayCache = 1; /* host tests: 0 forces the general pen draw */
+#endif
+static void drawBlueOverlay(AmigaRenderer* renderer, const UBYTE* pack, const UBYTE* packEnd,
+                            UWORD sprite, UWORD frame, int anchorX, int anchorY, int flipX) {
+    BlueOverlayEntry* entry = &blueOverlays[(unsigned)(sprite * 7u + frame) & 31u];
+#ifndef DOWNWELL_PLATFORM_AMIGA
+    if (!amigaRendererBlueOverlayCache) entry = 0;
+#endif
+    if (!flipX && entry) {
+        if (entry->state == 0 || entry->pack != pack || entry->sprite != sprite || entry->frame != frame) {
+            int left = 0, top = 0, count = 0;
+            entry->pack = pack; entry->sprite = sprite; entry->frame = frame;
+            entry->state = 2;
+            if (amigaRendererBlueMaskRows(pack, packEnd, sprite, frame, entry->masks, 24,
+                                          &left, &top, &count) &&
+                left >= -128 && left < 128 && top >= -128 && top < 128) {
+                entry->state = 1;
+                entry->left = (signed char)left; entry->top = (signed char)top;
+                entry->count = (signed char)count;
+            }
+        }
+        if (entry->state == 1) {
+            if (entry->count)
+                amigaRendererDrawMaskWordRows(renderer, entry->masks, anchorX + entry->left,
+                                              anchorY + entry->top, entry->count, 6);
+            return;
+        }
+    }
+    amigaRendererDrawAssetPen(renderer,pack,packEnd,sprite,frame+downwellBlueFrameOffset,
+                              anchorX,anchorY,flipX,6);
+}
+
 void amigaRendererDrawAsset(AmigaRenderer* renderer,
                             const UBYTE* pack, const UBYTE* packEnd,
                             UWORD sprite, UWORD frame,
@@ -1990,8 +2035,7 @@ void amigaRendererDrawAsset(AmigaRenderer* renderer,
         }
     }
     if (drawsBluePlane(renderer) && amigaAssetHasBlueAccent(sprite))
-        amigaRendererDrawAssetPen(renderer,pack,packEnd,sprite,frame+downwellBlueFrameOffset,
-                                  anchorX,anchorY,flipX,6);
+        drawBlueOverlay(renderer,pack,packEnd,sprite,frame,anchorX,anchorY,flipX);
 }
 
 int amigaRendererDrawAssetOutlined(AmigaRenderer* renderer,

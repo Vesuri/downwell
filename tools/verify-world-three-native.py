@@ -325,10 +325,12 @@ class Replay:
         self.command("break *'AmigaInput::sample'")
         self.command('break downwellWorldTwoComplete')
         self.command('break downwellGameplayFailed')
+        if os.environ.get('DOWNWELL_ROUTE_TERRAIN_ORACLE') == '1':
+            self.command('break downwellTerrainBatchMismatch')
         outcome = self.route['outcome']
         for _ in range(len(self.tape) * 2 + 2500):
             stop = self.command('continue')
-            if 'downwellGameplayFailed' in stop:
+            if 'downwellGameplayFailed' in stop or 'downwellTerrainBatchMismatch' in stop:
                 raise RuntimeError(stop + '\n' + self.command('bt'))
             if 'downwellWorldTwoComplete' in stop:
                 self.check_handoff()
@@ -423,6 +425,10 @@ class Replay:
         if os.environ.get('DOWNWELL_ROUTE_BOB_ORACLE') == '1':
             checks, failures = self.read('gDownwellGameplayBobChecks', 'gDownwellGameplayBobFailures')
             print(f'BOB ORACLE {checks} checks, {failures} mismatched bytes', flush=True)
+            if os.environ.get('DOWNWELL_ROUTE_TERRAIN_ORACLE') == '1':
+                batches, = self.read('gDownwellTerrainBatchChecks')
+                print(f'TERRAIN ORACLE {batches} batches', flush=True)
+                require(batches > 0, 'terrain batch oracle did not run')
             require(checks > 0 and failures == 0, 'BOB pixel oracle mismatch')
         print(f'MATCHED {self.prefix_count} prefix and {len(self.checked)} Aquifer witnesses '
               f'({len(self.checked & self.focus)} dense)', flush=True)

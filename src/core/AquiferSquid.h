@@ -51,6 +51,8 @@ struct AquiferInk {
     std::int32_t xx=0, yy=0, speed=0, angle=0, scale=0;
     std::int32_t phase=0, rate=0; // binary32 timeline in Q27
     bool animate=true, started=false;
+    std::int32_t trigAngle=0, trigX=0, trigY=0; // cache of angle's trig
+    bool trigValid=false;
 
     int x()const{return Fixed16::roundQ16(xx);}
     int y()const{return Fixed16::roundQ16(yy);}
@@ -75,8 +77,13 @@ struct AquiferInk {
         animate=bound;
         if(!bound)return;
         if(!started){started=true;phase=0;}
-        xx+=FixedTrig::lengthdir(false,speed,angle);
-        yy+=FixedTrig::lengthdir(true,speed,angle);
+        // A3.8: the angle rarely changes; take its trig once per angle.
+        if(!trigValid||trigAngle!=angle){
+            trigAngle=angle;trigValid=true;
+            trigX=FixedTrig::cosine(angle);trigY=-FixedTrig::sine(angle);
+        }
+        xx+=FixedTrig::lengthdirTrig(speed,trigX);
+        yy+=FixedTrig::lengthdirTrig(speed,trigY);
         speed=Fixed16::multiply(Fixed16::raw(speed),Fixed16::raw(62259)).v; // 0.95
     }
 };

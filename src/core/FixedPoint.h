@@ -209,7 +209,10 @@ struct FixedTrig {
     // lengthdir_x (cosine) or lengthdir_y (-sine) of a Q16 length; like the
     // runner wrapper, fractions under 0.0001 snap to the integer part.
     static std::int32_t lengthdir(bool vertical, std::int32_t length, std::int32_t degrees) {
-        const std::int32_t trig = vertical ? -sine(degrees) : cosine(degrees);
+        return lengthdirTrig(length, vertical ? -sine(degrees) : cosine(degrees));
+    }
+    // lengthdir with the cosine or negated sine already taken (A3.8).
+    static std::int32_t lengthdirTrig(std::int32_t length, std::int32_t trig) {
         std::int32_t value = std::int32_t((std::int64_t(length) * trig) >> 16);
         const std::int32_t magnitude = value < 0 ? -value : value, fraction = magnitude & 0xffff;
         if (fraction && fraction < 7) value = value < 0 ? -(magnitude & ~0xffff) : magnitude & ~0xffff;

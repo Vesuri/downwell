@@ -3900,6 +3900,39 @@ included; neither runs the trace, and the step stage has moved by up to
 at A3.3). World 1's hard worst update is the shop entry whose shop stage
 saturates the census at 65.4 ms; its other stages are within 0.5 ms.
 
+### A3.5 and A3.8: blue overlays, side-room walls and ink
+
+- The terrain batch stays off in the Aquifer: its wall tile (72) has a
+  blue accent, which the batch cannot carry without a fourth Chip scratch
+  plane (14.8 KB). Enabled, the batch's own pixel oracle
+  (`TERRAIN_BATCH_VERIFY`, extended to three planes) stopped at the first
+  Aquifer raster.
+- Instead `amigaRendererDrawAsset` paints an unflipped one-word blue frame
+  as cached coverage word rows rather than the general pen-6 draw (about
+  6,100 cycles a call): the Aquifer's wall tiles and other accent sprites.
+  The renderer test compares 2,272 cached overlays with the pen-6 draw at
+  clip edges and the ring wrap.
+- The terrain index keeps the union of its side-room walls' bounds; a
+  contact query outside it skips the per-wall loop, which rebuilt every
+  wall's bounds per query (bubbles, turtles and other meetings).
+- The ink caches its angle's cosine and sine; `lengthdirTrig` applies
+  `lengthdir`'s rounding to them.
+
+Checks: the aquifer-reward oracle replay (143,180 checks, no mismatched
+bytes) and the Aquifer witnesses on both routes. Census replays against
+A3.4 (`9b9b281c`):
+
+| Measure | Normal before | Normal after | Hard before | Hard after |
+| --- | ---: | ---: | ---: | ---: |
+| World 3 gameplay mean ms | 75.3 | 74.1 | 69.2 | 68.0 |
+| World 3 step stage mean ms | 22.09 | 20.68 | 23.32 | 22.14 |
+| World 3 scroll stage mean ms | 1.64 | 1.53 | 2.15 | 1.98 |
+| World 3 worst ms | 216.6 (25332) | 214.8 (25332) | 178.8 (22512) | 174.0 (22512) |
+| World 2 gameplay mean ms | 37.5 | 36.6 | 52.8 | 52.1 |
+| World 2 step stage mean ms | 15.60 | 14.73 | 17.13 | 16.44 |
+| World 1 gameplay mean ms | 35.9 | 35.9 | 33.9 | 33.9 |
+| World 1 worst ms | 130.8 (8742) | 130.9 (8742) | 154.6 (5271) | 134.6 (5271) |
+
 ## Rejected approaches
 
 Each row was measured on its affected workload against its reference and removed.

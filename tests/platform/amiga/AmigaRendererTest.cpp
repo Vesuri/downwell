@@ -35,6 +35,7 @@ int amigaBlitterDrawPlanarMasked(const UBYTE*, const UBYTE*, UWORD, UWORD,
 int amigaBlitterClearPlanar(UBYTE*, UWORD, UWORD) {
     return 0;
 }
+extern "C" int amigaRendererBlueOverlayCache;
 int amigaBlitterSolidRect(UBYTE*, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD, UWORD) { return 0; }
 
 namespace {
@@ -879,6 +880,34 @@ int main(int argc, char** argv) {
             }
         }
         std::cout<<flips<<" mirrored flipped draws match the per-pixel flip\n";
+        // A3.5: amigaRendererDrawAsset's cached one-word blue overlay
+        // against the general pen-6 draw, at clip edges and the ring wrap.
+        unsigned overlays=0;
+        for(int pass=0;pass<2;++pass)for(unsigned j=0;j<count;++j){
+            const UBYTE* q=data+20+j*24;
+            const unsigned id=unsigned(q[0])<<8|q[1],fr=unsigned(q[2])<<8|q[3];
+            if(id>=62000||fr>=downwellBlueFrameOffset||!amigaAssetHasBlueAccent(UWORD(id)))continue;
+            for(int x:{downwellPlayfieldX-5,downwellPlayfieldX+3,downwellPlayfieldX+80,downwellPlayfieldX+downwellPlayfieldWidth-4})
+            for(int y:{-6,12,140,279}){
+                AmigaRenderer a,b;
+                amigaRendererInit(&a,fast,hud);amigaRendererInit(&b,slow,hud);
+                a.gameHasBluePlane=b.gameHasBluePlane=1;
+                amigaRendererSetGameOrigin(&a,300);amigaRendererSetGameOrigin(&b,300);
+                amigaRendererSetClipRect(&a,downwellPlayfieldX,0,downwellPlayfieldWidth,downwellDisplayHeight);
+                amigaRendererSetClipRect(&b,downwellPlayfieldX,0,downwellPlayfieldWidth,downwellDisplayHeight);
+                std::fill(std::begin(fast),std::end(fast),UBYTE(0x5a));
+                std::fill(std::begin(slow),std::end(slow),UBYTE(0x5a));
+                amigaRendererBlueOverlayCache=1;
+                amigaRendererDrawAsset(&a,data,end,UWORD(id),UWORD(fr),x,y,0);
+                amigaRendererBlueOverlayCache=0;
+                amigaRendererDrawAsset(&b,data,end,UWORD(id),UWORD(fr),x,y,0);
+                amigaRendererBlueOverlayCache=1;
+                require(std::equal(std::begin(fast),std::end(fast),slow),"cached blue overlay matches the pen-6 draw");
+                ++overlays;
+            }
+        }
+        require(overlays>0,"blue overlays were compared");
+        std::cout<<overlays<<" cached blue overlays match the pen-6 draw\n";
         std::cout<<draws<<" blue mask-row draws match ("<<words<<" of "<<frames<<" blue frames one word wide)\n";
     }
     {
